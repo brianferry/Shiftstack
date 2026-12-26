@@ -17,6 +17,7 @@ func _ready() -> void:
 	_game = MAIN.instantiate()
 	_game.save_path = "user://drive_preview_quest.save"
 	_game.run_path = "user://drive_preview_run.save"
+	_game.dual_run_path = "user://drive_preview_run_dual.save"
 	_game.profile_path = "user://drive_preview_profile.save"
 	add_child(_game)
 	_game.start_run(Classes.MECHA)

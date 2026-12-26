@@ -313,3 +313,61 @@ func test_raise_toggle_latches_and_releases_near_the_top() -> void:
 	B.fill_no_match(board, 1)
 	board._process(0.0)
 	assert_false(board.raise_held, "auto-released when the stack nears the top")
+
+
+# --- break_garbage (the Team skill Sweep) ---------------------------------------
+
+
+func test_break_garbage_clears_the_lowest_settled_slab() -> void:
+	BoardBuilder.setup(board, ["012340"])
+	board.receive_garbage(BoardBuilder.ints([3, 6]))
+	board.stop_timer = 0.0
+	board.rise_paused = true
+	BoardBuilder.run(board, 240)  # Both drop and settle.
+	assert_eq(board.garbages.size(), 2)
+	var lowest: StackBoard.Garbage = board.garbages[0]
+	for g in board.garbages:
+		if g.y > lowest.y:
+			lowest = g
+	assert_true(board.break_garbage())
+	assert_eq(lowest.state, StackBoard.State.MATCH, "the lowest one flashes")
+	BoardBuilder.run(board, 120)
+	assert_eq(board.garbages.size(), 1, "then turns into tiles")
+
+
+func test_break_garbage_cancels_a_slab_still_on_its_way() -> void:
+	BoardBuilder.setup(board, ["012340"])
+	board.receive_garbage(BoardBuilder.ints([3]))
+	assert_true(board.break_garbage())
+	assert_eq(board.pending.size(), 0)
+	assert_false(board.break_garbage(), "nothing left to break")
+
+
+# Review F6: break_garbage must leave a slab that is falling or already
+# clearing alone, and say so when there's nothing to break.
+func test_break_garbage_skips_falling_and_clearing_slabs() -> void:
+	BoardBuilder.setup(board, ["012340"])
+	board.receive_garbage(BoardBuilder.ints([3]))
+	board.stop_timer = 0.0
+	board.rise_paused = true
+	BoardBuilder.run(board, 240)
+	var g: StackBoard.Garbage = board.garbages[0]
+	assert_true(board.break_garbage())
+	assert_eq(g.state, StackBoard.State.MATCH)
+	var clear_at := g.clear_at
+	assert_false(board.break_garbage(), "the one slab is already clearing")
+	assert_eq(g.clear_at, clear_at, "and its timing is untouched")
+	board.reset(1)
+	BoardBuilder.setup(board, ["012340"])
+	board.receive_garbage(BoardBuilder.ints([3]))
+	board.stop_timer = 0.0
+	board.rise_paused = true
+	for i in 240:
+		board.step(1.0 / 60.0)
+		if not board.garbages.is_empty() and board.garbages[0].state == StackBoard.State.FALL:
+			break
+	if board.garbages.is_empty() or board.garbages[0].state != StackBoard.State.FALL:
+		pending("the slab never showed a falling state to test")
+		return
+	assert_false(board.break_garbage(), "a falling slab isn't broken")
+	assert_eq(board.garbages[0].state, StackBoard.State.FALL)

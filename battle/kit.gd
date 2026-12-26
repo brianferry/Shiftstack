@@ -19,7 +19,7 @@ const POISON_TIME: float = 6.0  ## Toxin stacks last as long as poison can.
 ## A clear by member `m`: `kinds` is {tile kind: tiles of it}, `chain` the
 ## chain step (1 for a plain clear). `foe` may be null (nothing to fight).
 static func on_clear(
-	m: PartyMember, kinds: Dictionary, chain: int, foe: Battle.Enemy
+	m: PartyMember, kinds: Dictionary, chain: int, foe: Enemy
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var swords: int = kinds.get(StackBoard.Kind.SWORD, 0)
@@ -87,7 +87,37 @@ static func on_clear(
 		_stack(out, b, &"plating", "PLATING")
 	if m.has(&"lock_on") and thorns >= big:
 		_stack(out, b, &"lock", "LOCK")
+	# Team (Dual Mode)
+	if m.has(&"cover") and hearts >= big:
+		b.add(&"cover", 1, Skills.BUFF_TIME)
+		out.append({"say": "COVER"})
 	return out
+
+
+## Whether member `m`'s Cover takes a heavy hit's garbage off its partner,
+## spending it.
+static func cover_partner(m: PartyMember) -> bool:
+	if not m.buffs.has(&"cover"):
+		return false
+	m.buffs.remove(&"cover")
+	return true
+
+
+## How much longer member `m`'s frost stalls the foe: with Frostbind, more
+## while the foe's next hit is aimed at the partner.
+static func frost_mult(m: PartyMember, partner_next: bool) -> float:
+	return Skills.FROSTBIND_MULT if m.has(&"frostbind") and partner_next else 1.0
+
+
+## What member `m`'s heal of `amount` also gives the partner (Kinship).
+static func kinship_heal(m: PartyMember, amount: int) -> int:
+	return roundi(amount * Skills.KINSHIP_SHARE) if m.has(&"kinship") else 0
+
+
+## Whether a clear of chain step `chain` by member `m` breaks a garbage slab
+## on the partner's board (Sweep).
+static func sweeps(m: PartyMember, chain: int) -> bool:
+	return m.has(&"sweep") and chain >= 2
 
 
 ## Whether a clear by member `m` fires its cannon once its orbs land: any
@@ -132,7 +162,7 @@ static func fury_time(m: PartyMember) -> float:
 
 ## Damage of member `m`'s own attack on `foe`, counting it as a swing (for
 ## Ambush's every-3rd). A Mage's is a bolt of MAG; Fury doubles and more.
-static func swing_damage(m: PartyMember, foe: Battle.Enemy) -> int:
+static func swing_damage(m: PartyMember, foe: Enemy) -> int:
 	m.swings += 1
 	var bolt: bool = Classes.info(m.hero.role)["bolt"]
 	var dmg := float(m.hero.mag if bolt else m.hero.atk) * m.strike_mult()
@@ -164,7 +194,7 @@ static func poison_tick(mag: int, stacks: int) -> int:
 
 
 ## Every poison tick still to come on `foe`, at once, ×1.5.
-static func rupture_damage(m: PartyMember, foe: Battle.Enemy) -> int:
+static func rupture_damage(m: PartyMember, foe: Enemy) -> int:
 	var ticks := ceili(foe.poison / Battle.POISON_TICK)
 	var tick := poison_tick(m.hero.mag, foe.buffs.stacks(&"toxin"))
 	return maxi(1, roundi(ticks * tick * Skills.RUPTURE_MULT))

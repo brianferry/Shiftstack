@@ -21,6 +21,7 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
+	game.dual_run_path = "user://test_run_dual_flow.save"
 	game.profile_path = "user://test_profile_flow.save"
 	add_child_autofree(game)
 	game.best = {"stage": 0, "score": 0}
@@ -513,7 +514,7 @@ func test_esc_in_the_skill_tree_goes_to_the_menu_and_keeps_learned_skills() -> v
 	assert_false(board.active, "no stage started behind the menu")
 	var run: Dictionary = game.load_run()
 	assert_eq(run["stage"], 2)
-	assert_true((run["hero"] as Hero).has_skill(&"fury"))
+	assert_true((run["heroes"][0] as Hero).has_skill(&"fury"))
 	assert_true(game.continue_run())
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2], "no points left: straight in")
 	assert_true(game.hero.has_skill(&"fury"))
@@ -605,7 +606,7 @@ func test_dual_mode_is_locked_until_the_first_win_and_says_how_to_open_it() -> v
 	assert_string_contains(tip.text, "Beat Normal Mode once")
 	press(&"swap")
 	assert_eq(game.screen, game.Screen.MENU, "a locked mode goes nowhere")
-	assert_null(game.duo)
+	assert_ne(game.screen, game.Screen.CLASS_SELECT)
 	game.profile.record_normal_win(Classes.KNIGHT)
 	game._update_menu()
 	assert_string_contains(dual.text, "Dual Mode")

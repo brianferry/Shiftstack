@@ -22,7 +22,7 @@ const ATTACK_TIME_MULT: float = 0.94
 ## garbage_every: every Nth attack is heavy and also sends a slab of garbage_w.
 ## exp: EXP for defeating it at stage 1. tint: optional sprite tint.
 ## "boss" and "final" take their name, sprite and weakness from the stage.
-## break: optional Break gauge size (Battle.BREAK_DEFAULT when absent).
+## break: optional Break gauge size (Enemy.BREAK_DEFAULT when absent).
 const ENEMIES: Dictionary = {
 	"slime":
 	{
@@ -250,42 +250,18 @@ const STAGES: Array[Dictionary] = [
 	},
 ]
 
-## The dual-board test mode (DuoGame): one boss against a party of two, each
-## fed by its own board. Numbers are final (not scaled by stage). stage sets
-## the scenery; level and rise_mult (seconds per row, times) set both boards'
-## rise: two stacks at once double the work, so both rise slower than in the
-## campaign, at the same speed whether controlled or not. garbage_every must be odd: the boss
-## hits the two members in turn, so an even count would send every heavy hit
-## (and its garbage) to the same board.
-const DUO: Dictionary = {
-	"stage": 3,
-	"level": 1,
+## Dual Mode: the same stages, played by two heroes on two boards at once.
+## Foes are scaled by hp and dmg, with `every` times the seconds between attacks; both
+## stacks rise rise_mult times slower (seconds per row), since the player
+## works one board at a time while the other keeps rising. Two heroes deal
+## about twice the damage, so foes need the extra HP; tuned by
+## tests/slow/test_dual_slow.gd.
+const DUAL: Dictionary = {
+	"hp": 1.9,
+	"dmg": 1.5,
+	"every": 1.0,
 	"rise_mult": 1.5,
-	"party_lv": 6,
-	"foe":
-	{
-		"name": "Twinfang Warden",
-		"boss": true,
-		"hp": 2400,
-		"break": 16,
-		"dmg": 8,
-		"every": 2.8,
-		"exp": 0,
-		"weak": StackBoard.Kind.LEAF,
-		"garbage_every": 7,
-		"garbage_w": 3,
-		"sprite": "boss_demon",
-		"tint": Color("#b9a8ff"),
-	},
 }
-## The dual mode's party, left board first: a class each, at DUO.party_lv.
-## x and facing place them in the battle strip.
-const DUO_PARTY: Array[Dictionary] = [
-	{"role": Classes.KNIGHT, "label": "KNIGHT", "x": 180.0, "facing": 1.0},
-	{"role": Classes.MAGE, "label": "MAGE", "x": 780.0, "facing": -1.0},
-]
-## Where the dual mode's boss stands: between the two members.
-const DUO_FOE_X: float = 480.0
 
 
 static func stage_count() -> int:
@@ -331,14 +307,6 @@ static func hp_scale(n: int) -> float:
 
 static func dmg_scale(n: int) -> float:
 	return 1.0 + DMG_GROWTH * (n - 1)
-
-
-## A party member for the dual mode: a hero of the member's class at
-## DUO.party_lv, at full HP, with no skills.
-static func duo_hero(member: Dictionary) -> Hero:
-	var h := Hero.at_level(DUO["party_lv"], member["role"])
-	h.skill_points = 0
-	return h
 
 
 static func exp_scale(n: int) -> float:

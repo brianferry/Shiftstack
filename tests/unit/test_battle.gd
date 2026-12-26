@@ -505,7 +505,7 @@ func test_clears_outside_a_fight_do_nothing() -> void:
 
 func test_bosses_take_more_to_break() -> void:
 	for kind: String in Campaign.BOSS_KINDS:
-		assert_gt(Campaign.ENEMIES[kind].get("break", 0), Battle.BREAK_DEFAULT, kind)
+		assert_gt(Campaign.ENEMIES[kind].get("break", 0), Enemy.BREAK_DEFAULT, kind)
 
 
 # --- The combat panel's data ------------------------------------------------

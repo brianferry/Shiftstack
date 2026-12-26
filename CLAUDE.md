@@ -36,14 +36,28 @@ locked classes as black silhouettes with their unlock rule in text.
 
 The main menu has **Normal Mode** and a second row shown as **? Mode
 (locked)** until the first Normal win; focus, hover or a tap shows the rule
-in a tip bar at the bottom. Unlocked, it is **Dual Mode**: for now the
-two-board boss fight (`game/duo.tscn`, `DuoGame`), one boss with two boards
-at once, each feeding its own party member (Knight left, Mage right). The
-boss hits them in turn, the idle board keeps rising, and either stack topping
-out or either hero falling loses. Switch board is Tab, LB or a tap on the
-other board. Its numbers are `Campaign.DUO` and `DUO_PARTY`, tuned by
-`tests/slow/test_duo_slow.gd`. It saves nothing but `dual_played` on the
-profile. (Milestone 2 replaces it with a full two-class campaign.)
+in a tip bar at the bottom. Unlocked, it is **Dual Mode**: the same four
+stages with two boards at once, each feeding its own hero. Pair select
+(`ClassSelect.open(profile, 2)`) picks the left board's class, then a
+different one for the right; the Mecha's card says "Normal Mode only". The
+boards sit either side of a shared party panel (`ui/party_panel.gd`), the
+heroes at either end of the strip with the foe between them. The foe hits
+them in turn (with an even `garbage_every`, the turn skips once after a heavy
+hit so both boards get garbage), the idle board keeps rising, and either
+stack topping out or either hero falling fails the stage. Switch board is
+Tab, LB or a tap on the other board; the focused board is framed and named
+ACTIVE in the panel. Foes and rising are scaled by `Campaign.DUAL`, tuned by
+`tests/slow/test_dual_slow.gd`. A Dual win counts in `Profile.dual_wins`.
+
+In Dual the skill tree adds a third column, **Team** (`Skills.TEAM`): tier 1
+is the class's own team skill (Knight Cover: a heart match blocks the next
+heavy hit's garbage on the partner; Mage Frostbind: frost stalls 50% longer
+while the partner is next; Healer Kinship: hearts heal the partner for half;
+Rogue Sweep: a chain breaks the partner's lowest slab,
+`StackBoard.break_garbage`). Tier 2 is **Autopilot** for any class
+(`board/autopilot.gd`): while that hero's board is idle it makes one
+matching swap every 1.5 s. After a stage each hero with a point gets their
+tree in turn, left board first.
 
 The board and battle run at `Campaign.GAME_SPEED` (125%), but not the
 cursor, menus, text, buff timers or the hero's own swing.
@@ -63,8 +77,10 @@ attack in words ("HEAVY in 1.8 s", "COUNTER NOW"), the Break gauge and its
 status, and a feed of the last clears with what each did
 (`battle/combat_feed.gd`, filled by Battle as orbs land).
 
-The run saves (v2, with the class) at each stage start, at each stage clear
-and whenever a skill is learned, so the menu can offer Continue.
+Each mode has its own run save (`game/saves.gd`, v3: mode, stage, score and
+the heroes; a v2 Normal save still loads), written at each stage start, at
+each stage clear and whenever a skill is learned, so the menu can offer
+Continue Normal and Continue Dual side by side (`ui/main_menu.gd`).
 
 It plays with a keyboard, a controller (D-pad or left stick, A swap, X or RB
 raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag a tile sideways to
@@ -80,11 +96,14 @@ engine knowledge and its `gd` tool for checks.
 ```
 game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
              profile.gd (Profile: unlocks; pure, saved to profile.save),
-             duo.tscn/.gd (DuoGame: the dual-board test mode)
+             saves.gd (Saves: best progress and a run save per mode; pure)
 board/       board.gd: StackBoard, every puzzle rule, plus drawing
+             tile_art.gd (TileArt: tile faces, glyphs, garbage slabs)
+             autopilot.gd (Autopilot: the Team skill's matching swaps)
 battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              party of one hero, or two in the dual mode, by slot)
              hero.gd (Hero: class, stats, skill points, save data; pure)
+             enemy.gd (Enemy: a foe's state, made from Campaign data)
              classes.gd (Classes: the roster's data), member.gd
              (PartyMember), buffs.gd (Buffs: timed stacks; pure)
              kit.gd (Kit: what each skill does on a clear; pure)
@@ -94,6 +113,8 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              skills.gd (Skills: the skill trees' rules; pure)
 ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
              combat_panel.gd (CombatPanel: the live fight beside the board),
+             party_panel.gd (PartyPanel: the same for Dual's two heroes),
+             main_menu.gd (MainMenu: the menu rows, labels and tips),
              pad_repeat.gd (stick and
              held-direction repeat), theme.tres (project theme; built by
              tools/build_theme.gd)
@@ -116,7 +137,7 @@ export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded
 |---|---|
 | `tools/test.sh` | unit, integration, accessibility and e2e (about 10 s) |
 | `tools/test.sh --fast` | unit and accessibility (what the pre-commit hook runs) |
-| `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each) and the dual mode (10 seeds). Its tables print only in GUT's own log |
+| `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each), and the Dual campaign as three pairs (10 seeds each). Its tables print only in GUT's own log |
 | `tools/test.sh --all` | everything |
 | `tools/drive.sh [name]` | visual scenarios; screenshots go to `tests/drive/out/` |
 | `tools/export_web.sh` | web export to `build/web/`, gzip copies and a size table |
@@ -145,8 +166,8 @@ These are summarized here; the full standard and its sources are in
 - **Rules stay testable:** use `step(delta)` methods and pure classes, with
   no rules in `_draw()`.
 - **Tests never write the player's real `user://` files.** Point
-  `Settings.save_path`, `game.save_path`, `game.run_path` and
-  `game.profile_path` at `user://test_*`. Set the game's paths before `add_child`, because `_ready`
+  `Settings.save_path`, `game.save_path`, `game.run_path`,
+  `game.dual_run_path` and `game.profile_path` at `user://test_*`. Set the game's paths before `add_child`, because `_ready`
   reads them.
 - **Campaign length:** edit `Campaign.STAGES`. Tests check the data's shape,
   not fixed counts. Retune with `--slow`, whose targets are constants at the

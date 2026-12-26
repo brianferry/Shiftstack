@@ -44,6 +44,7 @@ const BUFF_WORDS: Dictionary = {
 	&"haste": "HASTE ×%d",
 	&"plating": "PLATING ×%d",
 	&"lock": "LOCK ×%d",
+	&"cover": "COVER",
 }
 
 var hero: Hero
@@ -78,7 +79,8 @@ func _draw() -> void:
 
 ## What buff `id` at `n` stacks does right now, for member `m`.
 static func buff_text(id: StringName, n: int, m: PartyMember) -> String:
-	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d") % n
+	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
+	head = head % n if head.contains("%d") else head  # Cover has no count.
 	var now := ""
 	match id:
 		&"fury":
@@ -99,6 +101,8 @@ static func buff_text(id: StringName, n: int, m: PartyMember) -> String:
 			now = "hits -%d%%" % roundi(n * Skills.PLATING_PER_STACK * 100)
 		&"lock":
 			now = "cannon ×%s" % str(1.0 + n * Skills.LOCK_PER_STACK)
+		&"cover":
+			now = "blocks the next garbage on your partner"
 	return head if now == "" else "%s  ·  %s" % [head, now]
 
 
@@ -114,7 +118,7 @@ static func charge_text(m: PartyMember, in_reach: bool) -> String:
 ## The foe's next attack in words, from Battle.threat(): staggered, frozen,
 ## the counter window, a heavy hit or a plain one, with seconds to go; or,
 ## outside the fight, that it is beaten or still coming.
-static func attack_text(t: Dictionary, e: Battle.Enemy, speed: float) -> String:
+static func attack_text(t: Dictionary, e: Enemy, speed: float) -> String:
 	if not t.get("active", true):
 		return "Defeated" if e.hp <= 0 else "Coming closer"
 	if t["staggered"]:
@@ -130,7 +134,7 @@ static func attack_text(t: Dictionary, e: Battle.Enemy, speed: float) -> String:
 
 
 ## The foe's ongoing effects, in words, with real seconds at game `speed`.
-static func status_text(e: Battle.Enemy, speed: float) -> String:
+static func status_text(e: Enemy, speed: float) -> String:
 	var parts := PackedStringArray()
 	if e.poison > 0.0:
 		var secs := e.poison / speed
@@ -202,7 +206,7 @@ func _draw_buffs(m: PartyMember, y: float) -> void:
 		row += ROW_H + 4
 
 
-func _draw_foe(e: Battle.Enemy, y: float) -> void:
+func _draw_foe(e: Enemy, y: float) -> void:
 	var w := size.x - 2 * PAD
 	_text(Vector2(PAD, y + 20), _fit("FOE  %s" % e.name, 18, w - 110), 18, "text")
 	_text_right(Vector2(size.x - PAD - 26, y + 19), "Weak to", 15, "dim")
@@ -233,7 +237,7 @@ func _draw_foe(e: Battle.Enemy, y: float) -> void:
 
 
 ## The Break gauge as countable ticks: filled ones are solid, empty outlined.
-func _draw_break_ticks(e: Battle.Enemy, at: Vector2, w: float) -> void:
+func _draw_break_ticks(e: Enemy, at: Vector2, w: float) -> void:
 	var n := maxi(1, e.break_max)
 	var step := w / n
 	for i in n:
@@ -291,7 +295,7 @@ func _bar(at: Vector2, w: float, frac: float, color: Color, h: float = BAR_H) ->
 func _icon(kind: int, center: Vector2) -> void:
 	var half := Vector2(ICON, ICON) / 2
 	draw_rect(Rect2(center - half, half * 2), StackBoard.PALETTE[kind])
-	StackBoard.draw_glyph(self, kind, center, 0.42, StackBoard.glyph_color(kind))
+	TileArt.draw_glyph(self, kind, center, 0.42, TileArt.glyph_color(kind))
 
 
 func _text(at: Vector2, words: String, font_size: int, key: String) -> void:

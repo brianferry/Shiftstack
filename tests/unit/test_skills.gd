@@ -79,7 +79,34 @@ func test_each_class_has_two_branches_of_two_tiers() -> void:
 			for t in range(1, Skills.TIERS + 1):
 				assert_ne(Skills.at(role, b, t), &"", "%s branch %d tier %d" % [role, b, t])
 	assert_eq(Skills.TIERS, 2, "two deep")
-	assert_eq(Skills.SKILLS.size(), Classes.PLAYABLE.size() * 2 * Skills.TIERS)
+	var dual_classes := Classes.PLAYABLE.filter(
+		func(r: StringName) -> bool: return r not in Classes.NORMAL_ONLY
+	)
+	var team := dual_classes.size() + 1  # A tier 1 each, and the shared Autopilot.
+	assert_eq(Skills.SKILLS.size(), Classes.PLAYABLE.size() * 2 * Skills.TIERS + team)
+
+
+func test_dual_adds_a_team_tree_for_every_dual_class() -> void:
+	for role in Classes.PLAYABLE:
+		var branches := Skills.branches(role, true)
+		if role in Classes.NORMAL_ONLY:
+			assert_eq(branches.size(), 2, "%s plays Normal only: no Team tree" % role)
+			continue
+		assert_eq(branches, [0, 1, Skills.TEAM] as Array[int], role)
+		assert_eq(Skills.branch_name(role, Skills.TEAM), "Team")
+		assert_ne(Skills.at(role, Skills.TEAM, 1), &"", "%s has its own team skill" % role)
+		assert_eq(Skills.at(role, Skills.TEAM, 2), &"autopilot")
+		assert_true(Skills.belongs(role, &"autopilot"))
+	assert_false(Skills.belongs(Classes.MECHA, &"autopilot"))
+	assert_false(Skills.belongs(Classes.KNIGHT, &"kinship"), "another class's team skill")
+
+
+func test_autopilot_needs_the_classs_own_team_skill_first() -> void:
+	var h := Hero.create(Classes.MAGE)
+	h.skill_points = 2
+	assert_eq(Skills.locked_reason(h, &"autopilot"), "Learn Frostbind first")
+	assert_true(Skills.learn(h, &"frostbind"))
+	assert_true(Skills.learn(h, &"autopilot"))
 
 
 func test_every_skill_has_an_icon_and_text() -> void:
@@ -378,3 +405,15 @@ func test_fury_lasts_five_real_seconds_at_the_game_speed() -> void:
 	for i in 12:
 		battle.step(1.0 / 60.0)
 	assert_false(m.buffs.has(&"fury"), "gone at 5.1 s")
+
+
+# Review F5: Kinship shipped with Toxin's picture.
+func test_every_skill_icon_is_a_different_picture() -> void:
+	var seen := {}
+	for id: StringName in Skills.SKILLS:
+		var path := (
+			"res://assets/sprites/kenney_tiny_dungeon/skills/%s.png" % Skills.SKILLS[id]["icon"]
+		)
+		var sum := FileAccess.get_md5(path)
+		assert_false(seen.has(sum), "%s looks like %s" % [id, seen.get(sum, "")])
+		seen[sum] = id

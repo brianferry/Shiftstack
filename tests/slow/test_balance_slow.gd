@@ -117,6 +117,7 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_slow.save"
 	game.run_path = "user://test_run_slow.save"
+	game.dual_run_path = "user://test_run_dual_slow.save"
 	game.profile_path = "user://test_profile_slow.save"
 	add_child_autofree(game)
 	game.board.set_process(false)

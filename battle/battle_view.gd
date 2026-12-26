@@ -19,6 +19,7 @@ const BUFF_WORDS: Dictionary = {
 	&"haste": "HASTE",
 	&"plating": "PLATING",
 	&"lock": "LOCK",
+	&"cover": "COVER",
 }
 ## The Mecha's charge ring: steady, its size and opacity following Charge.
 const CHARGE_COLOR := Color("#9fd8ff")
@@ -91,7 +92,7 @@ static func _draw_effects(canvas: Battle) -> void:
 		var p := canvas._orb_point(o, o["t"])
 		canvas.draw_circle(p, 15 + grow, Color(c, 0.3))
 		canvas.draw_circle(p, 10 + grow, c.lightened(0.15))
-		StackBoard.draw_glyph(canvas, o["kind"], p, 0.5 + grow / 20.0, c.darkened(0.6))
+		TileArt.draw_glyph(canvas, o["kind"], p, 0.5 + grow / 20.0, c.darkened(0.6))
 
 	for f in canvas._floats:
 		var a: float = clampf(f["t"] / 0.3, 0.0, 1.0)
@@ -160,7 +161,10 @@ static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 			continue
 		var n := m.buffs.stacks(id)
 		var w: String = BUFF_WORDS[id]
-		words.append("%s %d" % [w, n] if id in [&"aegis", &"guard"] else "%s ×%d" % [w, n])
+		if id == &"cover":
+			words.append(w)  # One block, no count.
+		else:
+			words.append("%s %d" % [w, n] if id in [&"aegis", &"guard"] else "%s ×%d" % [w, n])
 		ids.append(id)
 	if words.is_empty():
 		return
@@ -181,7 +185,7 @@ static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 		x += widths[i] + gap
 
 
-static func _draw_enemy(canvas: Battle, e: Battle.Enemy) -> void:
+static func _draw_enemy(canvas: Battle, e: Enemy) -> void:
 	var ground_y := Battle.GROUND_Y
 	var a := 1.0
 	var sink := 0.0
@@ -189,6 +193,8 @@ static func _draw_enemy(canvas: Battle, e: Battle.Enemy) -> void:
 		var k := canvas._phase_t / Battle.DYING_TIME
 		a = 1.0 - k
 		sink = k * 20.0
+	elif canvas.phase == Battle.Phase.WALK and canvas.enemy_enter_x == canvas.enemy_home_x:
+		a = clampf(canvas._phase_t / Battle.WALK_TIME, 0.0, 1.0)  # Fades in where it stands.
 	var tint := Color(e.tint, a)
 	if e.flash > 0.0:
 		tint = Color(2.0, 2.0, 2.0, a)
@@ -226,7 +232,7 @@ static func _draw_enemy(canvas: Battle, e: Battle.Enemy) -> void:
 
 ## The info card to the foe's right: name, HP, attack clock, Break gauge,
 ## weakness, its poison and chill, and (in a party) who is hit next.
-static func _draw_card(canvas: Battle, e: Battle.Enemy, left: float, target: PartyMember) -> void:
+static func _draw_card(canvas: Battle, e: Enemy, left: float, target: PartyMember) -> void:
 	var top := 34.0
 	text(canvas, Vector2(left, top), e.name, CARD_TEXT_SIZE, Color.WHITE, 5)
 	var hp_color := Battle.HP_LOW.lerp(Color("#ff9f43"), 0.3)
@@ -246,7 +252,7 @@ static func _draw_card(canvas: Battle, e: Battle.Enemy, left: float, target: Par
 		text(canvas, Vector2(left + 114, top + 28), "!", 18, Color("#ff5b5b"))
 	var wc := Vector2(left + 11, top + 50)
 	canvas.draw_circle(wc, 11, Color(0, 0, 0, 0.6))
-	StackBoard.draw_glyph(canvas, e.weak, wc, 0.6, StackBoard.PALETTE[e.weak].lightened(0.2))
+	TileArt.draw_glyph(canvas, e.weak, wc, 0.6, StackBoard.PALETTE[e.weak].lightened(0.2))
 	text(canvas, wc + Vector2(16, 5), "weak", SMALL_TEXT_SIZE, Color.WHITE)
 	var status: PackedStringArray = []
 	if e.poison > 0.0:
@@ -263,7 +269,7 @@ static func _draw_card(canvas: Battle, e: Battle.Enemy, left: float, target: Par
 
 ## The Break gauge: one tick per point, so its fill reads by length and
 ## count, not color. Full ticks are light blue; a stagger fills it solid.
-static func _draw_break_bar(canvas: Battle, e: Battle.Enemy, pos: Vector2, w: float) -> void:
+static func _draw_break_bar(canvas: Battle, e: Enemy, pos: Vector2, w: float) -> void:
 	var n := maxi(1, e.break_max)
 	var gap := 2.0
 	var seg := (w - gap * (n - 1)) / n

@@ -66,8 +66,8 @@ func open(who: Profile, count: int = 1) -> void:
 	picks = count
 	picked = []
 	index = clampi(index, 0, Classes.ROSTER.size() - 1)
-	if not profile.playable(Classes.ROSTER[index]):
-		index = 0
+	if not can_pick(Classes.ROSTER[index]):
+		index = 0  # The Knight: always open, and nothing is picked yet.
 	visible = true
 	_lock = OPEN_LOCK
 	_refresh()
@@ -77,11 +77,17 @@ func focused() -> StringName:
 	return Classes.ROSTER[index]
 
 
-## Picks the focused class if it is unlocked. With all picks made, emits
+## True if `role` can be picked now: unlocked, not picked already, and (in
+## Dual Mode) not a Normal-only class.
+func can_pick(role: StringName) -> bool:
+	return profile.playable(role) and role not in picked and not _normal_only(role)
+
+
+## Picks the focused class if it can be picked. With all picks made, emits
 ## chosen. Returns true if it was picked.
 func pick() -> bool:
 	var role := focused()
-	if not profile.playable(role) or role in picked:
+	if not can_pick(role):
 		Sound.play(&"garbage_warn")
 		_refresh()
 		return false
@@ -136,7 +142,7 @@ func _on_card_input(event: InputEvent, i: int) -> void:
 		return
 	accept_event()
 	index = i
-	if _lock <= 0.0 and profile.playable(focused()):
+	if _lock <= 0.0 and can_pick(focused()):
 		pick()
 	else:
 		Sound.play(&"menu_move")
@@ -148,14 +154,22 @@ func _on_back_pressed() -> void:
 		go_back()
 
 
-## "Ready", "LOCKED" or "PICKED: left board", for one card.
+## "Ready", "LOCKED", "PICKED: left board" or "Normal Mode only", for one
+## card.
 func state_text(role: StringName) -> String:
 	var at := picked.find(role)
 	if at >= 0:
 		return "PICKED: %s" % ("left board" if at == 0 else "right board")
 	if not profile.unlocked(role):
 		return "LOCKED"
+	if _normal_only(role):
+		return "Normal Mode only"
 	return "Ready"
+
+
+## True if `role` plays Normal Mode only and this is a Dual Mode pick.
+func _normal_only(role: StringName) -> bool:
+	return picks > 1 and role in Classes.NORMAL_ONLY
 
 
 func _make_card(role: StringName) -> Dictionary:
@@ -263,7 +277,8 @@ func _refresh() -> void:
 		var state_label: Label = card["state"]
 		state_label.text = state
 		state_label.add_theme_color_override(
-			"font_color", LOCKED_COLOR if state == "LOCKED" else SELECTED_COLOR
+			"font_color",
+			LOCKED_COLOR if state in ["LOCKED", "Normal Mode only"] else SELECTED_COLOR
 		)
 		for key in ["role", "stats", "trees"]:
 			(card[key] as Label).visible = open
@@ -277,6 +292,19 @@ func _refresh() -> void:
 	var role := focused()
 	if not profile.unlocked(role):
 		_detail.text = "%s is locked. %s" % ["This class", Profile.unlock_text(role)]
+	elif role in picked:
+		_detail.text = (
+			"The %s is on the %s already. Pick a different class."
+			% [
+				Classes.display_name(role),
+				"left board" if picked.find(role) == 0 else "right board"
+			]
+		)
+	elif _normal_only(role):
+		_detail.text = (
+			"The %s plays Normal Mode only. Pick another class for Dual."
+			% [Classes.display_name(role)]
+		)
 	else:
 		_detail.text = "%s: %s" % [Classes.display_name(role), Classes.info(role)["text"]]
 	if picks > 1:

@@ -1,39 +1,185 @@
 {
  "scene": "res://game/main.tscn",
  "steps": [
-  {"frame": 2, "node": "/root/Settings", "prop": "last_device", "set": 2},
-  {"frame": 2, "prop": "profile:normal_wins", "set": 1},
-  {"frame": 6, "screenshot": "menu_touch.png"},
-  {"frame": 8, "press": "cursor_down"},
-  {"frame": 9, "release": "cursor_down"},
-  {"frame": 10, "press": "cursor_down"},
-  {"frame": 11, "release": "cursor_down"},
-  {"frame": 14, "press": "swap"},
-  {"frame": 15, "release": "swap"},
-  {"frame": 18, "prop": "screen", "expect": 5},
-  {"frame": 20, "screenshot": "options_touch.png"},
-  {"frame": 22, "press": "back"},
-  {"frame": 23, "release": "back"},
-  {"frame": 26, "press": "cursor_up"},
-  {"frame": 27, "release": "cursor_up"},
-  {"frame": 30, "press": "swap"},
-  {"frame": 31, "release": "swap"},
-  {"frame": 35, "prop": "screen", "expect": 8},
-  {"frame": 155, "screenshot": "duo_touch.png"},
-  {"frame": 157, "press": "back"},
-  {"frame": 158, "release": "back"},
-  {"frame": 161, "press": "cursor_up"},
-  {"frame": 162, "release": "cursor_up"},
-  {"frame": 163, "press": "swap"},
-  {"frame": 164, "release": "swap"},
-  {"frame": 168, "prop": "screen", "expect": 9},
-  {"frame": 170, "screenshot": "class_select_touch.png"},
-  {"frame": 190, "press": "swap"},
-  {"frame": 191, "release": "swap"},
-  {"frame": 195, "prop": "screen", "expect": 1},
-  {"frame": 365, "screenshot": "play_touch.png"},
-  {"frame": 366, "node": "/root/Settings", "prop": "last_device", "set": 1},
-  {"frame": 370, "screenshot": "play_pad.png"},
-  {"frame": 371, "prop": "screen", "expect": 1}
+  {
+   "frame": 2,
+   "node": "/root/Settings",
+   "prop": "last_device",
+   "set": 2
+  },
+  {
+   "frame": 2,
+   "prop": "profile:normal_wins",
+   "set": 1
+  },
+  {
+   "frame": 6,
+   "screenshot": "menu_touch.png"
+  },
+  {
+   "frame": 8,
+   "press": "cursor_down"
+  },
+  {
+   "frame": 9,
+   "release": "cursor_down"
+  },
+  {
+   "frame": 10,
+   "press": "cursor_down"
+  },
+  {
+   "frame": 11,
+   "release": "cursor_down"
+  },
+  {
+   "frame": 14,
+   "press": "swap"
+  },
+  {
+   "frame": 15,
+   "release": "swap"
+  },
+  {
+   "frame": 18,
+   "prop": "screen",
+   "expect": 5
+  },
+  {
+   "frame": 20,
+   "screenshot": "options_touch.png"
+  },
+  {
+   "frame": 22,
+   "press": "back"
+  },
+  {
+   "frame": 23,
+   "release": "back"
+  },
+  {
+   "frame": 26,
+   "press": "cursor_up"
+  },
+  {
+   "frame": 27,
+   "release": "cursor_up"
+  },
+  {
+   "frame": 30,
+   "press": "swap"
+  },
+  {
+   "frame": 31,
+   "release": "swap"
+  },
+  {
+   "frame": 35,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 60,
+   "press": "swap"
+  },
+  {
+   "frame": 61,
+   "release": "swap"
+  },
+  {
+   "frame": 62,
+   "press": "cursor_right"
+  },
+  {
+   "frame": 63,
+   "release": "cursor_right"
+  },
+  {
+   "frame": 64,
+   "press": "swap"
+  },
+  {
+   "frame": 65,
+   "release": "swap"
+  },
+  {
+   "frame": 68,
+   "prop": "screen",
+   "expect": 1
+  },
+  {
+   "frame": 68,
+   "prop": "dual",
+   "expect": true
+  },
+  {
+   "frame": 155,
+   "screenshot": "dual_touch.png"
+  },
+  {
+   "frame": 157,
+   "press": "back"
+  },
+  {
+   "frame": 158,
+   "release": "back"
+  },
+  {
+   "frame": 161,
+   "press": "cursor_down"
+  },
+  {
+   "frame": 162,
+   "release": "cursor_down"
+  },
+  {
+   "frame": 163,
+   "press": "swap"
+  },
+  {
+   "frame": 164,
+   "release": "swap"
+  },
+  {
+   "frame": 168,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 170,
+   "screenshot": "class_select_touch.png"
+  },
+  {
+   "frame": 190,
+   "press": "swap"
+  },
+  {
+   "frame": 191,
+   "release": "swap"
+  },
+  {
+   "frame": 195,
+   "prop": "screen",
+   "expect": 1
+  },
+  {
+   "frame": 365,
+   "screenshot": "play_touch.png"
+  },
+  {
+   "frame": 366,
+   "node": "/root/Settings",
+   "prop": "last_device",
+   "set": 1
+  },
+  {
+   "frame": 370,
+   "screenshot": "play_pad.png"
+  },
+  {
+   "frame": 371,
+   "prop": "screen",
+   "expect": 1
+  }
  ]
 }

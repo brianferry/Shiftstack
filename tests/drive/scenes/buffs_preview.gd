@@ -10,12 +10,10 @@ func _ready() -> void:
 	add_child(battle)
 	var knight := Hero.at_level(6, Classes.KNIGHT)
 	var mage := Hero.at_level(6, Classes.MAGE)
-	var members: Array[Dictionary] = [
-		{"hero": knight, "x": 180.0, "facing": 1.0, "label": "KNIGHT"},
-		{"hero": mage, "x": 780.0, "facing": -1.0, "label": "MAGE"},
-	]
-	battle.start_fight(3, Campaign.DUO["foe"], members, Campaign.DUO_FOE_X)
-	for i in 120:  # Walk in.
+	battle.start_stage(4, knight, mage)
+	battle.foe_index = Campaign.STAGES[3]["foes"].size() - 1  # The area's boss.
+	battle._spawn_enemy()
+	for i in 120:  # Fade in.
 		battle.step(1.0 / 60.0)
 	battle.active = false
 	battle.party[0].buffs.add(&"fury", 3, 5.0, 3)

@@ -37,6 +37,7 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
+	game.dual_run_path = "user://test_run_dual_touch.save"
 	game.profile_path = "user://test_profile_touch.save"
 	add_child_autofree(game)
 	board = game.board

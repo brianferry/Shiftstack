@@ -1,0 +1,215 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {
+   "frame": 2,
+   "prop": "profile:normal_wins",
+   "set": 2
+  },
+  {
+   "frame": 2,
+   "prop": "profile:dual_wins",
+   "set": 1
+  },
+  {
+   "frame": 5,
+   "press": "cursor_down"
+  },
+  {
+   "frame": 6,
+   "release": "cursor_down"
+  },
+  {
+   "frame": 7,
+   "press": "swap"
+  },
+  {
+   "frame": 8,
+   "release": "swap"
+  },
+  {
+   "frame": 12,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 40,
+   "press": "swap"
+  },
+  {
+   "frame": 41,
+   "release": "swap"
+  },
+  {
+   "frame": 44,
+   "screenshot": "pair_select_second.png"
+  },
+  {
+   "frame": 45,
+   "press": "swap"
+  },
+  {
+   "frame": 46,
+   "release": "swap"
+  },
+  {
+   "frame": 48,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 50,
+   "press": "cursor_left"
+  },
+  {
+   "frame": 51,
+   "release": "cursor_left"
+  },
+  {
+   "frame": 54,
+   "screenshot": "pair_select_mecha.png"
+  },
+  {
+   "frame": 56,
+   "press": "swap"
+  },
+  {
+   "frame": 57,
+   "release": "swap"
+  },
+  {
+   "frame": 59,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 60,
+   "press": "cursor_left"
+  },
+  {
+   "frame": 61,
+   "release": "cursor_left"
+  },
+  {
+   "frame": 62,
+   "press": "swap"
+  },
+  {
+   "frame": 63,
+   "release": "swap"
+  },
+  {
+   "frame": 66,
+   "prop": "screen",
+   "expect": 1
+  },
+  {
+   "frame": 66,
+   "prop": "dual",
+   "expect": true
+  },
+  {
+   "frame": 66,
+   "prop": "focused",
+   "expect": 0
+  },
+  {
+   "frame": 170,
+   "node": "Battle",
+   "prop": "phase",
+   "expect": 1
+  },
+  {
+   "frame": 200,
+   "screenshot": "dual_start.png"
+  },
+  {
+   "frame": 201,
+   "press": "switch_board"
+  },
+  {
+   "frame": 202,
+   "release": "switch_board"
+  },
+  {
+   "frame": 204,
+   "prop": "focused",
+   "expect": 1
+  },
+  {
+   "frame": 205,
+   "press": "cursor_up"
+  },
+  {
+   "frame": 206,
+   "release": "cursor_up"
+  },
+  {
+   "frame": 207,
+   "node": "BoardB",
+   "prop": "cursor:y",
+   "expect": 7
+  },
+  {
+   "frame": 207,
+   "node": "Board",
+   "prop": "cursor:y",
+   "expect": 8
+  },
+  {
+   "frame": 210,
+   "node": "Battle",
+   "prop": "enemy:every",
+   "set": 100.0
+  },
+  {
+   "frame": 210,
+   "node": "Battle",
+   "prop": "enemy:attacks",
+   "set": 2
+  },
+  {
+   "frame": 210,
+   "node": "Battle",
+   "prop": "enemy:target",
+   "set": 1
+  },
+  {
+   "frame": 210,
+   "node": "Battle",
+   "prop": "enemy:clock",
+   "set": 99.5
+  },
+  {
+   "frame": 214,
+   "screenshot": "dual_counter_window.png"
+  },
+  {
+   "frame": 215,
+   "node": "Battle",
+   "prop": "enemy:clock",
+   "set": 100.0
+  },
+  {
+   "frame": 225,
+   "screenshot": "dual_garbage.png"
+  },
+  {
+   "frame": 230,
+   "press": "back"
+  },
+  {
+   "frame": 231,
+   "release": "back"
+  },
+  {
+   "frame": 235,
+   "prop": "screen",
+   "expect": 0
+  },
+  {
+   "frame": 240,
+   "screenshot": "menu_continue_dual.png"
+  }
+ ]
+}

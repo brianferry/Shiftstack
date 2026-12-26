@@ -21,6 +21,7 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
+	game.dual_run_path = "user://test_run_dual_e2e.save"
 	game.profile_path = "user://test_profile_e2e.save"
 	add_child_autofree(game)
 	Engine.time_scale = TIME_SCALE
@@ -35,7 +36,7 @@ func after_each() -> void:
 	game.board.reset(1)
 	Settings.reset_to_defaults()
 	Settings.save_path = _real_settings_path
-	for p in [TEST_SAVE, TEST_RUN, TEST_SETTINGS]:
+	for p in [TEST_SAVE, TEST_RUN, TEST_SETTINGS, game.dual_run_path]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
@@ -269,3 +270,18 @@ func test_menu_fits_above_the_battle_strip_with_continue_shown() -> void:
 	var credits: Control = game.get_node("HUD/Menu/Credits")
 	assert_true(game.get_node("HUD/Menu/Continue").visible)
 	assert_lt(credits.get_global_rect().end.y, game.battle.position.y, "credits clear the strip")
+
+
+# Review F1: with both a Normal and a Dual save, the fifth row pushed the hint
+# and credits onto the strip's sky, under 4.5:1 contrast.
+func test_menu_fits_above_the_battle_strip_with_both_saves() -> void:
+	game.start_run(Classes.KNIGHT, Classes.MAGE)
+	game.show_menu()
+	game.start_run()
+	game.show_menu()
+	await wait_process_frames(2)
+	assert_eq(game.menu_items().size(), 5, "both Continue rows")
+	var credits: Control = game.get_node("HUD/Menu/Credits")
+	assert_lt(credits.get_global_rect().end.y, game.battle.position.y, "credits clear the strip")
+	var hint: Label = game.get_node("HUD/Menu/MenuHint")
+	assert_string_contains(hint.text, "select", "the controls line stays")

@@ -46,8 +46,16 @@ const PLATING_PER_STACK: float = 0.15  ## Hits cut by this much per plate.
 const LOCK_PER_STACK: float = 0.5  ## The cannon ×(1 + this × Lock stacks).
 const BARRAGE_CHAIN: int = 3
 const BARRAGE_MULT: float = 0.5  ## The second shot, of the first.
+## The Team tree (Dual Mode only): branch TEAM, tier 1 a class's own, tier 2
+## Autopilot for any class ("class": ANY_CLASS).
+const TEAM: int = 2
+const ANY_CLASS: StringName = &""
+const FROSTBIND_MULT: float = 1.5  ## Frost stalls this much longer, the partner next.
+const KINSHIP_SHARE: float = 0.5  ## Of a heart's heal, also given to the partner.
+const AUTOPILOT_EVERY: float = 1.5  ## Seconds between the idle board's own swaps.
 
-## id -> {name, class (Classes id), branch (0 or 1: the class's trees),
+## id -> {name, class (Classes id, or ANY_CLASS), branch (0 or 1: the class's
+## trees; TEAM: the Dual Mode tree),
 ## tier (1-2), text, icon, hint (how to set it off, for the combat panel)}
 const SKILLS: Dictionary = {
 	&"fury":
@@ -250,33 +258,99 @@ const SKILLS: Dictionary = {
 		"icon": "barrage",
 		"hint": "Barrage: chain ×3",
 	},
+	&"cover":
+	{
+		"name": "Cover",
+		"class": Classes.KNIGHT,
+		"branch": TEAM,
+		"tier": 1,
+		"text":
+		"Each heart match adds Cover for 5 s: the next heavy hit on your partner drops no garbage.",
+		"icon": "cover",
+		"hint": "Cover: match hearts",
+	},
+	&"frostbind":
+	{
+		"name": "Frostbind",
+		"class": Classes.MAGE,
+		"branch": TEAM,
+		"tier": 1,
+		"text": "Frost orbs stall the foe 50% longer while its next hit is aimed at your partner.",
+		"icon": "frostbind",
+		"hint": "Frostbind: frost while your partner is next",
+	},
+	&"kinship":
+	{
+		"name": "Kinship",
+		"class": Classes.HEALER,
+		"branch": TEAM,
+		"tier": 1,
+		"text": "Heart orbs also heal your partner, for half as much.",
+		"icon": "kinship",
+		"hint": "Kinship: match hearts",
+	},
+	&"sweep":
+	{
+		"name": "Sweep",
+		"class": Classes.ROGUE,
+		"branch": TEAM,
+		"tier": 1,
+		"text": "Each chain breaks the lowest garbage slab on your partner's board.",
+		"icon": "sweep",
+		"hint": "Sweep: chain to clear your partner's garbage",
+	},
+	&"autopilot":
+	{
+		"name": "Autopilot",
+		"class": ANY_CLASS,
+		"branch": TEAM,
+		"tier": 2,
+		"text":
+		"While you play the other board, this one makes a match every 1.5 s. It never raises.",
+		"icon": "autopilot",
+		"hint": "Autopilot: plays this board while you're away",
+	},
 }
 
 
-## The branches `role` has: its two trees. (The dual mode's teamwork tree is
-## added in a later step.)
-static func branches(_role: StringName, _dual: bool = false) -> Array[int]:
+## The branches `role` has: its two trees, plus Team in Dual Mode (for the
+## classes Dual Mode allows).
+static func branches(role: StringName, dual: bool = false) -> Array[int]:
+	if dual and has_team(role):
+		return [0, 1, TEAM]
 	return [0, 1]
 
 
-## The name of `role`'s branch `b`, e.g. "Attack".
+## True if `role` has a Team tree (every class that can play Dual Mode).
+static func has_team(role: StringName) -> bool:
+	return at(role, TEAM, 1) != &""
+
+
+## The name of `role`'s branch `b`, e.g. "Attack", or "Team".
 static func branch_name(role: StringName, b: int) -> String:
-	return Classes.info(role)["trees"][b]
+	return "Team" if b == TEAM else Classes.info(role)["trees"][b]
 
 
-## `role`'s skill at a branch and tier, or &"" if there is none.
+## `role`'s skill at a branch and tier, or &"" if there is none. A shared
+## skill (ANY_CLASS) counts only where the class has the tier before it.
 static func at(role: StringName, branch: int, tier: int) -> StringName:
 	for id: StringName in SKILLS:
 		var s: Dictionary = SKILLS[id]
 		if s["class"] == role and s["branch"] == branch and s["tier"] == tier:
 			return id
+	for id: StringName in SKILLS:
+		var s: Dictionary = SKILLS[id]
+		if s["class"] == ANY_CLASS and s["branch"] == branch and s["tier"] == tier:
+			return id if at(role, branch, tier - 1) != &"" else &""
 	return &""
 
 
-## The skill that must be learned before `id`, or &"" for a first tier.
-static func prerequisite(id: StringName) -> StringName:
+## The skill a hero of class `role` must learn before `id`, or &"" for a
+## first tier.
+static func prerequisite(id: StringName, role: StringName = ANY_CLASS) -> StringName:
 	var s: Dictionary = SKILLS[id]
-	return at(s["class"], s["branch"], s["tier"] - 1) if s["tier"] > 1 else &""
+	var who: StringName = s["class"] if s["class"] != ANY_CLASS else role
+	return at(who, s["branch"], s["tier"] - 1) if s["tier"] > 1 else &""
 
 
 ## True if `id` is a skill that a hero of class `role` can have.
@@ -284,7 +358,10 @@ static func belongs(role: StringName, id: Variant) -> bool:
 	if typeof(id) not in [TYPE_STRING, TYPE_STRING_NAME]:
 		return false
 	var sid := StringName(id)
-	return SKILLS.has(sid) and SKILLS[sid]["class"] == role
+	if not SKILLS.has(sid):
+		return false
+	var s: Dictionary = SKILLS[sid]
+	return at(role, s["branch"], s["tier"]) == sid
 
 
 static func can_learn(hero: Hero, id: StringName) -> bool:
@@ -299,7 +376,7 @@ static func locked_reason(hero: Hero, id: StringName) -> String:
 		return "Another class's skill"
 	if hero.has_skill(id):
 		return "Already learned"
-	var pre := prerequisite(id)
+	var pre := prerequisite(id, hero.role)
 	if pre != &"" and not hero.has_skill(pre):
 		return "Learn %s first" % SKILLS[pre]["name"]
 	if hero.skill_points <= 0:

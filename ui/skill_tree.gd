@@ -37,6 +37,8 @@ var branch: int = 0
 var tier: int = 1
 ## Shown on the Continue row, e.g. "Caverns".
 var next_stage_name: String = ""
+## Whose tree this is in Dual Mode ("left board"), for the title, or "".
+var board_name: String = ""
 
 ## [column][tier - 1] -> {name: Label, state: Label, icon: TextureRect}
 var _cells: Array = []
@@ -62,10 +64,12 @@ func _ready() -> void:
 
 
 ## Shows the tree for `who`, starting on the first skill they can learn (or on
-## Continue if there is none). `next_name` labels the Continue row.
-func open(who: Hero, next_name: String = "", in_dual: bool = false) -> void:
+## Continue if there is none). `next_name` labels the Continue row; in Dual
+## Mode `board` names whose tree it is ("left board").
+func open(who: Hero, next_name: String = "", in_dual: bool = false, board: String = "") -> void:
 	hero = who
 	dual = in_dual
+	board_name = board
 	next_stage_name = next_name
 	_build()
 	branch = 0
@@ -242,6 +246,8 @@ func _refresh() -> void:
 	if _cells.is_empty():
 		return
 	_title.text = "%s SKILLS" % Classes.display_name(hero.role).to_upper()
+	if board_name != "":
+		_title.text = "%s:  %s" % [board_name.to_upper(), _title.text]
 	for b in _branches.size():
 		for t in range(1, Skills.TIERS + 1):
 			var id := skill_at(b, t)

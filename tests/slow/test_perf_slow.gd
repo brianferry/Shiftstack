@@ -26,6 +26,7 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_perf.save"
 	game.run_path = "user://test_run_perf.save"
+	game.dual_run_path = "user://test_run_dual_perf.save"
 	game.profile_path = "user://test_profile_perf.save"
 	add_child_autofree(game)
 	game.board.set_process(false)

@@ -5,9 +5,9 @@ extends Node2D
 ## the board fly down as orbs and add strikes, spells, healing and EXP when
 ## they land. Enemy attacks hurt the hero, and heavy ones send garbage.
 ##
-## The party is usually the one hero. The dual-board mode fights with two
-## members, one per board: `slot` says whose board a clear came from, and the
-## foe attacks the members in turn. Each member's class and skills act
+## The party is usually the one hero. Dual Mode fights with two members, one
+## per board, either side of the foe: `slot` says whose board a clear came
+## from, and the foe attacks the members in turn. Each member's class and skills act
 ## through Kit; buffs run on wall time. Drawing is in BattleView.
 
 ## A heavy hit sends garbage to the board of the member it hit (`slot`).
@@ -24,6 +24,9 @@ signal orb_landed(kind: int)
 signal countered
 ## A foe's Break gauge filled: it is staggered.
 signal broke
+## A Sweep (Team skill) breaks the lowest garbage slab on the board of the
+## member in `slot`.
+signal swept(slot: int)
 
 enum Phase { WALK, FIGHT, DYING, DONE }
 
@@ -33,6 +36,9 @@ const GROUND_Y: float = 150.0
 const HERO_X: float = PartyMember.HERO_X
 const ENEMY_X: float = 700.0
 const ENEMY_ENTER_X: float = 1060.0
+## Dual Mode's layout: the members either side, facing the foe in the middle.
+const DUAL_X: Array[float] = [180.0, 780.0]
+const DUAL_FOE_X: float = 480.0
 const SPRITE_SCALE: float = 5.0
 const SWORD_SCALE: float = 4.0
 const BOSS_SCALE: float = 8.0
@@ -63,7 +69,6 @@ const STAGGER_TIME: float = 3.0
 const STAGGER_MULT: float = 1.5
 const COUNTER_WINDOW: float = 1.2
 const COUNTER_STAGGER: float = 1.0
-const BREAK_DEFAULT: int = 6
 ## Impact: hit-stop holds the whole battle (animation, orbs and every clock)
 ## for a beat while the board plays on; then the strip shakes and the foe is
 ## knocked back. Shake and knockback are only drawn; reduce motion turns them off.
@@ -106,44 +111,6 @@ const FLOAT_RISE: float = 24.0
 const FURY_FLOAT_SHIFT := Vector2(-140, 60)
 const FLOAT_MIN_SIZE: int = 16
 
-
-class Enemy:
-	extends RefCounted
-	var kind: String
-	var name: String
-	var sprite: String
-	var tint: Color = Color.WHITE
-	var hover: float = 0.0
-	var hp: int
-	var max_hp: int
-	var dmg: int
-	var every: float
-	var weak: int
-	var garbage_every: int
-	var garbage_w: int
-	var exp_reward: int
-	var clock: float = 0.0
-	var attacks: int = 0
-	var frost: float = 0.0
-	var poison: float = 0.0
-	var poison_tick: float = 0.0
-	var break_pts: int = 0
-	var break_max: int = BREAK_DEFAULT
-	var stagger: float = 0.0
-	var broken: bool = false  ## The stagger is a full Break, not a counter's stun.
-	var knock: float = 0.0
-	var flash: float = 0.0
-	var x: float = ENEMY_ENTER_X
-	var boss: bool = false  ## Drawn large, with a big impact when it falls.
-	var target: int = 0  ## The party slot the next attack hits.
-	var poison_slot: int = 0  ## Whose MAG the poison ticks with.
-	var buffs := Buffs.new()  ## Chill and Toxin stacks on it.
-
-	## True when the coming attack is a heavy one that sends garbage.
-	func next_is_heavy() -> bool:
-		return (attacks + 1) % garbage_every == 0
-
-
 ## Slot 0 is the campaign's hero; the dual mode adds slot 1.
 var party: Array[PartyMember] = [PartyMember.new(Hero.new())]
 ## The first member's hero (the only one outside the dual mode).
@@ -167,9 +134,13 @@ var speed: float = 1.0
 ## The last few events (clears and what they did, counters, Breaks), for the
 ## combat panel. Cleared at each stage start.
 var events := CombatFeed.new()
-## Where the foe stands and walks in from. The dual mode puts it in the middle.
+## Where the foe stands and walks in from. In Dual Mode it stands in the
+## middle and fades in where it stands.
 var enemy_home_x: float = ENEMY_X
 var enemy_enter_x: float = ENEMY_ENTER_X
+## Scales the stage's foes: {hp, dmg, every}. Dual Mode's are
+## Campaign.DUAL's, pushed down by the game.
+var foe_mult: Dictionary = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
 
 # BattleView, Battle's drawing half, reads these underscored fields.
 var _phase_t: float = 0.0
@@ -177,8 +148,6 @@ var _walk: float = 0.0
 var _enemy_flash_ready: float = 0.0
 ## True after the last foe falls, until the orbs still in flight have landed.
 var _clearing: bool = false
-## A single foe to fight instead of the stage's list (the dual mode), or {}.
-var _fight: Dictionary = {}
 ## The strip's shake offset this frame, so every transform can include it.
 var _shake_off := Vector2.ZERO
 var _hitstop: float = 0.0
@@ -208,30 +177,20 @@ func _process(delta: float) -> void:
 # --- Public ----------------------------------------------------------------
 
 
-## Starts stage n (1-based) with the given hero; the hero object is used live.
-func start_stage(n: int, new_hero: Hero) -> void:
+## Starts stage n (1-based) with the given hero, and in Dual Mode its
+## `partner` on the right. Heroes are used live; each looks like its class.
+func start_stage(n: int, new_hero: Hero, partner: Hero = null) -> void:
 	party = [PartyMember.new(new_hero)]
 	enemy_home_x = ENEMY_X
 	enemy_enter_x = ENEMY_ENTER_X
-	_fight = {}
-	_begin(n)
-
-
-## Starts a single fight against `foe` (enemy data shaped like
-## Campaign.ENEMIES, unscaled) with a party of members: [{hero, x, facing,
-## label}]; each looks like its hero's class. The stage `n` sets the scenery.
-## Heroes are used live.
-func start_fight(n: int, foe: Dictionary, members: Array[Dictionary], home_x: float) -> void:
-	party = []
-	for d in members:
-		var m := PartyMember.new(d["hero"])
-		m.x = d.get("x", HERO_X)
-		m.facing = d.get("facing", 1.0)
-		m.label = d.get("label", "")
-		party.append(m)
-	enemy_home_x = home_x
-	enemy_enter_x = home_x
-	_fight = foe
+	if partner != null:
+		party.append(PartyMember.new(partner))
+		for i in party.size():
+			party[i].x = DUAL_X[i]
+			party[i].facing = 1.0 if i == 0 else -1.0
+			party[i].label = Classes.display_name(party[i].hero.role).to_upper()
+		enemy_home_x = DUAL_FOE_X
+		enemy_enter_x = DUAL_FOE_X
 	_begin(n)
 
 
@@ -273,7 +232,7 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 	for t: Dictionary in tiles:
 		kinds[t["color"]] = kinds.get(t["color"], 0) + 1
 	var foe := enemy if _enemy_targetable() else null
-	var id := events.add("", kinds, chain, tiles.size())
+	var id := events.add("", kinds, chain, tiles.size(), slot)
 	var casts := _apply_effects(Kit.on_clear(party[slot], kinds, chain, foe), slot, id)
 	if Kit.fires_cannon(party[slot], chain):
 		_volleys[id] = {"left": tiles.size(), "slot": slot, "chain": chain}
@@ -304,6 +263,9 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 ## later). Chains and 4+ combos fill the foe's Break gauge, and stop a heavy
 ## hit in its wind-up if that hit is aimed at this member.
 func on_clear(size: int, chain: int, slot: int = 0) -> void:
+	# Sweep acts on the partner's board, not the foe: it works between foes too.
+	if phase != Phase.DONE and party.size() > 1 and Kit.sweeps(party[slot], chain):
+		swept.emit(1 - slot)
 	if phase != Phase.FIGHT:
 		return
 	if chain >= 3:
@@ -315,13 +277,13 @@ func on_clear(size: int, chain: int, slot: int = 0) -> void:
 	if threat(slot)["counterable"]:
 		e.clock = 0.0
 		e.attacks += 1  # The heavy hit is spent.
-		e.target = (e.target + 1) % party.size()
+		_advance_target(e)
 		e.stagger = maxf(e.stagger, COUNTER_STAGGER)
 		e.knock = KNOCKBACK
 		_impact(HITSTOP_SMALL, SHAKE_SMALL)
 		_shout("COUNTER!", Color("#ffe066"))
 		countered.emit()
-		var id := events.add("COUNTER!")
+		var id := events.add("COUNTER!", {}, 1, 0, slot)
 		_apply_effects(Kit.on_counter(party[slot]), slot, id)
 	_fill_break(pts)
 
@@ -373,7 +335,7 @@ func threat(slot: int = 0) -> Dictionary:
 		return t
 	var e := enemy
 	var n := party.size()
-	var k := posmod(slot - e.target, n) + 1  # Attacks until this member's.
+	var k := attacks_until(slot)
 	var wait := (e.every - e.clock) + (k - 1) * e.every
 	t["active"] = true
 	t["frac"] = clampf(1.0 - wait / (n * e.every), 0.0, 1.0)
@@ -387,6 +349,17 @@ func threat(slot: int = 0) -> Dictionary:
 		k == 1 and t["heavy"] and not t["staggered"] and e.every - e.clock <= counter_window(slot)
 	)
 	return t
+
+
+## How many attacks until the one that hits the member in `slot` (1: the
+## next). In a party, heavy hits take turns too (see _advance_target).
+func attacks_until(slot: int) -> int:
+	var e := enemy
+	var n := party.size()
+	var k := posmod(slot - e.target, n) + 1
+	if k == 2 and _skips_after(e, e.attacks + 1):
+		k = 3  # The other member's coming heavy hit sends the turn back to it.
+	return k
 
 
 ## How far the strip is shaking right now, in pixels (0 with reduce motion).
@@ -403,8 +376,6 @@ func stage_info() -> Dictionary:
 
 
 func foe_count() -> int:
-	if not _fight.is_empty():
-		return 1
 	return Campaign.STAGES[stage - 1]["foes"].size()
 
 
@@ -469,52 +440,26 @@ func _finish_clear() -> void:
 
 
 func _spawn_enemy() -> void:
-	if not _fight.is_empty():
-		enemy = _make_enemy("fight", _fight, 1.0, 1.0, 1.0)
-		enemy.boss = _fight.get("boss", false)
-	else:
-		var info := Campaign.stage_info(stage)
-		var kind: String = info["foes"][foe_index]
-		var d: Dictionary = Campaign.ENEMIES[kind]
-		var e := _make_enemy(
-			kind,
-			d,
-			Campaign.hp_scale(stage),
-			Campaign.dmg_scale(stage) * Campaign.DMG_MULT,
-			Campaign.exp_scale(stage)
-		)
-		e.boss = kind in Campaign.BOSS_KINDS
-		if e.boss:
-			e.name = info["boss"]
-			e.weak = info["weak"]
-			e.sprite = info["boss_sprite"]
-			e.tint = info.get("boss_tint", Color.WHITE)
-		enemy = e
+	var info := Campaign.stage_info(stage)
+	var kind: String = info["foes"][foe_index]
+	var e := Enemy.from_data(
+		kind,
+		Campaign.ENEMIES[kind],
+		Campaign.hp_scale(stage) * foe_mult["hp"],
+		Campaign.dmg_scale(stage) * Campaign.DMG_MULT * foe_mult["dmg"],
+		Campaign.exp_scale(stage)
+	)
+	e.every *= foe_mult["every"]
+	e.x = enemy_enter_x
+	e.boss = kind in Campaign.BOSS_KINDS
+	if e.boss:
+		e.name = info["boss"]
+		e.weak = info["weak"]
+		e.sprite = info["boss_sprite"]
+		e.tint = info.get("boss_tint", Color.WHITE)
+	enemy = e
 	phase = Phase.WALK
 	_phase_t = 0.0
-
-
-## A foe from enemy data, with its HP, damage and EXP scaled.
-func _make_enemy(
-	kind: String, d: Dictionary, hp_mult: float, dmg_mult: float, exp_mult: float
-) -> Enemy:
-	var e := Enemy.new()
-	e.kind = kind
-	e.name = d["name"]
-	e.weak = d["weak"]
-	e.sprite = d["sprite"]
-	e.tint = d.get("tint", Color.WHITE)
-	e.hover = d.get("hover", 0.0)
-	e.max_hp = roundi(d["hp"] * hp_mult)
-	e.hp = e.max_hp
-	e.dmg = roundi(d["dmg"] * dmg_mult)
-	e.every = d["every"] * Campaign.ATTACK_TIME_MULT
-	e.garbage_every = d["garbage_every"]
-	e.garbage_w = d["garbage_w"]
-	e.exp_reward = roundi(d["exp"] * exp_mult)
-	e.break_max = d.get("break", BREAK_DEFAULT)
-	e.x = enemy_enter_x
-	return e
 
 
 ## `delta` is fight time (sped up); `real` is wall time, for the swings.
@@ -560,11 +505,32 @@ func _update_fight(delta: float, real: float) -> void:
 		var heavy := e.next_is_heavy()
 		var slot := e.target
 		e.attacks += 1
-		e.target = (e.target + 1) % party.size()
+		_advance_target(e)
 		_hurt_hero(e.dmg + (floori(e.dmg * HEAVY_EXTRA) if heavy else 0), slot)
 		if heavy and phase != Phase.DONE:
-			events.add("HEAVY hit: garbage dropped")
-			garbage_attack.emit(e.garbage_w, slot)
+			if party.size() > 1 and Kit.cover_partner(party[1 - slot]):
+				_say("COVER!", 1 - slot)
+				events.add("COVER! garbage blocked", {}, 1, 0, 1 - slot)
+			else:
+				events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
+				garbage_attack.emit(e.garbage_w, slot)
+
+
+## Passes the foe's turn to the next member after attack number e.attacks.
+## Heavy hits take turns as well: with an even garbage_every, plain turns
+## would send every heavy hit (and its garbage) to the same board, so the
+## turn after a heavy hit skips once.
+func _advance_target(e: Enemy) -> void:
+	var n := party.size()
+	e.target = (e.target + 1) % n
+	if _skips_after(e, e.attacks):
+		e.target = (e.target + 1) % n
+
+
+## True if attack number `nth` (from 1) is a heavy hit after which the turn
+## skips a member (a party of two, even garbage_every).
+func _skips_after(e: Enemy, nth: int) -> bool:
+	return party.size() == 2 and e.garbage_every % 2 == 0 and nth % e.garbage_every == 0
 
 
 func _update_orbs(delta: float) -> void:
@@ -613,7 +579,8 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 			if enemy.weak == kind:
 				_tag("WEAK!", col.lightened(0.3))
 			if kind == StackBoard.Kind.FROST:
-				enemy.frost = minf(FROST_MAX, enemy.frost + FROST_PER_TILE * mult)
+				var stall := FROST_PER_TILE * mult * Kit.frost_mult(m, enemy.target != slot)
+				enemy.frost = minf(FROST_MAX, enemy.frost + stall)
 				if m.has(&"reactor"):
 					events.credit(entry, "charge", m.add_charge(m.charge_per_orb(chain)))
 			else:
@@ -665,8 +632,12 @@ func _apply_heart(m: PartyMember, chain: int, slot: int, entry: int = 0) -> void
 		var smite := h.mag * chain * (1.0 + Skills.RADIANCE_PER_STACK * radiance)
 		events.credit(entry, "dmg", _hit_enemy(roundi(smite), col))
 	var heal := HEAL_PER_TILE * chain * (Classes.HEALER_HEAL_MULT if healer else 1.0)
-	events.credit(entry, "heal", _heal_hero(roundi(heal), slot))
+	var healed := _heal_hero(roundi(heal), slot)
+	events.credit(entry, "heal", healed)
 	_fx.append({"pos": _hero_center(slot), "t": 0.3, "color": col, "r": 30.0})
+	var share := Kit.kinship_heal(m, roundi(heal))
+	if share > 0 and party.size() > 1 and party[1 - slot].hero.hp > 0:
+		events.credit(entry, "heal", _heal_hero(share, 1 - slot))
 
 
 ## Carries out Kit effects for the member in `slot`, noting them on event
@@ -776,7 +747,7 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var dealt := Kit.absorb(m, maxi(1, roundi(amount * damage_mult)))
 	if dealt <= 0:
 		_say("BLOCKED", slot)
-		events.add("Hit BLOCKED")
+		events.add("Hit BLOCKED", {}, 1, 0, slot)
 		return
 	var ko := h.take_damage(dealt)
 	if m.flash <= 0.0 and not reduce_flashing:

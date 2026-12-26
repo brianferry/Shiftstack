@@ -13,8 +13,8 @@ func member(role: StringName, skills: Array = []) -> PartyMember:
 	return PartyMember.new(h)
 
 
-func foe() -> Battle.Enemy:
-	var e := Battle.Enemy.new()
+func foe() -> Enemy:
+	var e := Enemy.new()
 	e.hp = 1000
 	e.max_hp = 1000
 	return e

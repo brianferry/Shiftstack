@@ -63,6 +63,11 @@ Skill tree icons, in `skills/`:
 | `reactor.png` | tile_0056 | Reactor (Mecha) |
 | `lock_on.png` | tile_0060 | Lock-on (Mecha) |
 | `barrage.png` | tile_0062 | Barrage (Mecha) |
+| `cover.png` | tile_0066 | Cover (Knight, Team) |
+| `frostbind.png` | tile_0116 | Frostbind (Mage, Team) |
+| `kinship.png` | tile_0127 | Kinship (Healer, Team) |
+| `sweep.png` | tile_0119 | Sweep (Rogue, Team) |
+| `autopilot.png` | tile_0098 | Autopilot (Team, any class) |
 
 ## Sprites: original
 

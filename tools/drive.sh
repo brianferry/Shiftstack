@@ -32,7 +32,7 @@ user_dir="$GD_CACHE/mirror/$mirror_id/home/data/godot/app_userdata/$app_name"
 status=0
 for n in "${names[@]}"; do
 	echo "== $n"
-	rm -f "$user_dir/run.save" "$user_dir/quest.save" "$user_dir/settings.cfg" "$user_dir/profile.save"
+	rm -f "$user_dir/run.save" "$user_dir/run_dual.save" "$user_dir/quest.save" "$user_dir/settings.cfg" "$user_dir/profile.save"
 	mkdir -p tests/drive/out && touch tests/drive/out/.gdignore  # Don't import screenshots.
 	set +e
 	out="$("$GD" drive . "tests/drive/$n.json" --out "tests/drive/out/$n" 2>&1)"

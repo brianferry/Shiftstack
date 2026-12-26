@@ -15,9 +15,12 @@ var _next_id: int = 1
 
 
 ## Adds an event: `text` for a named event, or `kinds` and `chain` for a
-## clear, whose `orbs` are still to land (see land()). Returns its id, for
+## clear, whose `orbs` are still to land (see land()). `slot` is the party
+## member it belongs to (-1: the fight as a whole). Returns its id, for
 ## credit(), tag() and land().
-func add(text: String, kinds: Dictionary = {}, chain: int = 1, orbs: int = 0) -> int:
+func add(
+	text: String, kinds: Dictionary = {}, chain: int = 1, orbs: int = 0, slot: int = -1
+) -> int:
 	var id := _next_id
 	_next_id += 1
 	(
@@ -34,6 +37,7 @@ func add(text: String, kinds: Dictionary = {}, chain: int = 1, orbs: int = 0) ->
 				"charge": 0,
 				"words": PackedStringArray(),
 				"flying": orbs,
+				"slot": slot,
 			}
 		)
 	)

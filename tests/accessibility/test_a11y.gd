@@ -47,6 +47,7 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_a11y.save"
 	game.run_path = "user://test_run_a11y.save"
+	game.dual_run_path = "user://test_run_dual_a11y.save"
 	game.profile_path = "user://test_profile_a11y.save"
 	add_child_autofree(game)
 
@@ -214,7 +215,7 @@ func test_hud_label_text_contrast() -> void:
 
 
 func test_menu_buttons_readable_selected_or_not() -> void:
-	var b: Button = game._menu_labels[1]
+	var b: Button = game.main_menu.button(&"new")
 	for variation: StringName in [&"", &"SelectedButton"]:
 		b.theme_type_variation = variation
 		for state in ["normal", "hover", "pressed"]:
@@ -298,7 +299,7 @@ func test_combat_panel_text_contrast() -> void:
 
 
 func test_combat_panel_says_the_foes_state_in_words() -> void:
-	var e := Battle.Enemy.new()
+	var e := Enemy.new()
 	var t := {
 		"staggered": false,
 		"broken": false,
@@ -345,7 +346,7 @@ func test_battle_numbers_contrast_with_their_outline() -> void:
 
 func test_tile_symbols_contrast_with_their_tile() -> void:
 	for k in StackBoard.COLOR_COUNT:
-		var ratio := contrast(StackBoard.PALETTE[k], StackBoard.glyph_color(k))
+		var ratio := contrast(StackBoard.PALETTE[k], TileArt.glyph_color(k))
 		assert_gte(ratio, MIN_SYMBOL_CONTRAST, "kind %d symbol: %.2f:1" % [k, ratio])
 
 
@@ -353,7 +354,7 @@ func test_tile_symbols_contrast_with_their_tile() -> void:
 
 
 func test_every_tile_kind_has_its_own_symbol() -> void:
-	var src := FileAccess.get_file_as_string("res://board/board.gd")
+	var src := FileAccess.get_file_as_string("res://board/tile_art.gd")
 	var body := src.substr(src.find("static func draw_glyph"))
 	body = body.substr(0, body.find("\nfunc ", 1) if body.find("\nfunc ", 1) > 0 else body.length())
 	for kind_name: String in StackBoard.Kind.keys():
@@ -479,7 +480,6 @@ func test_drawn_text_is_at_least_min_size() -> void:
 		"res://board/threat_line.gd",
 		"res://battle/battle_view.gd",
 		"res://game/game.gd",
-		"res://game/duo.gd",
 		"res://ui/combat_panel.gd",
 	]:
 		var src := FileAccess.get_file_as_string(path).replace("canvas.draw_", "draw_")
@@ -539,27 +539,42 @@ func test_switch_board_works_on_every_device() -> void:
 
 
 func test_dual_mode_shows_focus_in_words_and_keeps_touch_buttons_clear() -> void:
-	game.profile.normal_wins = 1
-	game.menu_index = game.menu_items().find(&"dual")
-	var ev := InputEventAction.new()
-	ev.action = &"swap"
-	ev.pressed = true
-	game._unhandled_input(ev)
-	var duo: DuoGame = game.duo
-	var src := FileAccess.get_file_as_string("res://game/duo.gd")
+	game.start_run(Classes.KNIGHT, Classes.MAGE)
+	var src := FileAccess.get_file_as_string("res://ui/party_panel.gd")
 	assert_string_contains(src, '"ACTIVE"', "the focused board is named in text, not color alone")
-	for label in all_labels(duo):
-		var size := label.get_theme_font_size("font_size")
-		assert_gte(size, MIN_FONT_SIZE, "%s is %d px" % [label.get_path(), size])
+	assert_true(game.party_panel.visible)
 	var art: Vector2 = game.TOUCH_BUTTON_NORMAL.get_size() * game.TOUCH_BUTTON_SCALE
 	assert_gte(art.x, 44.0, "touch targets")
+	var panel := Rect2(game.party_panel.position, game.party_panel.size)
 	for button: TouchScreenButton in [game.raise_button, game.menu_button]:
 		var r := Rect2(button.position, art)
-		for b in duo.boards:
+		assert_false(r.intersects(panel), "%s clear of the panel" % button.action)
+		for b: StackBoard in game.boards:
 			var well := Rect2(b.position, Vector2(StackBoard.COLS, StackBoard.ROWS) * 40.0)
 			assert_false(r.intersects(well), "%s clear of the boards" % button.action)
-	for b in duo.boards:
+		for m: PartyMember in game.battle.party:
+			var feet := Vector2(m.x, game.battle.position.y + Battle.GROUND_Y)
+			assert_false(r.grow(20).has_point(feet), "%s clear of the heroes" % button.action)
+	for b: StackBoard in game.boards:
 		b.reset(1)
+
+
+func test_dual_pair_select_says_why_a_card_cant_be_picked() -> void:
+	var select: ClassSelect = game.class_select
+	var who := Profile.new()
+	who.normal_wins = 2
+	who.dual_wins = 1
+	who.wins_by_class = {Classes.KNIGHT: 1, Classes.MAGE: 1, Classes.HEALER: 1}
+	select.open(who, 2)
+	assert_true(who.playable(Classes.MECHA), "the Mecha is unlocked")
+	assert_eq(select.state_text(Classes.MECHA), "Normal Mode only", "in words")
+	select.index = Classes.ROSTER.find(Classes.KNIGHT)
+	select.pick()
+	assert_eq(select.state_text(Classes.KNIGHT), "PICKED: left board")
+	assert_false(select.can_pick(Classes.KNIGHT), "no repeats")
+	select._refresh()
+	assert_string_contains(select._detail.text, "Pick a different class")
+	select.visible = false
 
 
 func test_class_select_is_in_words_and_reachable_by_keyboard() -> void:
