@@ -1,13 +1,15 @@
 # CI
 
 `.github/workflows/ci.yml` runs on every push to any branch (and by hand from
-the Actions tab). It has three jobs that run in parallel on Ubuntu 24.04.
+the Actions tab). Three jobs run in parallel on Ubuntu 24.04, and on `main` a
+fourth deploys the game once they all pass.
 
 | Job | What it runs | Time |
 |---|---|---|
 | Lint and format | `gdlint` and `gdformat --check` (gdtoolkit 4.8.0) | under 1 min |
 | Tests | `tools/import_check.sh`, `tools/test.sh`, `tools/test.sh --slow`, `tools/smoke.sh` | about 2 min |
-| Web build | `tools/export_web.sh`, then uploads `build/web` | about 1 min |
+| Web build | `tools/export_web.sh`, then uploads `build/web` (and, on `main`, the site for Pages) | about 1 min |
+| Deploy to GitHub Pages | `main` only, after the other three pass: publishes the build | under 1 min |
 
 The web build is kept as an artifact named `shiftstack-web-<commit>` for 14
 days. Download it from the run's page, unzip it, and serve it with
@@ -58,5 +60,23 @@ machine (`tools/test.sh --all`, `tools/export_web.sh`, and gdlint/gdformat).
 Locally, prefer `gd smoke .` to `tools/smoke.sh`, because it runs in a mirror
 with its own `user://`.
 
-There is no deploy step. The build is only an artifact, so nothing is
-published.
+## Deploy
+
+Every push to `main` that passes lint, tests and the build is published to
+GitHub Pages at https://brianferry.github.io/Shiftstack/. Other branches only
+build the artifact. The deploy job uses `actions/upload-pages-artifact` and
+`actions/deploy-pages`, with `pages: write` and `id-token: write` on that job
+alone; the rest of the workflow can only read the repository.
+
+- **Setup, once:** the repository's Settings, Pages, Source must be "GitHub
+  Actions".
+- **The site** is `build/web` without its `.gz` copies, because Pages
+  compresses on its own. The build has no threads, so it needs no COOP/COEP
+  headers, which Pages can't send.
+- **Two deploys never overlap** (the `pages` concurrency group). A newer push
+  to `main` still cancels an older run that hasn't reached the deploy.
+- **Rolling back:** revert the commit on `main` and push, or re-run an older
+  run's deploy job from the Actions tab.
+- **Limits:** Pages caps a site at 1 GB and a file at 100 MB, and has a soft
+  limit of 100 GB of traffic a month. A first visit downloads about 12 MB, so
+  that's roughly 8,000 new players a month; browsers cache it after that.

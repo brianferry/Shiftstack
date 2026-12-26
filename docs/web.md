@@ -4,6 +4,11 @@ Shiftstack exports to the web with the stock Godot 4.7 template. The build has
 no threads, so it runs in any iframe without special server headers: no
 COOP/COEP and no SharedArrayBuffer.
 
+## Play it online
+
+The latest `main` is at https://brianferry.github.io/Shiftstack/, deployed by
+CI after every push that passes (`docs/ci.md`).
+
 ## Build and try it
 
 ```bash
@@ -21,7 +26,7 @@ exists. The preset is in `export_presets.cfg`, with no credentials.
 Upload everything in `build/web/` as one folder. Then embed `index.html`:
 
 ```html
-<iframe src="https://example.com/shiftstack/index.html"
+<iframe src="https://brianferry.github.io/Shiftstack/index.html"
         width="960" height="720" style="border:0; max-width:100%; aspect-ratio:4/3"
         allow="autoplay; fullscreen; gamepad" title="Shiftstack"></iframe>
 ```

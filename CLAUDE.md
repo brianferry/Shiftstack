@@ -69,7 +69,8 @@ and whenever a skill is learned, so the menu can offer Continue.
 It plays with a keyboard, a controller (D-pad or left stick, A swap, X or RB
 raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag a tile sideways to
 swap, on-screen Raise and Menu buttons). Prompts name the device last used. It
-exports to the web for embedding in an iframe (`docs/web.md`).
+exports to the web for embedding in an iframe (`docs/web.md`), and
+`main` deploys to https://brianferry.github.io/Shiftstack/ on every push.
 
 Hands-on project: Claude writes and edits the code. Use the `godot` skill for
 engine knowledge and its `gd` tool for checks.
@@ -105,7 +106,8 @@ tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
 docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md
 export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded)
 .claude/     agents/game-reviewer.md, skills/cycle/SKILL.md
-.github/     workflows/ci.yml: lint, tests and web build on every push (docs/ci.md)
+.github/     workflows/ci.yml: lint, tests and web build on every push; main
+             deploys to GitHub Pages (docs/ci.md)
 ```
 
 ## Commands
