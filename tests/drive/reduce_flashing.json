@@ -1,0 +1,11 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {"frame": 2, "node": "/root/Settings", "prop": "reduce_flashing", "set": true},
+  {"frame": 5, "press": "swap"},
+  {"frame": 6, "release": "swap"},
+  {"frame": 27, "press": "swap"},
+  {"frame": 28, "release": "swap"},
+  {"frame": 33, "node": "Board", "prop": "reduce_flashing", "expect": true}
+ ]
+}

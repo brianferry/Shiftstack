@@ -1,0 +1,96 @@
+# Lints, tests and builds Shiftstack on every push, and keeps the web build as
+# a downloadable artifact. See docs/ci.md.
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Plain `bash` runs steps with -eo pipefail, so `cmd | tee log` fails with cmd.
+defaults:
+  run:
+    shell: bash
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install gdtoolkit
+        run: pip install "gdtoolkit==4.8.0"
+      - name: gdlint
+        run: gdlint board battle game ui autoload tests tools/build_theme.gd
+      - name: gdformat --check
+        run: gdformat --check board battle game ui autoload tests
+
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot-ci
+          key: godot-${{ env.GODOT_VERSION }}-editor-${{ hashFiles('tools/install_godot.sh') }}
+      - name: Install Godot (editor only)
+        run: |
+          tools/install_godot.sh "$HOME/godot-ci" --editor-only
+          echo "GODOT=$HOME/godot-ci/godot" >> "$GITHUB_ENV"
+      - name: Import and check scripts and assets
+        run: tools/import_check.sh
+      - name: Unit, integration, accessibility and e2e
+        run: tools/test.sh
+      - name: Balance simulation (the bot plays the campaign)
+        run: tools/test.sh --slow
+      - name: Smoke run (main scene, 300 frames)
+        run: tools/smoke.sh
+
+  web:
+    name: Web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache Godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot-ci
+          key: godot-${{ env.GODOT_VERSION }}-web-${{ hashFiles('tools/install_godot.sh') }}
+      - name: Install Godot and the web templates
+        run: |
+          tools/install_godot.sh "$HOME/godot-ci"
+          echo "GODOT=$HOME/godot-ci/godot" >> "$GITHUB_ENV"
+      - name: Export
+        run: tools/export_web.sh | tee export.log
+      - name: Size summary
+        run: |
+          {
+            echo '### Web build size'
+            echo '```'
+            grep -E "^(file|index|TOTAL)" export.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the web build
+        uses: actions/upload-artifact@v7
+        with:
+          name: shiftstack-web-${{ github.sha }}
+          path: build/web
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,8 @@
+# Godot cache and imported data (regenerated from sources and .import files).
+.godot/
+
+# Screenshots from gd drive runs.
+tests/drive/out/
+
+# Web export output (tools/export_web.sh).
+build/

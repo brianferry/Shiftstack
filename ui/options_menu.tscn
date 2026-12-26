@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/options_menu.gd" id="1_options"]
+
+[node name="OptionsMenu" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 960.0
+offset_bottom = 720.0
+script = ExtResource("1_options")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 960.0
+offset_bottom = 720.0
+color = Color(0.078, 0.086, 0.11, 0.97)
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 36.0
+offset_right = 780.0
+offset_bottom = 84.0
+theme_override_font_sizes/font_size = 36
+text = "OPTIONS"
+horizontal_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 110.0
+offset_right = 780.0
+offset_bottom = 620.0
+theme_override_constants/separation = 6
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 640.0
+offset_right = 780.0
+offset_bottom = 700.0
+theme_override_colors/font_color = Color(0.7, 0.7, 0.75, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+autowrap_mode = 3

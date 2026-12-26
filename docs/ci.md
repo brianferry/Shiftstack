@@ -1,0 +1,62 @@
+# CI
+
+`.github/workflows/ci.yml` runs on every push to any branch (and by hand from
+the Actions tab). It has three jobs that run in parallel on Ubuntu 24.04.
+
+| Job | What it runs | Time |
+|---|---|---|
+| Lint and format | `gdlint` and `gdformat --check` (gdtoolkit 4.8.0) | under 1 min |
+| Tests | `tools/import_check.sh`, `tools/test.sh`, `tools/test.sh --slow`, `tools/smoke.sh` | about 2 min |
+| Web build | `tools/export_web.sh`, then uploads `build/web` | about 1 min |
+
+The web build is kept as an artifact named `shiftstack-web-<commit>` for 14
+days. Download it from the run's page, unzip it, and serve it with
+`python3 tools/serve_web.py` (the folder must be `build/web`). The run's
+summary shows the size table.
+
+## Godot in CI
+
+`tools/install_godot.sh <dir>` downloads the official Godot 4.7.2 editor and
+export templates from the godot-builds releases and checks both against the
+release's `SHA512-SUMS.txt`. The templates archive is 1.3 GB, so only the two
+web templates the preset uses (`web_nothreads_debug.zip`,
+`web_nothreads_release.zip`) are kept, and only the web job asks for them
+(the test job passes `--editor-only`). Each job caches `~/godot-ci`, keyed on
+the version, editor-only or web, and the script, so later runs download
+nothing. (The cache path must not contain `..`: actions/cache rejects it and
+only warns.)
+
+Every step runs in `bash` with `-eo pipefail`, so a command piped into `tee`
+still fails its own step.
+
+To move to a new Godot version, change `GODOT_VERSION` in the workflow (and
+the default in `tools/install_godot.sh`), then update the project the usual way.
+
+## Known quirks it handles
+
+- **The first import of a fresh checkout** loads `ui/theme.tres` before its
+  button textures are imported, and logs that those textures and the theme
+  failed to load. `tools/import_check.sh` imports twice. It allows exactly
+  those lines on the first pass and nothing on the second, and fails on
+  anything else, including "Error importing" for a broken asset, which only
+  the first pass reports.
+- **Quitting mid-song** leaves the music's Ogg playback with the audio thread
+  for a moment, so Godot reports those objects as leaked at exit.
+  `tools/smoke.sh` allows exactly those. It fails on any other leak or error,
+  and when Godot exits non-zero (a crash or a kill).
+- **Wall-clock timing** is noise on shared runners, so the frame-time guard in
+  `tests/slow/test_perf_slow.gd` is skipped (pending) when `CI` is set. Run
+  `tools/test.sh --slow` locally after performance-sensitive changes.
+- **The balance sim** is deterministic (fixed seeds), so it gives the same
+  table on every run. With `SHIFTSTACK_SEEDS` set it prints the ratios but
+  doesn't check them, because the baselines are for the default seeds.
+
+## Running it locally
+
+Every job only calls scripts in `tools/`, so the same commands work on your
+machine (`tools/test.sh --all`, `tools/export_web.sh`, and gdlint/gdformat).
+Locally, prefer `gd smoke .` to `tools/smoke.sh`, because it runs in a mirror
+with its own `user://`.
+
+There is no deploy step. The build is only an artifact, so nothing is
+published.

@@ -1,0 +1,20 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {"frame": 5, "press": "swap"},
+  {"frame": 6, "release": "swap"},
+  {"frame": 27, "press": "swap"},
+  {"frame": 28, "release": "swap"},
+  {"frame": 35, "prop": "screen", "expect": 1},
+  {"frame": 135, "node": "Battle", "prop": "phase", "expect": 1},
+  {"frame": 136, "node": "Battle", "prop": "enemy:every", "set": 100.0},
+  {"frame": 136, "node": "Battle", "prop": "enemy:attacks", "set": 2},
+  {"frame": 136, "node": "Battle", "prop": "enemy:break_pts", "set": 4},
+  {"frame": 136, "node": "Battle", "prop": "enemy:clock", "set": 99.5},
+  {"frame": 139, "screenshot": "counter_window.png"},
+  {"frame": 140, "node": "Battle", "prop": "enemy:stagger", "set": 3.0},
+  {"frame": 140, "node": "Battle", "prop": "enemy:clock", "set": 10.0},
+  {"frame": 143, "screenshot": "staggered.png"},
+  {"frame": 144, "node": "Battle", "prop": "enemy:stagger", "op": "gt", "expect": 2.0}
+ ]
+}

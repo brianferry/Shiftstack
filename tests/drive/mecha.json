@@ -1,0 +1,9 @@
+{
+ "scene": "res://tests/drive/scenes/mecha_preview.tscn",
+ "steps": [
+  {"frame": 150, "prop": "step", "set": 1},
+  {"frame": 200, "screenshot": "mecha_charged.png"},
+  {"frame": 202, "prop": "step", "set": 2},
+  {"frame": 238, "screenshot": "mecha_cannon.png"}
+ ]
+}

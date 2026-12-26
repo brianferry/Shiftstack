@@ -1,0 +1,13 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {"frame": 4, "screenshot": "menu_new.png"},
+  {"frame": 6, "press": "cursor_down"},
+  {"frame": 7, "release": "cursor_down"},
+  {"frame": 10, "screenshot": "menu_locked.png"},
+  {"frame": 10, "node": "HUD/MenuTip/Text", "prop": "text", "expect": "Locked: Beat Normal Mode once to unlock this mode."},
+  {"frame": 12, "press": "swap"},
+  {"frame": 13, "release": "swap"},
+  {"frame": 16, "prop": "screen", "expect": 0}
+ ]
+}

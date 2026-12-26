@@ -1,0 +1,86 @@
+# Web build and embedding
+
+Shiftstack exports to the web with the stock Godot 4.7 template. The build has
+no threads, so it runs in any iframe without special server headers: no
+COOP/COEP and no SharedArrayBuffer.
+
+## Build and try it
+
+```bash
+tools/export_web.sh          # build/web/ + .gz copies + a size table
+python3 tools/serve_web.py   # http://127.0.0.1:8060/ (game)
+                             # http://127.0.0.1:8060/embed_test.html (iframe test)
+```
+
+The export needs the 4.7.2 export templates. They're installed when
+`~/.local/share/godot/export_templates/4.7.2.stable/web_nothreads_release.zip`
+exists. The preset is in `export_presets.cfg`, with no credentials.
+
+## Embedding
+
+Upload everything in `build/web/` as one folder. Then embed `index.html`:
+
+```html
+<iframe src="https://example.com/shiftstack/index.html"
+        width="960" height="720" style="border:0; max-width:100%; aspect-ratio:4/3"
+        allow="autoplay; fullscreen; gamepad" title="Shiftstack"></iframe>
+```
+
+- **Size:** any frame size works. The game keeps its 960×720 layout, scales to
+  fit, and adds letterbox bars (`canvas_items` stretch, `keep` aspect).
+- **Phones:** players should hold the phone sideways.
+- **Focus:** the canvas takes keyboard focus when the game starts. If the
+  player clicks outside the frame, the game pauses on a PAUSED banner, and a
+  tap or Swap resumes it.
+- **Sound** starts after the first press, tap or click, because browsers
+  block audio until the player does something.
+- **Saves** (`user://`) go to the browser's IndexedDB for the page's origin.
+  An embed on another site gets its own separate save.
+- **itch.io:** upload a zip of `build/web/` as an HTML game, with a viewport
+  of 960×720. Leave "SharedArrayBuffer support" off.
+- **Static hosts:** serve `.wasm` as `application/wasm`. If the host can, serve
+  the `.gz` copies with `Content-Encoding: gzip`, as `tools/serve_web.py` does.
+
+## Size budget
+
+Measured with `tools/export_web.sh`:
+
+| File | Raw | Gzip |
+|---|---|---|
+| index.wasm (engine) | 37.7 MB | 9.6 MB |
+| index.pck (game) | 2.3 MB | 2.1 MB |
+| index.js and the rest | 0.3 MB | 0.1 MB |
+| **Total** | **40.3 MB** | **11.8 MB** |
+
+**The engine.** Most of the download is the stock engine. Building a custom
+2D-only template could roughly halve it, but that needs the Emscripten
+toolchain, and we chose not to.
+
+**The game's part** is kept small:
+- music is mono 32 kHz Ogg (quality 1)
+- tests, GUT, tools and docs are excluded by the preset's filter
+- textures stay lossless; they're tiny pixel art
+
+## Performance
+
+**Game logic.** `tests/slow/test_perf_slow.gd` times the game's own work per
+frame (board, battle and HUD) while the autoplay bot plays:
+
+| Measure | Time |
+|---|---|
+| Median | about 0.1 ms |
+| Worst | under 1 ms |
+
+The budgets are 1 ms median and 6 ms worst.
+
+**Rendering.** Measured under Xvfb with software GL (llvmpipe), which is
+slower than any GPU:
+
+| Measure | Value |
+|---|---|
+| Frame time, median | about 5 ms |
+| Frame time, worst | 7 ms |
+| Draw calls per frame | about 140 |
+
+**What wasn't tested.** None of these numbers come from a real phone or a real
+controller. The tests send synthetic touch and joypad events.

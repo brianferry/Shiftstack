@@ -1,0 +1,177 @@
+# Shiftstack
+
+A small Godot 4.7 puzzle adventure. A panel-swap board (match 3+, chains,
+rising stack, garbage) feeds a hero who fights through a short campaign in a
+battle strip at the bottom: 4 stages, one per area, each ending in a boss,
+about 5 minutes in all. Each cleared tile flies to the hero as an orb:
+
+| Tile | Effect |
+|---|---|
+| Sword | Strike |
+| Heart | Heal |
+| Frost | Spell that stalls the enemy |
+| Thorn | Spell that poisons |
+| Star | EXP |
+
+Enemy heavy attacks hit harder and drop garbage on the board. Chains and 4+
+combos (never plain 3-matches) fill the foe's Break gauge. A full gauge
+staggers the foe: no attacks and ×1.5 damage for 3 s. The same clears during a
+heavy attack's wind-up counter it. A threat line over the well shows the next
+hit, so the player can keep their eyes on the board. If the stack tops out or
+the hero falls, the stage fails, and R retries it.
+
+The player picks a class first (`battle/classes.gd`): Knight (physical),
+Mage (magic bolt swing), Healer (stronger heals; a heart at full HP smites),
+Rogue (fast swing) or Mecha (charge cannon). Each has its own stats from the Knight's table. Only
+the Knight is open at first; the others unlock through `game/profile.gd`
+(`Profile`, saved apart from the run): the Mage on a Normal win, the Healer
+on playing Dual or two Normal wins, the Rogue on a Dual win or Normal wins
+with the Knight, Mage and Healer. The Mecha unlocks with all of them and
+plays Normal Mode only (`Classes.NORMAL_ONLY`): it makes no swings of its
+own. Its sword orbs strike and also store Charge (`PartyMember.charge`,
+capped), which builds slowly by itself too. A chain fires it as a cannon
+shot once the chain's orbs land, ×2.5 to ×4 by chain step
+(`Classes.CANNON_MULT`, `Kit.cannon`); a full Charge fires by itself at ×1.5. Class select (`ui/class_select.tscn`) shows
+locked classes as black silhouettes with their unlock rule in text.
+
+The main menu has **Normal Mode** and a second row shown as **? Mode
+(locked)** until the first Normal win; focus, hover or a tap shows the rule
+in a tip bar at the bottom. Unlocked, it is **Dual Mode**: for now the
+two-board boss fight (`game/duo.tscn`, `DuoGame`), one boss with two boards
+at once, each feeding its own party member (Knight left, Mage right). The
+boss hits them in turn, the idle board keeps rising, and either stack topping
+out or either hero falling loses. Switch board is Tab, LB or a tap on the
+other board. Its numbers are `Campaign.DUO` and `DUO_PARTY`, tuned by
+`tests/slow/test_duo_slow.gd`. It saves nothing but `dual_played` on the
+profile. (Milestone 2 replaces it with a full two-class campaign.)
+
+The board and battle run at `Campaign.GAME_SPEED` (125%), but not the
+cursor, menus, text, buff timers or the hero's own swing.
+
+Every 5 hero levels gives a skill point, spent after the stage on the
+class's 2 trees × 2 tiers (`battle/skills.gd`; `Skills.TIERS`). The skills
+are combo-driven: any match of a skill's tile (`Skills.BIG_CLEAR`, 3), or a
+chain, adds timed stacks (`battle/buffs.gd`, 5 s, up to 3), as with the
+Knight's Fury, ×2/×3/×4 strikes. Break and Counter still need a chain or a
+4+ clear. Their rules are pure, in `battle/kit.gd`; `battle/member.gd` holds a
+party member's buffs, and `battle/battle_view.gd` draws the strip.
+
+The combat panel (`ui/combat_panel.gd`, right of the board) spells the fight
+out: the hero's HP and EXP, each buff with what it does now and its timer
+(or, with none up, how to set off the learned skills), the foe's HP, its next
+attack in words ("HEAVY in 1.8 s", "COUNTER NOW"), the Break gauge and its
+status, and a feed of the last clears with what each did
+(`battle/combat_feed.gd`, filled by Battle as orbs land).
+
+The run saves (v2, with the class) at each stage start, at each stage clear
+and whenever a skill is learned, so the menu can offer Continue.
+
+It plays with a keyboard, a controller (D-pad or left stick, A swap, X or RB
+raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag a tile sideways to
+swap, on-screen Raise and Menu buttons). Prompts name the device last used. It
+exports to the web for embedding in an iframe (`docs/web.md`).
+
+Hands-on project: Claude writes and edits the code. Use the `godot` skill for
+engine knowledge and its `gd` tool for checks.
+
+## Layout
+
+```
+game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
+             profile.gd (Profile: unlocks; pure, saved to profile.save),
+             duo.tscn/.gd (DuoGame: the dual-board test mode)
+board/       board.gd: StackBoard, every puzzle rule, plus drawing
+battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
+             party of one hero, or two in the dual mode, by slot)
+             hero.gd (Hero: class, stats, skill points, save data; pure)
+             classes.gd (Classes: the roster's data), member.gd
+             (PartyMember), buffs.gd (Buffs: timed stacks; pure)
+             kit.gd (Kit: what each skill does on a clear; pure)
+             battle_view.gd (BattleView: draws the strip)
+             combat_feed.gd (CombatFeed: the last events; pure)
+             campaign.gd (Campaign: enemies, areas, stages, scaling; data)
+             skills.gd (Skills: the skill trees' rules; pure)
+ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
+             combat_panel.gd (CombatPanel: the live fight beside the board),
+             pad_repeat.gd (stick and
+             held-direction repeat), theme.tres (project theme; built by
+             tools/build_theme.gd)
+autoload/    settings.gd (Settings), sound.gd (Sound)
+assets/      CC0 sprites and audio, each pack with its License.txt
+addons/gut/  GUT 9.7.1 (vendored; don't edit)
+tests/       unit/ integration/ accessibility/ e2e/ slow/ drive/ helpers/
+tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
+             build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
+docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md
+export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded)
+.claude/     agents/game-reviewer.md, skills/cycle/SKILL.md
+.github/     workflows/ci.yml: lint, tests and web build on every push (docs/ci.md)
+```
+
+## Commands
+
+| Command | What it runs |
+|---|---|
+| `tools/test.sh` | unit, integration, accessibility and e2e (about 10 s) |
+| `tools/test.sh --fast` | unit and accessibility (what the pre-commit hook runs) |
+| `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each) and the dual mode (10 seeds). Its tables print only in GUT's own log |
+| `tools/test.sh --all` | everything |
+| `tools/drive.sh [name]` | visual scenarios; screenshots go to `tests/drive/out/` |
+| `tools/export_web.sh` | web export to `build/web/`, gzip copies and a size table |
+| `tools/install_godot.sh <dir>` | CI: downloads and checks Godot and the web templates |
+| `tools/import_check.sh` | CI: imports a fresh checkout and fails on any import or script error |
+| `tools/smoke.sh` | CI: runs the main scene headless and fails on errors, leaks or a crash |
+| `python3 tools/serve_web.py` | serves the build on 127.0.0.1:8060, with `/embed_test.html` for iframe testing |
+| `…GodotStable.app --headless --path . -s tools/build_theme.gd` | rebuilds `ui/theme.tres` after a theme color change |
+| `~/.claude/skills/godot/scripts/gd check .` | parse and load check |
+| `~/.claude/skills/godot/scripts/gd smoke .` | runs the scene headless |
+| `gdlint board battle game ui autoload tests` | lint |
+| `gdformat board battle game ui autoload tests` | format |
+| `~/Applications/Godot/GodotStable.app --path .` | play the game |
+
+## Conventions
+
+These are summarized here; the full standard and its sources are in
+`docs/best-practices.md`.
+
+- **Style:** the GDScript style guide for order and naming, static typing
+  everywhere, `##` doc comments, and lines of 100 characters or fewer.
+- **Call down, signal up.** `game.gd` owns `Board` and `Battle` and pushes
+  settings into them. Board and battle never read `Settings` or know about
+  each other.
+- **Autoloads:** no new ones without a truly global need.
+- **Rules stay testable:** use `step(delta)` methods and pure classes, with
+  no rules in `_draw()`.
+- **Tests never write the player's real `user://` files.** Point
+  `Settings.save_path`, `game.save_path`, `game.run_path` and
+  `game.profile_path` at `user://test_*`. Set the game's paths before `add_child`, because `_ready`
+  reads them.
+- **Campaign length:** edit `Campaign.STAGES`. Tests check the data's shape,
+  not fixed counts. Retune with `--slow`, whose targets are constants at the
+  top of `tests/slow/test_balance_slow.gd`.
+- **Accessibility must not regress:**
+  - flashing at 3 Hz or less
+  - no information by color alone
+  - text at least 14 px and at least 4.5:1 contrast
+  - everything remappable and keyboard-operable, and also usable with a
+    controller alone and with touch alone
+  - touch targets at least 44 px at the base 960×720 size
+  - only characters in Godot's bundled font, since the web build has no
+    system fonts to fall back on
+
+  See `docs/accessibility.md`.
+- **Assets:** CC0 only. Each pack's license file goes beside its files, with
+  a `CREDITS.md` row for each file used. Commit only files the game uses.
+- **Originality:** genre mechanics are fine. Don't copy existing games'
+  names, characters, art or music.
+
+## Definition of done
+
+1. `tools/test.sh` is green, plus `--slow` if balance or rules changed. CI runs
+   both, the lint and the web export on every push (`docs/ci.md`).
+2. `gd check`, `gd smoke` and `gdlint` are clean.
+3. For visual changes, `tools/drive.sh` screenshots have been looked at.
+4. `CREDITS.md` and the license files are updated for any new asset.
+5. The change went through `/cycle`: adversarial review, then fixes for
+   confirmed findings only. See `docs/workcycle.md`.
+6. The user approves any commit. Work on a branch.

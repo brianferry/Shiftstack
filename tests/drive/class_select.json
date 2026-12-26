@@ -1,0 +1,30 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {"frame": 2, "prop": "profile:normal_wins", "set": 1},
+  {"frame": 2, "prop": "profile:dual_played", "set": true},
+  {"frame": 5, "press": "swap"},
+  {"frame": 6, "release": "swap"},
+  {"frame": 9, "prop": "screen", "expect": 9},
+  {"frame": 30, "press": "cursor_right"},
+  {"frame": 31, "release": "cursor_right"},
+  {"frame": 34, "screenshot": "class_select_mage.png"},
+  {"frame": 36, "press": "cursor_right"},
+  {"frame": 37, "release": "cursor_right"},
+  {"frame": 38, "press": "cursor_right"},
+  {"frame": 39, "release": "cursor_right"},
+  {"frame": 42, "screenshot": "class_select_locked.png"},
+  {"frame": 44, "press": "swap"},
+  {"frame": 45, "release": "swap"},
+  {"frame": 48, "prop": "screen", "expect": 9},
+  {"frame": 50, "press": "cursor_left"},
+  {"frame": 51, "release": "cursor_left"},
+  {"frame": 52, "press": "cursor_left"},
+  {"frame": 53, "release": "cursor_left"},
+  {"frame": 54, "press": "swap"},
+  {"frame": 55, "release": "swap"},
+  {"frame": 58, "prop": "screen", "expect": 1},
+  {"frame": 58, "prop": "hero:role", "expect": "mage"},
+  {"frame": 200, "screenshot": "mage_play.png"}
+ ]
+}

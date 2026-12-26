@@ -1,0 +1,6 @@
+{
+ "scene": "res://tests/drive/scenes/buffs_preview.tscn",
+ "steps": [
+  {"frame": 10, "screenshot": "buffs.png"}
+ ]
+}

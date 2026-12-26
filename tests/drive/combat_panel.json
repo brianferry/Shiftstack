@@ -1,0 +1,13 @@
+{
+ "scene": "res://tests/drive/scenes/combat_preview.tscn",
+ "steps": [
+  {"frame": 150, "prop": "step", "set": 1},
+  {"frame": 200, "screenshot": "panel_buffs_feed.png"},
+  {"frame": 202, "prop": "step", "set": 2},
+  {"frame": 206, "screenshot": "panel_heavy.png"},
+  {"frame": 208, "prop": "step", "set": 3},
+  {"frame": 212, "screenshot": "panel_counter.png"},
+  {"frame": 214, "prop": "step", "set": 4},
+  {"frame": 230, "screenshot": "panel_break.png"}
+ ]
+}

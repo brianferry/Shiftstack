@@ -1,0 +1,303 @@
+class_name ClassSelect
+extends Control
+## Class select: a card per class in Classes.ROSTER. Unlocked cards show the
+## class's look, role, stats and skill trees; locked ones show a dark
+## silhouette, the word LOCKED and how to unlock it. Left/Right move, Swap
+## picks, Back goes back (or un-picks the first of two). A tap on a card picks
+## it. Dual mode picks two (left board first). Every state is in words.
+
+signal chosen(roles: Array[StringName])
+signal back
+
+const CARD_SIZE := Vector2(172, 352)
+const CARD_GAP: float = 12.0
+const CARD_TOP: float = 112.0
+const SPRITE_SIZE: float = 96.0
+const NAME_FONT_SIZE: int = 22
+const TEXT_FONT_SIZE: int = 16
+const SMALL_FONT_SIZE: int = 15
+const SELECTED_COLOR := Color(1, 0.87, 0.23)
+const NORMAL_COLOR := Color(0.88, 0.88, 0.92)
+const DIM_COLOR := Color(0.7, 0.7, 0.76)
+const LOCKED_COLOR := Color(1, 0.62, 0.55)
+const CARD_COLOR := Color(0.13, 0.14, 0.18)
+const OUTLINE_COLOR := Color(0.75, 0.75, 0.82)
+## Swap and taps are ignored this long after opening, so the key that opened
+## it can't also pick.
+const OPEN_LOCK: float = 0.3
+
+## The unlocks to show; set by open().
+var profile: Profile = Profile.new()
+## How many classes to pick: 1 for Normal, 2 for Dual.
+var picks: int = 1
+var index: int = 0
+var picked: Array[StringName] = []
+
+var _cards: Array[Dictionary] = []
+var _lock: float = 0.0
+
+@onready var _title: Label = $Title
+@onready var _sub: Label = $Sub
+@onready var _detail: Label = $Detail
+@onready var _hint: Label = $Hint
+@onready var _back_button: Button = $BackButton
+
+
+func _ready() -> void:
+	var x0 := (size.x - (CARD_SIZE.x * Classes.ROSTER.size() + CARD_GAP * 4)) / 2.0
+	for i in Classes.ROSTER.size():
+		var card := _make_card(Classes.ROSTER[i])
+		card["root"].position = Vector2(x0 + i * (CARD_SIZE.x + CARD_GAP), CARD_TOP)
+		(card["root"] as Control).gui_input.connect(_on_card_input.bind(i))
+		_cards.append(card)
+	_back_button.pressed.connect(_on_back_pressed)
+	Settings.changed.connect(_refresh)
+	Settings.device_changed.connect(_refresh)
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	_lock = maxf(0.0, _lock - delta)
+
+
+## Shows the cards for `who`'s unlocks, picking `count` classes.
+func open(who: Profile, count: int = 1) -> void:
+	profile = who
+	picks = count
+	picked = []
+	index = clampi(index, 0, Classes.ROSTER.size() - 1)
+	if not profile.playable(Classes.ROSTER[index]):
+		index = 0
+	visible = true
+	_lock = OPEN_LOCK
+	_refresh()
+
+
+func focused() -> StringName:
+	return Classes.ROSTER[index]
+
+
+## Picks the focused class if it is unlocked. With all picks made, emits
+## chosen. Returns true if it was picked.
+func pick() -> bool:
+	var role := focused()
+	if not profile.playable(role) or role in picked:
+		Sound.play(&"garbage_warn")
+		_refresh()
+		return false
+	picked.append(role)
+	Sound.play(&"menu_select")
+	if picked.size() >= picks:
+		visible = false
+		chosen.emit(picked.duplicate())
+	_refresh()
+	return true
+
+
+## Back: un-picks the last pick, or leaves.
+func go_back() -> void:
+	Sound.play(&"menu_back")
+	if not picked.is_empty():
+		picked.pop_back()
+		_refresh()
+		return
+	visible = false
+	back.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var handled := true
+	if event.is_action_pressed("cursor_left", true) or event.is_action_pressed("cursor_up", true):
+		index = posmod(index - 1, Classes.ROSTER.size())
+		Sound.play(&"menu_move")
+	elif (
+		event.is_action_pressed("cursor_right", true)
+		or event.is_action_pressed("cursor_down", true)
+	):
+		index = posmod(index + 1, Classes.ROSTER.size())
+		Sound.play(&"menu_move")
+	elif event.is_action_pressed("swap"):
+		if _lock <= 0.0:
+			pick()
+	elif event.is_action_pressed("back"):
+		go_back()
+	else:
+		handled = false
+	if handled:
+		_refresh()
+		get_viewport().set_input_as_handled()
+
+
+## A tap picks the card (a locked one is only focused, to show how to open it).
+func _on_card_input(event: InputEvent, i: int) -> void:
+	if not visible or not Settings.is_tap(event):
+		return
+	accept_event()
+	index = i
+	if _lock <= 0.0 and profile.playable(focused()):
+		pick()
+	else:
+		Sound.play(&"menu_move")
+		_refresh()
+
+
+func _on_back_pressed() -> void:
+	if visible:
+		go_back()
+
+
+## "Ready", "LOCKED" or "PICKED: left board", for one card.
+func state_text(role: StringName) -> String:
+	var at := picked.find(role)
+	if at >= 0:
+		return "PICKED: %s" % ("left board" if at == 0 else "right board")
+	if not profile.unlocked(role):
+		return "LOCKED"
+	return "Ready"
+
+
+func _make_card(role: StringName) -> Dictionary:
+	var d := Classes.info(role)
+	var root := Panel.new()
+	root.size = CARD_SIZE
+	root.mouse_filter = Control.MOUSE_FILTER_STOP  # The whole card is one tap target.
+	var style := StyleBoxFlat.new()
+	style.bg_color = CARD_COLOR
+	style.set_border_width_all(2)
+	style.border_color = DIM_COLOR
+	style.set_corner_radius_all(6)
+	root.add_theme_stylebox_override("panel", style)
+	add_child(root)
+	var art := Control.new()
+	art.position = Vector2((CARD_SIZE.x - SPRITE_SIZE) / 2.0, 14)
+	art.size = Vector2(SPRITE_SIZE, SPRITE_SIZE)
+	root.add_child(art)
+	var outline: Array[TextureRect] = []
+	var sprite: TextureRect = null
+	var plate: Label = null
+	if d["sprite"] != "":
+		for off in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+			var o := _sprite_rect(Battle.SPRITES[d["sprite"]], off)
+			o.modulate = OUTLINE_COLOR
+			art.add_child(o)
+			outline.append(o)
+		sprite = _sprite_rect(Battle.SPRITES[d["sprite"]], Vector2.ZERO)
+		art.add_child(sprite)
+	else:  # No art yet: an outlined plate with a question mark.
+		plate = _label("?", 56, OUTLINE_COLOR)
+		plate.size = art.size
+		plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		plate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0, 0, 0, 0.4)
+		box.set_border_width_all(2)
+		box.border_color = OUTLINE_COLOR
+		plate.add_theme_stylebox_override("normal", box)
+		art.add_child(plate)
+	var text := VBoxContainer.new()
+	text.position = Vector2(8, SPRITE_SIZE + 24)
+	text.size = Vector2(CARD_SIZE.x - 16, CARD_SIZE.y - SPRITE_SIZE - 32)
+	text.add_theme_constant_override("separation", 2)
+	root.add_child(text)
+	var card := {
+		"root": root,
+		"style": style,
+		"outline": outline,
+		"sprite": sprite,
+		"tint": d["tint"],
+		"name": _label("", NAME_FONT_SIZE, NORMAL_COLOR),
+		"role": _label(d["role"], TEXT_FONT_SIZE, DIM_COLOR),
+		"stats": _label("", SMALL_FONT_SIZE, NORMAL_COLOR),
+		"trees": _label("", SMALL_FONT_SIZE, NORMAL_COLOR),
+		"state": _label("", TEXT_FONT_SIZE, NORMAL_COLOR),
+	}
+	var s := Classes.stats(role, 1)
+	card["stats"].text = "HP %d  ATK %d  MAG %d" % [s["hp"], s["atk"], s["mag"]]
+	card["trees"].text = "Skills: %s" % " · ".join(d["trees"])
+	for key in ["name", "role", "stats", "trees", "state"]:
+		text.add_child(card[key])
+	for c: Control in [art, text] + text.get_children() + art.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return card
+
+
+func _sprite_rect(tex: Texture2D, off: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.position = off
+	r.size = Vector2(SPRITE_SIZE, SPRITE_SIZE)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return r
+
+
+func _label(words: String, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = words
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _refresh() -> void:
+	if _cards.is_empty():
+		return
+	for i in _cards.size():
+		var role := Classes.ROSTER[i]
+		var card := _cards[i]
+		var open := profile.unlocked(role)
+		var selected := i == index
+		var state := state_text(role)
+		var name_label: Label = card["name"]
+		name_label.text = (
+			("» " if selected else "") + (Classes.display_name(role) if open else "???")
+		)
+		name_label.add_theme_color_override(
+			"font_color", SELECTED_COLOR if selected else NORMAL_COLOR
+		)
+		var state_label: Label = card["state"]
+		state_label.text = state
+		state_label.add_theme_color_override(
+			"font_color", LOCKED_COLOR if state == "LOCKED" else SELECTED_COLOR
+		)
+		for key in ["role", "stats", "trees"]:
+			(card[key] as Label).visible = open
+		var style: StyleBoxFlat = card["style"]
+		style.border_color = SELECTED_COLOR if selected else DIM_COLOR
+		style.set_border_width_all(4 if selected else 2)
+		if card["sprite"] != null:  # Locked: a black shape with a light outline.
+			(card["sprite"] as TextureRect).modulate = card["tint"] if open else Color.BLACK
+			for o: TextureRect in card["outline"]:
+				o.visible = not open
+	var role := focused()
+	if not profile.unlocked(role):
+		_detail.text = "%s is locked. %s" % ["This class", Profile.unlock_text(role)]
+	else:
+		_detail.text = "%s: %s" % [Classes.display_name(role), Classes.info(role)["text"]]
+	if picks > 1:
+		_title.text = "CHOOSE TWO HEROES"
+		_sub.text = (
+			"Dual Mode: the left board's hero"
+			if picked.is_empty()
+			else "Dual Mode: now the right board's hero"
+		)
+	else:
+		_title.text = "CHOOSE YOUR HERO"
+		_sub.text = "Normal Mode"
+	if Settings.last_device == Settings.Device.TOUCH:
+		_hint.text = "Tap a hero to choose them"
+	else:
+		_hint.text = (
+			"%s choose   %s pick   %s back"
+			% [
+				Settings.moves_prompt(),
+				Settings.prompt(&"swap"),
+				Settings.prompt(&"back"),
+			]
+		)
+	_back_button.text = "Back" if picked.is_empty() else "Undo pick"

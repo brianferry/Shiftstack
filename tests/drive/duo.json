@@ -1,0 +1,31 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {"frame": 2, "prop": "profile:normal_wins", "set": 1},
+  {"frame": 5, "press": "cursor_down"},
+  {"frame": 6, "release": "cursor_down"},
+  {"frame": 7, "press": "swap"},
+  {"frame": 8, "release": "swap"},
+  {"frame": 12, "prop": "screen", "expect": 8},
+  {"frame": 12, "node": "Duo", "prop": "focused", "expect": 0},
+  {"frame": 110, "node": "Duo/Battle", "prop": "phase", "expect": 1},
+  {"frame": 140, "screenshot": "duo_start.png"},
+  {"frame": 141, "press": "switch_board"},
+  {"frame": 142, "release": "switch_board"},
+  {"frame": 144, "node": "Duo", "prop": "focused", "expect": 1},
+  {"frame": 145, "press": "cursor_up"},
+  {"frame": 146, "release": "cursor_up"},
+  {"frame": 147, "node": "Duo/BoardB", "prop": "cursor:y", "expect": 7},
+  {"frame": 147, "node": "Duo/BoardA", "prop": "cursor:y", "expect": 8},
+  {"frame": 150, "node": "Duo/Battle", "prop": "enemy:every", "set": 100.0},
+  {"frame": 150, "node": "Duo/Battle", "prop": "enemy:attacks", "set": 6},
+  {"frame": 150, "node": "Duo/Battle", "prop": "enemy:target", "set": 1},
+  {"frame": 150, "node": "Duo/Battle", "prop": "enemy:clock", "set": 99.5},
+  {"frame": 154, "screenshot": "duo_counter_window.png"},
+  {"frame": 155, "node": "Duo/Battle", "prop": "enemy:clock", "set": 100.0},
+  {"frame": 165, "screenshot": "duo_garbage.png"},
+  {"frame": 170, "press": "back"},
+  {"frame": 171, "release": "back"},
+  {"frame": 175, "prop": "screen", "expect": 0}
+ ]
+}
