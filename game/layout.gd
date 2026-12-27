@@ -96,7 +96,7 @@ static func touch_rect(portrait: bool, which: String) -> Rect2:
 
 ## Moves the game's boards, strip, panels, buttons, banner and menus to the
 ## layout for `g.portrait` and `g.dual`.
-static func apply(g: Node2D) -> void:
+static func apply(g: Game) -> void:
 	var p: bool = g.portrait
 	var dual: bool = g.dual
 	for i in g.boards.size():
@@ -120,7 +120,13 @@ static func apply(g: Node2D) -> void:
 	place(tip.get_node("Text"), Rect2(Vector2(40, 0), MENU_TIP[p].size - Vector2(80, 0)))
 	for overlay: Control in [g.options_menu, g.skill_tree, g.class_select, g.pause_menu]:
 		overlay.set_portrait(p)
+	center_pause(g.pause_menu, p)
 	g.main_menu.set_portrait(p)
+
+
+## Centres the pause menu `menu` under its top centre for the screen shape.
+static func center_pause(menu: Control, p: bool) -> void:
+	menu.position = PAUSE_TOP[p] - Vector2(menu.size.x / 2.0, 0)
 
 
 ## Puts Control `c` at `r` on screen.

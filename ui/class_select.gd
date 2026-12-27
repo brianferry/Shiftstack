@@ -72,7 +72,6 @@ func _process(delta: float) -> void:
 	_lock = maxf(0.0, _lock - delta)
 
 
-## Shows the cards for `who`'s unlocks, picking `count` classes.
 ## Lays class select out for a portrait phone (the cards in two rows), or
 ## back for landscape (one row).
 func set_portrait(on: bool) -> void:
@@ -80,6 +79,7 @@ func set_portrait(on: bool) -> void:
 	_place_cards(on)
 
 
+## Shows the cards for `who`'s unlocks, picking `count` classes.
 func open(who: Profile, count: int = 1) -> void:
 	profile = who
 	picks = count
@@ -186,7 +186,6 @@ func state_text(role: StringName) -> String:
 	return "Ready"
 
 
-## True if `role` plays Normal Mode only and this is a Dual Mode pick.
 ## One row of cards across landscape; rows of PORTRAIT_PER_ROW in portrait,
 ## each row centred.
 func _place_cards(portrait: bool) -> void:
@@ -202,6 +201,7 @@ func _place_cards(portrait: bool) -> void:
 		(_cards[i]["root"] as Control).position = at
 
 
+## True if `role` plays Normal Mode only and this is a Dual Mode pick.
 func _normal_only(role: StringName) -> bool:
 	return picks > 1 and role in Classes.NORMAL_ONLY
 

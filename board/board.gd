@@ -149,11 +149,12 @@ var _drag_cell: Vector2i = NO_CELL
 var _drag_target: int = -1
 var _drag_tile: Tile = null
 var _drag_finger: int = -1
-## True once the current touch has swapped (then its lift is not a tap).
-var _drag_swapped: bool = false
-## Touch: the cell picked by a tap, or NO_CELL. Tapping a tile beside it
-## swaps the two (tap-to-swap, for when dragging is fiddly).
+## True once this touch swapped or dragged past the deadzone: its lift is no tap.
+var _not_a_tap: bool = false
+## Touch: the cell and tile picked by a tap (see picked()). Tapping a tile
+## beside it swaps the two (tap-to-swap, for when dragging is fiddly).
 var _picked: Vector2i = NO_CELL
+var _picked_tile: Tile = null
 ## The cell and finger of the touch now down, to tell a tap on lift.
 var _tap_cell: Vector2i = NO_CELL
 var _tap_finger: int = -1
@@ -234,14 +235,14 @@ func _draw() -> void:
 		var a := 1.0 if player_controlled else 0.35
 		draw_rect(r, Color(1, 1, 1, a), false, 3.0 if player_controlled else 2.0)
 		draw_line(cp + Vector2(CELL, 6), cp + Vector2(CELL, CELL - 6), Color(1, 1, 1, 0.5 * a), 2.0)
-		if _picked != NO_CELL and player_controlled:
+		if picked() != NO_CELL and player_controlled:
 			# A tapped tile: a ring (a shape, not a color) until its partner is tapped.
 			var pc := _cell_pos(_picked) + Vector2(CELL, CELL) / 2.0
 			draw_arc(pc, CELL * 0.5, 0.0, TAU, 32, Color.BLACK, 6.0)
 			draw_arc(pc, CELL * 0.5, 0.0, TAU, 32, Color.WHITE, 3.0)
 
 	# Clip the incoming row below the well; the top stays open so a high stack shows.
-	draw_rect(Rect2(-8, well.end.y + 3, well.size.x + 16, CELL + 8), BG_COLOR)
+	draw_rect(Rect2(-8, well.end.y + 3, well.size.x + 16, CELL), BG_COLOR)
 
 	var border := BORDER_COLOR
 	if active and (_row_occupied(0) or _row_occupied(1)):
@@ -340,7 +341,7 @@ func touch_down(local: Vector2, finger: int = 0) -> bool:
 		return false
 	cursor = Vector2i(mini(c.x, COLS - 2), c.y)
 	var t: Tile = grid[c.y][c.x]
-	_drag_swapped = false
+	_not_a_tap = false
 	_tap_cell = c
 	_tap_finger = finger
 	if t != null and t.garbage == null:
@@ -365,6 +366,8 @@ func touch_drag(local: Vector2, finger: int = 0) -> int:
 	elif col < at - DRAG_DEADZONE:
 		_drag_target = floori(col + DRAG_DEADZONE)
 	_drag_target = clampi(_drag_target, 0, COLS - 1)
+	if _drag_target != _drag_cell.x:
+		_not_a_tap = true  # Past the deadzone: a drag, even if a swap is blocked.
 	return _follow_drag()
 
 
@@ -372,7 +375,7 @@ func touch_drag(local: Vector2, finger: int = 0) -> int:
 ## touch that made no swap is a tap: it picks its tile, or swaps the picked
 ## tile with it when the two are side by side.
 func touch_up(finger: int = 0) -> void:
-	if finger == _tap_finger and not _drag_swapped and _tap_cell != NO_CELL:
+	if finger == _tap_finger and not _not_a_tap and _tap_cell != NO_CELL:
 		tap(_tap_cell)
 	if finger == _tap_finger:
 		_tap_cell = NO_CELL
@@ -384,7 +387,7 @@ func touch_up(finger: int = 0) -> void:
 ## may be empty); otherwise picks the tile at `c` (or nothing, on an empty
 ## cell or garbage). Returns true if it swapped.
 func tap(c: Vector2i) -> bool:
-	var p := _picked
+	var p := picked()
 	_picked = NO_CELL
 	if p != NO_CELL and p.y == c.y and absi(p.x - c.x) == 1:
 		var at := Vector2i(mini(p.x, c.x), c.y)
@@ -396,11 +399,15 @@ func tap(c: Vector2i) -> bool:
 	var t: Tile = grid[c.y][c.x]
 	if t != null and t.garbage == null and t.state == State.IDLE:
 		_picked = c
+		_picked_tile = t
 	return false
 
 
-## The cell picked by a tap (tap-to-swap), or NO_CELL.
+## The cell of the tile picked by a tap (tap-to-swap), or NO_CELL. The pick
+## belongs to the tile: once it falls, clears or is swapped, it is dropped.
 func picked() -> Vector2i:
+	if _picked != NO_CELL and grid[_picked.y][_picked.x] != _picked_tile:
+		_picked = NO_CELL
 	return _picked
 
 
@@ -868,7 +875,7 @@ func _follow_drag() -> int:
 	try_swap()
 	swapped.emit()
 	_drag_cell.x += dir
-	_drag_swapped = true
+	_not_a_tap = true
 	_picked = NO_CELL
 	return 1  # One swap per call: the moved tile is sliding until it lands.
 

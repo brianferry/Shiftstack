@@ -9,6 +9,8 @@ extends Control
 
 const MIN_TEXT_SIZE: int = 14
 const PAD: float = 16.0
+## Space between the level and the note right of it.
+const NOTE_GAP: float = 8.0
 const BAR_H: float = 12.0
 const ROW_H: float = 24.0
 const BUFF_ROWS: int = 3
@@ -75,6 +77,21 @@ func _draw() -> void:
 	_divider(398.0)
 	if fighting:
 		_draw_feed(FEED_Y)
+
+
+## The note right of the hero's name and level, in the longest form that
+## fits `room` px at 15 px: a waiting skill point, or Easy mode.
+static func header_note(h: Hero, is_easy: bool, room: float) -> String:
+	var forms: Array = []
+	if h.skill_points > 0:
+		forms = ["Skill point waiting", "Skill point", "Point"]
+	elif is_easy:
+		forms = ["Easy mode", "Easy"]
+	var font := ThemeDB.fallback_font
+	for f: String in forms:
+		if font.get_string_size(f, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x <= room:
+			return f
+	return forms.back() if not forms.is_empty() else ""
 
 
 ## What buff `id` at `n` stacks does right now, for member `m`.
@@ -151,11 +168,13 @@ func _draw_hero(y: float) -> void:
 	var who := Classes.display_name(hero.role).to_upper()
 	_text(Vector2(PAD, y + 22), who, 20, "dim")
 	var name_w := _font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	_text(Vector2(PAD + name_w + 12, y + 22), "LV %d" % hero.lv, 24, "level")
-	if hero.skill_points > 0:
-		_text_right(Vector2(size.x - PAD, y + 20), "Skill point waiting", 15, "level")
-	elif easy:
-		_text_right(Vector2(size.x - PAD, y + 20), "Easy mode", 15, "dim")
+	var lv := "LV %d" % hero.lv
+	_text(Vector2(PAD + name_w + 12, y + 22), lv, 24, "level")
+	var lv_end := PAD + name_w + 12 + _font.get_string_size(lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var note := header_note(hero, easy, size.x - PAD - lv_end - NOTE_GAP)
+	if note != "":
+		var key := "level" if hero.skill_points > 0 else "dim"
+		_text_right(Vector2(size.x - PAD, y + 20), note, 15, key)
 	_text(Vector2(PAD, y + 50), "HP  %d / %d" % [hero.hp, hero.max_hp], 17, "text")
 	var low := hero.hp <= hero.max_hp * 0.3
 	_bar(

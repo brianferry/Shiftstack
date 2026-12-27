@@ -12,14 +12,14 @@ const ACTIVE_COLOR := Color(1, 0.87, 0.23)
 const MID := HORIZONTAL_ALIGNMENT_CENTER
 ## Portrait: the header's lines and the controls under the boards.
 const HEADER_Y: Array[float] = [28.0, 52.0, 76.0]
-const HELP_Y: float = 1248.0
-const HELP_ROW: float = 21.0
+const HELP_Y: float = 1252.0
+const HELP_ROW: float = 20.0
 ## Where the controls go between the portrait touch buttons.
 const HELP_SPAN := Vector2(120, 480)
 
 
 ## Draws onto the game (a Node2D) for its current screen and layout.
-static func draw(canvas: Node2D) -> void:
+static func draw(canvas: Game) -> void:
 	var font := ThemeDB.fallback_font
 	if canvas.portrait:
 		_draw_header(canvas, font)
@@ -37,17 +37,17 @@ static func draw(canvas: Node2D) -> void:
 
 
 ## The texts the HUD labels hold: stage, foe, score, message.
-static func _text(canvas: Node2D, label: String) -> String:
+static func _text(canvas: Game, label: String) -> String:
 	return (canvas.get_node("HUD/Side/" + label) as Label).text
 
 
 ## The last message, its lines joined, and how faded it is (0 once gone).
-static func _message(canvas: Node2D) -> Array:
-	var alpha := clampf(canvas._message_timer / 0.4, 0.0, 1.0)
+static func _message(canvas: Game) -> Array:
+	var alpha := clampf(canvas.message_timer / 0.4, 0.0, 1.0)
 	return [_text(canvas, "Message").split("\n"), alpha]
 
 
-static func _draw_legend(canvas: Node2D, font: Font) -> void:
+static func _draw_legend(canvas: Game, font: Font) -> void:
 	for k in StackBoard.COLOR_COUNT:
 		var c := Vector2(44, 262.0 + k * 36.0)
 		canvas.draw_rect(Rect2(c - Vector2(15, 15), Vector2(30, 30)), StackBoard.PALETTE[k])
@@ -59,7 +59,7 @@ static func _draw_legend(canvas: Node2D, font: Font) -> void:
 
 ## Dual Mode's centre column around the panel: the stage line, the message,
 ## the controls.
-static func _draw_dual_column(canvas: Node2D, font: Font) -> void:
+static func _draw_dual_column(canvas: Game, font: Font) -> void:
 	canvas.draw_string(font, Vector2(320, 22), _text(canvas, "Stage"), MID, 320, 18, Color.WHITE)
 	var sub := "%s   ·   %s" % [_text(canvas, "Foe"), _text(canvas, "Score")]
 	canvas.draw_string(font, Vector2(320, 42), sub, MID, 320, 15, PANEL_TEXT)
@@ -69,14 +69,14 @@ static func _draw_dual_column(canvas: Node2D, font: Font) -> void:
 		for i in mini(lines.size(), 2):
 			var c := Color(ACTIVE_COLOR, msg[1])
 			canvas.draw_string(font, Vector2(320, 470 + i * 18), lines[i], MID, 320, 16, c)
-	var help: PackedStringArray = canvas._dual_help.split("\n")
+	var help: PackedStringArray = canvas.dual_help.split("\n")
 	for i in help.size():
 		canvas.draw_string(font, Vector2(320, 504 + i * 15), help[i], MID, 320, 14, DIM_TEXT)
 
 
 ## Portrait: the stage, then foe and score, then the last message, across the
 ## top above the battle strip.
-static func _draw_header(canvas: Node2D, font: Font) -> void:
+static func _draw_header(canvas: Game, font: Font) -> void:
 	var w: float = Layout.PORTRAIT_SIZE.x
 	canvas.draw_string(
 		font, Vector2(0, HEADER_Y[0]), _text(canvas, "Stage"), MID, w, 20, Color.WHITE
@@ -92,9 +92,9 @@ static func _draw_header(canvas: Node2D, font: Font) -> void:
 
 ## Portrait: the controls for the device in use, under the boards and between
 ## the touch buttons.
-static func _draw_portrait_help(canvas: Node2D, font: Font) -> void:
+static func _draw_portrait_help(canvas: Game, font: Font) -> void:
 	var help: PackedStringArray = (
-		canvas._dual_help.split("\n")
+		canvas.dual_help.split("\n")
 		if canvas.dual
 		else _text(canvas, "Help").split("\n").slice(0, 2)
 	)

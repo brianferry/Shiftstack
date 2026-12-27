@@ -84,6 +84,16 @@ func test_a_tap_on_empty_or_garbage_picks_nothing() -> void:
 	B.setup(board, ["0....."])
 	tap_at(3, 11)
 	assert_eq(board.picked(), StackBoard.NO_CELL)
+	board.receive_garbage(B.ints([6]))
+	B.run(board, 400)
+	var y := -1
+	for row in StackBoard.ROWS:
+		var t: StackBoard.Tile = board.grid[row][2]
+		if t != null and t.garbage != null:
+			y = row
+	assert_gt(y, -1, "garbage landed")
+	tap_at(2, y)
+	assert_eq(board.picked(), StackBoard.NO_CELL, "garbage can't be picked")
 
 
 func test_a_drag_that_swaps_is_not_a_tap() -> void:

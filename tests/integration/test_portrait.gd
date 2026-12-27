@@ -169,3 +169,14 @@ func test_leaving_puts_the_window_back_to_landscape() -> void:
 	remove_child(game)
 	assert_eq(get_tree().root.content_scale_size, Layout.LANDSCAPE_SIZE)
 	add_child(game)
+
+
+func test_a_dual_skill_tree_with_three_full_columns_fits_portrait() -> void:
+	game.start_run(Classes.HEALER, Classes.ROGUE)
+	game.heroes[0].skill_points = 1
+	game.open_skill_tree(0)
+	await wait_process_frames(2)
+	var grid := game.skill_tree.get_node("Grid") as Control
+	assert_true(on_screen(grid.get_global_rect()), "the grid %s" % grid.get_global_rect())
+	var below := game.skill_tree.get_node("Continue") as Control
+	assert_true(grid.get_global_rect().end.y <= below.get_global_rect().position.y)

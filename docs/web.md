@@ -44,6 +44,9 @@ Upload everything in `build/web/` as one folder. Then embed `index.html`:
   stage runs, leaving the page (a swipe back, closing the tab) asks first.
 - **Add to Home Screen:** the build is a web app (PWA) with its own icons
   (`tools/build_icons.py`), so it can be installed and opens fullscreen.
+  Its service worker serves the game from cache first, so after a deploy a
+  returning player may get the old build once more, until the new worker
+  takes over (a reload, or reopening an installed app).
 - **Focus:** the canvas takes keyboard focus when the game starts. If the
   player clicks outside the frame, the game opens its pause menu; Resume
   (a tap, or Swap) plays on.

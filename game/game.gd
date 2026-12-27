@@ -1,3 +1,4 @@
+class_name Game
 extends Node2D
 ## Shiftstack puzzle adventure: boards feed heroes who fight through a short
 ## campaign (see Campaign). Wires board clears into the battle, enemy attacks
@@ -77,18 +78,23 @@ var pause_menu: PauseMenu
 ## True while laid out for a phone held upright (Layout): the window is
 ## taller than wide, or force_portrait is set.
 var portrait: bool = false
+## True while the browser asks before the page is left (_guard_leaving).
+var leave_guarded: bool = false
 ## Lays out in portrait whatever the window's shape (tests, drive scenarios).
 var force_portrait: bool = false:
 	set(value):
 		force_portrait = value
 		if is_node_ready():
 			_apply_layout()
+## Seconds left on the message line (HudView fades it out).
+var message_timer: float = 0.0
+## Dual Mode's controls line under the centre panel, for the device in use.
+var dual_help: String = ""
 
 ## The banner's headline; its key prompts are added by _refresh_banner().
 var _banner_head: String = ""
 var _stage_heroes: Array[Hero] = []
 var _stage_score: int = 0
-var _message_timer: float = 0.0
 var _lock: float = 0.0
 ## "COUNTER!" or "BREAK!" lines for the popup of the clear being handled.
 var _clear_action: String = ""
@@ -98,8 +104,6 @@ var _banner_pressed: bool = false
 var _tree_slot: int = 0
 ## Each board's Autopilot (the Team skill), stepped while it is idle.
 var _autopilots: Array[Autopilot] = [Autopilot.new(), Autopilot.new()]
-## Dual Mode's controls line under the centre panel, for the device in use.
-var _dual_help: String = ""
 ## The menu row last chosen, so the menu comes back on it (or on its mode's
 ## Continue row) even when rows come and go.
 var _menu_row: StringName = &""
@@ -198,9 +202,9 @@ func _process(delta: float) -> void:
 		touch and screen not in [Screen.MENU, Screen.OPTIONS, Screen.CLASS_SELECT, Screen.PAUSED]
 	)
 	_menu_tip.visible = screen == Screen.MENU
-	if _message_timer > 0.0:
-		_message_timer -= delta
-		_message_label.modulate.a = clampf(_message_timer / 0.4, 0.0, 1.0)
+	if message_timer > 0.0:
+		message_timer -= delta
+		_message_label.modulate.a = clampf(message_timer / 0.4, 0.0, 1.0)
 	for i in battle.party.size():
 		boards[i].threat = battle.threat(i)
 	if dual and screen == Screen.PLAY:
@@ -296,7 +300,7 @@ func pause() -> void:
 	_set_running(false)
 	_banner.visible = false
 	pause_menu.open("stage %d at %s" % [stage, _levels_text(_stage_heroes)])
-	pause_menu.position = Layout.PAUSE_TOP[portrait] - Vector2(pause_menu.size.x / 2.0, 0)
+	Layout.center_pause(pause_menu, portrait)
 
 
 func resume() -> void:
@@ -480,8 +484,10 @@ func apply_settings() -> void:
 
 
 ## In a browser, asks before the page is left (a swipe back, a closed tab)
-## while a run is under way; the game itself has the pause menu for that.
+## while a stage is being played or paused, when leaving would lose it; the
+## game itself has the pause menu for that.
 func _guard_leaving(on: bool) -> void:
+	leave_guarded = on
 	if OS.has_feature("web"):
 		var handler := "function (e) { e.preventDefault(); return ''; }" if on else "null"
 		JavaScriptBridge.eval("window.onbeforeunload = %s;" % handler)
@@ -570,6 +576,7 @@ func _set_running(on: bool) -> void:
 
 func _end_stage(new_screen: Screen, text: String) -> void:
 	screen = new_screen
+	_guard_leaving(false)  # Saved (a clear) or back to the start (a loss): nothing to lose.
 	_set_running(false)
 	for b in boards:
 		b.dimmed = true
@@ -698,7 +705,7 @@ func _refresh_prompts() -> void:
 				)
 			)
 			choose = "Tap an item to choose it"
-			_dual_help = "Tap the other board to play it.\nDrag tiles to swap."
+			dual_help = "Tap the other board to play it.\nDrag tiles to swap."
 		_:
 			var move := Settings.moves_prompt()
 			if Settings.last_device == Settings.Device.PAD:
@@ -708,7 +715,7 @@ func _refresh_prompts() -> void:
 				% [move, p.call(&"swap"), p.call(&"raise"), p.call(&"back")]
 			)
 			choose = "%s choose, %s select" % [Settings.moves_prompt(true), p.call(&"swap")]
-			_dual_help = (
+			dual_help = (
 				"%s  switch board   %s  pause\n%s  swap   %s  raise"
 				% [p.call(&"switch_board"), p.call(&"back"), p.call(&"swap"), p.call(&"raise")]
 			)
@@ -895,7 +902,7 @@ func _on_banner_input(event: InputEvent) -> void:
 
 func _show_message(text: String) -> void:
 	_message_label.text = text
-	_message_timer = MESSAGE_TIME
+	message_timer = MESSAGE_TIME
 
 
 func _update_hud() -> void:
