@@ -33,7 +33,17 @@ Upload everything in `build/web/` as one folder. Then embed `index.html`:
 
 - **Size:** any frame size works. The game keeps its 960×720 layout, scales to
   fit, and adds letterbox bars (`canvas_items` stretch, `keep` aspect).
-- **Phones:** players should hold the phone sideways.
+- **Phones:** a window taller than wide gets the portrait layout
+  (`game/layout.gd`, 720×1280): the strip on top, a big board, the panel
+  beside it and thumb-sized Menu and Raise buttons. Turning the phone
+  switches layouts mid-stage. Tiles can be dragged, or tapped one then the
+  other.
+- **Browser gestures:** the page turns off pull-to-refresh, pinch zoom and
+  swipe scrolling (`html/head_include` in `export_presets.cfg`). On a phone,
+  opened on its own (not in a frame), the first tap goes fullscreen. While a
+  stage runs, leaving the page (a swipe back, closing the tab) asks first.
+- **Add to Home Screen:** the build is a web app (PWA) with its own icons
+  (`tools/build_icons.py`), so it can be installed and opens fullscreen.
 - **Focus:** the canvas takes keyboard focus when the game starts. If the
   player clicks outside the frame, the game opens its pause menu; Resume
   (a tap, or Swap) plays on.

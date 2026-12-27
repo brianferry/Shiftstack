@@ -39,9 +39,15 @@ const MENU_HINT: String = (
 ## With this many menu rows or more (both Continue rows), the hint keeps only
 ## its controls line, so the menu stays above the battle strip.
 const MENU_ROWS_FOR_SHORT_HINT: int = 5
+## Row sizes in landscape and on a portrait phone (taller, for thumbs).
+const ROW_SIZE := Vector2(380, 48)
+const PORTRAIT_ROW_SIZE := Vector2(560, 64)
 
 ## The tip bar's text; set by the game (the bar sits outside the menu).
 var tip_label: Label
+
+## True on a portrait phone, where the whole blurb always fits.
+var portrait: bool = false
 
 var _choose: String = ""
 
@@ -87,8 +93,15 @@ func refresh(items: Array[StringName], index: int, texts: Dictionary, tip: Strin
 
 
 func _show_hint(rows: int) -> void:
-	var short := rows >= MENU_ROWS_FOR_SHORT_HINT
+	var short := rows >= MENU_ROWS_FOR_SHORT_HINT and not portrait
 	($MenuHint as Label).text = _choose if short else MENU_HINT % _choose
+
+
+## Lays the menu out for a portrait phone (bigger rows), or back.
+func set_portrait(on: bool) -> void:
+	portrait = on
+	for b in buttons:
+		b.custom_minimum_size = PORTRAIT_ROW_SIZE if on else ROW_SIZE
 
 
 ## The button for row `id`.

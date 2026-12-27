@@ -12,12 +12,24 @@ const SELECTED_COLOR := Color(1, 0.87, 0.23)
 const NORMAL_COLOR := Color(0.85, 0.85, 0.9)
 ## Row height on touch, so each row is a comfortable tap target.
 const TOUCH_ROW_HEIGHT: int = 46
+## Rows on a portrait phone: taller, for thumbs.
+const PORTRAIT_ROW_HEIGHT: int = 64
+## Where its nodes go on a portrait phone (PortraitRects).
+const PORTRAIT_RECTS: Dictionary = {
+	".": Rect2(0, 0, 720, 1280),
+	"Backdrop": Rect2(0, 0, 720, 1280),
+	"Title": Rect2(60, 60, 600, 48),
+	"Rows": Rect2(40, 140, 640, 960),
+	"Hint": Rect2(40, 1120, 640, 120),
+}
 
 ## Row kinds: toggle (bool option), volume (0..1), bind (key for an action),
 ## reset, back.
 var rows: Array[Dictionary] = []
 var index: int = 0
 var waiting_for_key: bool = false
+## True while laid out for a portrait phone (set_portrait).
+var portrait: bool = false
 
 @onready var _rows_box: VBoxContainer = $Rows
 @onready var _hint: Label = $Hint
@@ -71,6 +83,13 @@ func close() -> void:
 	visible = false
 	waiting_for_key = false
 	closed.emit()
+
+
+## Lays the menu out for a portrait phone, or back for landscape.
+func set_portrait(on: bool) -> void:
+	portrait = on
+	PortraitRects.apply(self, PORTRAIT_RECTS, on)
+	_refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -207,7 +226,8 @@ func _refresh() -> void:
 		var touch := Settings.last_device == Settings.Device.TOUCH
 		# Rebinding needs a keyboard or pad, so touch hides those rows.
 		line.visible = not (touch and row["kind"] == "bind")
-		line.custom_minimum_size.y = TOUCH_ROW_HEIGHT if touch else 0
+		var tall := PORTRAIT_ROW_HEIGHT if portrait else (TOUCH_ROW_HEIGHT if touch else 0)
+		line.custom_minimum_size.y = tall
 		name_label.text = ("»  " if selected else "    ") + row["label"]
 		value_label.text = _value_text(row, selected)
 		var color := SELECTED_COLOR if selected else NORMAL_COLOR

@@ -3,8 +3,10 @@ extends CombatPanel
 ## Dual Mode's combat panel, in the centre column between the two boards: a
 ## short block per hero (name, level, which board is in play, HP, buffs), the
 ## foe (HP, its next attack and whom it hits, the Break gauge) and the last
-## clears, each marked L or R for the board it came from. Every state is in
-## words; the game pushes `battle`, `fighting`, `focused` and `switch_prompt`.
+## clears, each marked L or R for the board it came from. On a portrait phone
+## (`wide`) it is a bar over both boards: the heroes side by side, the foe
+## under them, no feed. Every state is in words; the game pushes `battle`,
+## `fighting`, `focused`, `switch_prompt` and `wide`.
 
 const MEMBER_H: float = 100.0
 const FOE_H: float = 112.0
@@ -16,6 +18,8 @@ const SIDE_TAGS: Array[String] = ["L", "R"]
 var focused: int = 0
 ## How to switch boards, for the other hero's block ("Tab: switch").
 var switch_prompt: String = ""
+## True for the portrait bar: heroes side by side over their boards.
+var wide: bool = false
 
 
 func _draw() -> void:
@@ -23,6 +27,14 @@ func _draw() -> void:
 	if battle == null or battle.party.size() < 2:
 		return
 	var y := 8.0
+	if wide:
+		for i in 2:
+			_draw_member(i, y, i * size.x / 2.0, size.x / 2.0)
+		y += MEMBER_H - 8.0
+		_divider(y - 6)
+		if fighting and battle.enemy != null:
+			_draw_party_foe(battle.enemy, y)
+		return
 	for i in 2:
 		_draw_member(i, y)
 		y += MEMBER_H
@@ -48,22 +60,27 @@ static func party_attack_text(t: Dictionary, e: Enemy, speed: float, who: String
 	return "%s  ·  on %s" % [words, who]
 
 
-func _draw_member(i: int, y: float) -> void:
+## Hero `i`'s block at height `y`, `x0` from the left and `block_w` wide
+## (the whole panel by default).
+func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> void:
 	var m := battle.party[i]
 	var h := m.hero
-	var w := size.x - 2 * PAD
+	var bw := size.x if block_w < 0.0 else block_w
+	var left := x0 + PAD
+	var right := x0 + bw - PAD
+	var w := bw - 2 * PAD
 	var who := "%s  %s" % [SIDE_TAGS[i], m.label]
-	_text(Vector2(PAD, y + 18), who, 18, "text")
+	_text(Vector2(left, y + 18), who, 18, "text")
 	var name_w := _font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	_text(Vector2(PAD + name_w + 10, y + 18), "LV %d" % h.lv, 18, "level")
+	_text(Vector2(left + name_w + 10, y + 18), "LV %d" % h.lv, 18, "level")
 	if i == focused:
-		_text_right(Vector2(size.x - PAD, y + 18), "ACTIVE", 15, "level")
+		_text_right(Vector2(right, y + 18), "ACTIVE", 15, "level")
 	else:
-		_text_right(Vector2(size.x - PAD, y + 18), switch_prompt, 15, "dim")
-	_text(Vector2(PAD, y + 40), "HP  %d / %d" % [h.hp, h.max_hp], 15, "text")
+		_text_right(Vector2(right, y + 18), _fit(switch_prompt, 15, w - name_w - 70), 15, "dim")
+	_text(Vector2(left, y + 40), "HP  %d / %d" % [h.hp, h.max_hp], 15, "text")
 	var low := h.hp <= h.max_hp * 0.3
 	_bar(
-		Vector2(PAD + 120, y + 30),
+		Vector2(left + 120, y + 30),
 		w - 120,
 		float(h.hp) / h.max_hp,
 		Battle.HP_LOW if low else Battle.HP_GOOD
@@ -71,12 +88,12 @@ func _draw_member(i: int, y: float) -> void:
 	var row := y + 50
 	var lines := buff_lines(m)
 	for line: Dictionary in lines:
-		_text(Vector2(PAD, row + 15), _fit(line["text"], 15, w - 48), 15, "buff")
-		_text_right(Vector2(size.x - PAD, row + 15), "%.1f s" % line["left"], 15, "panel")
-		_bar(Vector2(PAD, row + 18), w, line["fraction"], COLORS["buff"], 3.0)
+		_text(Vector2(left, row + 15), _fit(line["text"], 15, w - 48), 15, "buff")
+		_text_right(Vector2(right, row + 15), "%.1f s" % line["left"], 15, "panel")
+		_bar(Vector2(left, row + 18), w, line["fraction"], COLORS["buff"], 3.0)
 		row += 22
 	if lines.is_empty():
-		_text(Vector2(PAD, row + 15), _fit(_hint(m), 15, w), 15, "dim")
+		_text(Vector2(left, row + 15), _fit(_hint(m), 15, w), 15, "dim")
 
 
 ## Member `m`'s buff rows, {text, left, fraction} each: one per buff, but

@@ -12,6 +12,19 @@ signal back
 const CARD_SIZE := Vector2(172, 352)
 const CARD_GAP: float = 12.0
 const CARD_TOP: float = 112.0
+## On a portrait phone the cards go in rows of this many, from this top.
+const PORTRAIT_PER_ROW: int = 3
+const PORTRAIT_CARD_TOP: float = 140.0
+## Where its nodes go on a portrait phone (PortraitRects).
+const PORTRAIT_RECTS: Dictionary = {
+	".": Rect2(0, 0, 720, 1280),
+	"Backdrop": Rect2(0, 0, 720, 1280),
+	"Title": Rect2(60, 40, 600, 48),
+	"Sub": Rect2(60, 90, 600, 28),
+	"Detail": Rect2(30, 880, 660, 160),
+	"Hint": Rect2(184, 1150, 516, 60),
+	"BackButton": Rect2(24, 1150, 140, 60),
+}
 const SPRITE_SIZE: float = 96.0
 const NAME_FONT_SIZE: int = 22
 const TEXT_FONT_SIZE: int = 16
@@ -44,12 +57,11 @@ var _lock: float = 0.0
 
 
 func _ready() -> void:
-	var x0 := (size.x - (CARD_SIZE.x * Classes.ROSTER.size() + CARD_GAP * 4)) / 2.0
 	for i in Classes.ROSTER.size():
 		var card := _make_card(Classes.ROSTER[i])
-		card["root"].position = Vector2(x0 + i * (CARD_SIZE.x + CARD_GAP), CARD_TOP)
 		(card["root"] as Control).gui_input.connect(_on_card_input.bind(i))
 		_cards.append(card)
+	_place_cards(false)
 	_back_button.pressed.connect(_on_back_pressed)
 	Settings.changed.connect(_refresh)
 	Settings.device_changed.connect(_refresh)
@@ -61,6 +73,13 @@ func _process(delta: float) -> void:
 
 
 ## Shows the cards for `who`'s unlocks, picking `count` classes.
+## Lays class select out for a portrait phone (the cards in two rows), or
+## back for landscape (one row).
+func set_portrait(on: bool) -> void:
+	PortraitRects.apply(self, PORTRAIT_RECTS, on)
+	_place_cards(on)
+
+
 func open(who: Profile, count: int = 1) -> void:
 	profile = who
 	picks = count
@@ -168,6 +187,21 @@ func state_text(role: StringName) -> String:
 
 
 ## True if `role` plays Normal Mode only and this is a Dual Mode pick.
+## One row of cards across landscape; rows of PORTRAIT_PER_ROW in portrait,
+## each row centred.
+func _place_cards(portrait: bool) -> void:
+	var n := Classes.ROSTER.size()
+	var per := PORTRAIT_PER_ROW if portrait else n
+	var top := PORTRAIT_CARD_TOP if portrait else CARD_TOP
+	for i in n:
+		var row := i / per
+		var in_row := mini(per, n - row * per)
+		var x0 := (size.x - (CARD_SIZE.x * in_row + CARD_GAP * (in_row - 1))) / 2.0
+		var col := i % per
+		var at := Vector2(x0 + col * (CARD_SIZE.x + CARD_GAP), top + row * (CARD_SIZE.y + CARD_GAP))
+		(_cards[i]["root"] as Control).position = at
+
+
 func _normal_only(role: StringName) -> bool:
 	return picks > 1 and role in Classes.NORMAL_ONLY
 

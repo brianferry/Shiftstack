@@ -293,8 +293,8 @@ func test_pause_menu_text_contrast_and_words() -> void:
 
 func test_panel_text_drawn_by_the_game_contrast() -> void:
 	var colors := {
-		"dim": game.DIM_TEXT,
-		"panel": game.PANEL_TEXT,
+		"dim": HudView.DIM_TEXT,
+		"panel": HudView.PANEL_TEXT,
 		"level": Color("#ffe066"),
 		"atk": StackBoard.PALETTE[StackBoard.Kind.SWORD].lightened(0.3),
 		"mag": StackBoard.PALETTE[StackBoard.Kind.FROST].lightened(0.3),
@@ -497,7 +497,7 @@ func test_drawn_text_is_at_least_min_size() -> void:
 		"res://board/board.gd",
 		"res://board/threat_line.gd",
 		"res://battle/battle_view.gd",
-		"res://game/game.gd",
+		"res://game/hud_view.gd",
 		"res://ui/combat_panel.gd",
 	]:
 		var src := FileAccess.get_file_as_string(path).replace("canvas.draw_", "draw_")

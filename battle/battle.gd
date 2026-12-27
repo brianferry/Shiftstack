@@ -138,6 +138,9 @@ var events := CombatFeed.new()
 ## middle and fades in where it stands.
 var enemy_home_x: float = ENEMY_X
 var enemy_enter_x: float = ENEMY_ENTER_X
+## The strip's width: WIDTH beside a landscape board, less on a portrait
+## phone (set by the game with set_width). Every x in the strip scales with it.
+var width: float = WIDTH
 ## Scales the stage's foes: {hp, dmg, every}. Dual Mode's are
 ## Campaign.DUAL's, pushed down by the game.
 var foe_mult: Dictionary = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
@@ -181,17 +184,36 @@ func _process(delta: float) -> void:
 ## `partner` on the right. Heroes are used live; each looks like its class.
 func start_stage(n: int, new_hero: Hero, partner: Hero = null) -> void:
 	party = [PartyMember.new(new_hero)]
-	enemy_home_x = ENEMY_X
-	enemy_enter_x = ENEMY_ENTER_X
+	party[0].x = _sx(HERO_X)
+	enemy_home_x = _sx(ENEMY_X)
+	enemy_enter_x = _sx(ENEMY_ENTER_X)
 	if partner != null:
 		party.append(PartyMember.new(partner))
 		for i in party.size():
-			party[i].x = DUAL_X[i]
+			party[i].x = _sx(DUAL_X[i])
 			party[i].facing = 1.0 if i == 0 else -1.0
 			party[i].label = Classes.display_name(party[i].hero.role).to_upper()
-		enemy_home_x = DUAL_FOE_X
-		enemy_enter_x = DUAL_FOE_X
+		enemy_home_x = _sx(DUAL_FOE_X)
+		enemy_enter_x = _sx(DUAL_FOE_X)
 	_begin(n)
+
+
+## Sets the strip's width, moving everyone in it along (the phone turned).
+func set_width(w: float) -> void:
+	var r := w / width
+	for m in party:
+		m.x *= r
+	enemy_home_x *= r
+	enemy_enter_x *= r
+	if enemy != null:
+		enemy.x *= r
+	width = w
+	queue_redraw()
+
+
+## An x laid out for the WIDTH strip, at the current width.
+func _sx(x: float) -> float:
+	return x * width / WIDTH
 
 
 func _begin(n: int) -> void:

@@ -25,6 +25,19 @@ const DIM_COLOR := Color(0.64, 0.64, 0.7)
 ## that dismissed the stage-clear banner (or a mashed one) can't spend a point.
 const OPEN_LOCK: float = 0.5
 const CONTINUE_ROW: int = Skills.TIERS + 1
+## Where its nodes go on a portrait phone (PortraitRects).
+const PORTRAIT_RECTS: Dictionary = {
+	".": Rect2(0, 0, 720, 1280),
+	"Backdrop": Rect2(0, 0, 720, 1280),
+	"Title": Rect2(60, 60, 600, 48),
+	"Points": Rect2(60, 112, 600, 28),
+	"Grid": Rect2(20, 170, 680, 520),
+	"Continue": Rect2(60, 720, 600, 48),
+	"Detail": Rect2(40, 800, 640, 200),
+	"Hint": Rect2(40, 1120, 640, 120),
+}
+## A skill's state line wraps at this width or wider.
+const STATE_MIN_WIDTH: float = 140.0
 const ICON_DIR: String = "res://assets/sprites/kenney_tiny_dungeon/skills/%s.png"
 
 ## The hero being upgraded; set by open(). Learning changes it directly.
@@ -94,6 +107,11 @@ func _process(delta: float) -> void:
 func close() -> void:
 	visible = false
 	closed.emit()
+
+
+## Lays the tree out for a portrait phone, or back for landscape.
+func set_portrait(on: bool) -> void:
+	PortraitRects.apply(self, PORTRAIT_RECTS, on)
 
 
 ## Back: hide and go to the menu.
@@ -201,6 +219,10 @@ func _make_cell(b: int, id: StringName) -> Control:
 	name_label.add_theme_font_size_override("font_size", NAME_FONT_SIZE)
 	var state_label := Label.new()
 	state_label.add_theme_font_size_override("font_size", STATE_FONT_SIZE)
+	# Wraps in portrait's narrow columns. The minimum width keeps an unlaid
+	# label from wrapping per letter and stretching the grid down the screen.
+	state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	state_label.custom_minimum_size.x = STATE_MIN_WIDTH
 	text.add_child(name_label)
 	text.add_child(state_label)
 	cell.add_child(icon)

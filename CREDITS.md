@@ -77,6 +77,7 @@ Made for this game, in Tiny Dungeon's palette. License: CC0 1.0. See
 | File | Used for |
 |---|---|
 | `mecha.png` | The Mecha class |
+| `web_icon_144.png`, `web_icon_180.png`, `web_icon_512.png` | The web app's icons, drawn by `tools/build_icons.py` |
 
 ## Sound effects
 

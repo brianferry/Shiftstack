@@ -1,0 +1,29 @@
+{
+ "scene": "res://tests/drive/scenes/dual_preview.tscn",
+ "steps": [
+  {
+   "frame": 3,
+   "node": "Game",
+   "prop": "force_portrait",
+   "set": true
+  },
+  {
+   "frame": 150,
+   "prop": "step",
+   "set": 1
+  },
+  {
+   "frame": 200,
+   "screenshot": "portrait_dual_panel.png"
+  },
+  {
+   "frame": 202,
+   "prop": "step",
+   "set": 2
+  },
+  {
+   "frame": 215,
+   "screenshot": "portrait_team_tree.png"
+  }
+ ]
+}

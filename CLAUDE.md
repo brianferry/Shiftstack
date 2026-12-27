@@ -90,8 +90,18 @@ left unspent there waits for the next stage clear.
 
 It plays with a keyboard, a controller (D-pad or left stick, A swap, X or RB
 raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag a tile sideways to
-swap, on-screen Raise and Menu buttons). Prompts name the device last used. It
-exports to the web for embedding in an iframe (`docs/web.md`), and
+swap, on-screen Raise and Menu buttons). Prompts name the device last used.
+
+On a window taller than wide (a phone held upright) the game lays itself out
+in portrait, 720×1280 (`game/layout.gd`: every position and scale for both
+shapes; `game.force_portrait` forces it in tests). Each menu's
+`set_portrait` moves its own nodes (`ui/portrait_rects.gd`). On touch a tile
+can be dragged, or tapped and then the tile beside it tapped
+(`StackBoard.tap`). The web build blocks browser gestures, goes fullscreen
+on a phone's first tap, asks before the page is left mid-stage and installs
+as a web app.
+
+It exports to the web for embedding in an iframe (`docs/web.md`), and
 `main` deploys to https://brianferry.github.io/Shiftstack/ on every push.
 
 Hands-on project: Claude writes and edits the code. Use the `godot` skill for
@@ -101,6 +111,8 @@ engine knowledge and its `gd` tool for checks.
 
 ```
 game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
+             layout.gd (Layout: landscape and portrait positions; data),
+             hud_view.gd (HudView: the HUD text drawn around the board),
              profile.gd (Profile: unlocks; pure, saved to profile.save),
              saves.gd (Saves: best progress and a run save per mode; pure)
 board/       board.gd: StackBoard, every puzzle rule, plus drawing
@@ -122,6 +134,7 @@ ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
              party_panel.gd (PartyPanel: the same for Dual's two heroes),
              main_menu.gd (MainMenu: the menu rows, labels and tips),
              pause_menu.gd (PauseMenu: Resume, Retry, Quit to menu),
+             portrait_rects.gd (PortraitRects: a menu's portrait rects),
              touch_button.gd (TouchButton: the on-screen Raise and Menu),
              pad_repeat.gd (stick and
              held-direction repeat), theme.tres (project theme; built by
@@ -131,6 +144,7 @@ assets/      CC0 sprites and audio, each pack with its License.txt
 addons/gut/  GUT 9.7.1 (vendored; don't edit)
 tests/       unit/ integration/ accessibility/ e2e/ slow/ drive/ helpers/
 tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
+             build_icons.py (the web app icons),
              build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
 docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md
 export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded)

@@ -23,6 +23,9 @@ const ASKS: Dictionary = {
 }
 const ROW_SIZE := Vector2(340, 52)
 const FONT_SIZE: int = 24
+## Rows on a portrait phone: wider and taller, for thumbs.
+const PORTRAIT_ROW_SIZE := Vector2(560, 72)
+const PORTRAIT_FONT_SIZE: int = 28
 const NOTE_SIZE: int = 16
 const TITLE_COLOR := Color(1, 0.87, 0.23)
 const NOTE_COLOR := Color(0.92, 0.92, 0.96)
@@ -100,6 +103,15 @@ func open(at: String) -> void:
 	confirming = &""
 	visible = true
 	_refresh()
+
+
+## Lays the menu out for a portrait phone (bigger rows), or back.
+func set_portrait(on: bool) -> void:
+	for b in _buttons:
+		b.custom_minimum_size = PORTRAIT_ROW_SIZE if on else ROW_SIZE
+		b.add_theme_font_size_override("font_size", PORTRAIT_FONT_SIZE if on else FONT_SIZE)
+	_note.custom_minimum_size.x = (PORTRAIT_ROW_SIZE if on else ROW_SIZE).x
+	reset_size()
 
 
 func close() -> void:

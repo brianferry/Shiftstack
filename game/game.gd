@@ -18,25 +18,11 @@ const DEFAULT_RUN_PATH: String = "user://run.save"
 const DEFAULT_DUAL_RUN_PATH: String = "user://run_dual.save"
 const DEFAULT_PROFILE_PATH: String = "user://profile.save"
 const BG_COLOR := Color("#14161c")
-const DIM_TEXT := Color(0.6, 0.6, 0.65)
-const ACTIVE_COLOR := Color(1, 0.87, 0.23)
 ## Screens drawn over the play field: no side panel or legend under them.
 const OVERLAY_SCREENS: Array[Screen] = [
 	Screen.MENU, Screen.OPTIONS, Screen.SKILLS, Screen.CLASS_SELECT
 ]
-const PANEL_TEXT := Color(0.85, 0.85, 0.9)
-## The touch buttons sit in the battle strip's bottom corners, clear of the
-## heroes in both modes.
-const TOUCH_RAISE_POS := Vector2(872, 632)
-const TOUCH_MENU_POS := Vector2(8, 632)
-## Where the boards sit: one beside the side cards, or two either side of
-## Dual Mode's centre column.
-const NORMAL_BOARD_POS := Vector2(360, 28)
-const DUAL_BOARD_POS: Array[Vector2] = [Vector2(60, 40), Vector2(660, 40)]
-## The pause menu's top centre.
-const PAUSE_MENU_POS := Vector2(480, 120)
 const BOARD_NAMES: Array[String] = ["left board", "right board"]
-const LEGEND: Array[String] = ["Strike (ATK)", "Heal", "Frost: stalls foe", "Thorn: poison", "EXP"]
 ## Side-panel help after the controls line, which _refresh_prompts() writes
 ## for the device in use.
 const HELP_TEXT: String = (
@@ -88,6 +74,15 @@ var raise_button: TouchScreenButton
 var menu_button: TouchScreenButton
 ## The pause menu over a stage (Resume, Retry, Quit to menu).
 var pause_menu: PauseMenu
+## True while laid out for a phone held upright (Layout): the window is
+## taller than wide, or force_portrait is set.
+var portrait: bool = false
+## Lays out in portrait whatever the window's shape (tests, drive scenarios).
+var force_portrait: bool = false:
+	set(value):
+		force_portrait = value
+		if is_node_ready():
+			_apply_layout()
 
 ## The banner's headline; its key prompts are added by _refresh_banner().
 var _banner_head: String = ""
@@ -169,16 +164,26 @@ func _ready() -> void:
 	main_menu.row_pressed.connect(_on_menu_row_pressed)
 	main_menu.row_hovered.connect(_on_menu_row_hovered)
 	main_menu.tip_label = _menu_tip_text
-	raise_button = TouchButton.new(&"raise", "RAISE", TOUCH_RAISE_POS)
-	menu_button = TouchButton.new(&"back", "MENU", TOUCH_MENU_POS)
+	raise_button = TouchButton.new(&"raise", "RAISE")
+	menu_button = TouchButton.new(&"back", "MENU")
 	$HUD.add_child(raise_button)
 	$HUD.add_child(menu_button)
 	pause_menu = PauseMenu.new()
 	$HUD.add_child(pause_menu)
 	pause_menu.chosen.connect(_on_pause_chosen)
+	get_tree().root.size_changed.connect(_apply_layout)
+	_apply_layout()
 	apply_settings()
 	_refresh_prompts()
 	show_menu()
+
+
+func _exit_tree() -> void:
+	var win := get_tree().root
+	if win.size_changed.is_connected(_apply_layout):
+		win.size_changed.disconnect(_apply_layout)
+	if portrait:  # Leave the window as it was found (tests share it).
+		win.content_scale_size = Layout.LANDSCAPE_SIZE
 
 
 func _process(delta: float) -> void:
@@ -186,6 +191,9 @@ func _process(delta: float) -> void:
 	var touch := Settings.last_device == Settings.Device.TOUCH
 	raise_button.visible = touch and screen == Screen.PLAY
 	_cards.visible = screen not in OVERLAY_SCREENS
+	_side.visible = screen not in OVERLAY_SCREENS and not dual and not portrait
+	for c in _side_cards:
+		c.visible = not dual and not portrait
 	menu_button.visible = (
 		touch and screen not in [Screen.MENU, Screen.OPTIONS, Screen.CLASS_SELECT, Screen.PAUSED]
 	)
@@ -273,42 +281,8 @@ func _notification(what: int) -> void:
 
 
 func _draw() -> void:
-	if screen in OVERLAY_SCREENS:
-		return
-	var font := ThemeDB.fallback_font
-	if dual:
-		_draw_dual(font)
-		return
-	# Tile legend, left panel.
-	for k in StackBoard.COLOR_COUNT:
-		var c := Vector2(44, 262.0 + k * 36.0)
-		draw_rect(Rect2(c - Vector2(15, 15), Vector2(30, 30)), StackBoard.PALETTE[k])
-		TileArt.draw_glyph(self, k, c, 0.8, TileArt.glyph_color(k))
-		draw_string(
-			font, c + Vector2(26, 6), LEGEND[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PANEL_TEXT
-		)
-
-
-## Dual Mode's centre column around the panel: the stage line, the message,
-## the controls; and a bright frame on the board in play (its block in the
-## panel also says ACTIVE).
-func _draw_dual(font: Font) -> void:
-	var mid := HORIZONTAL_ALIGNMENT_CENTER
-	draw_string(font, Vector2(320, 22), _stage_label.text, mid, 320, 18, Color.WHITE)
-	var sub := "%s   ·   %s" % [_foe_label.text, _score_label.text]
-	draw_string(font, Vector2(320, 42), sub, mid, 320, 15, PANEL_TEXT)
-	if _message_timer > 0.0:
-		var c := Color(ACTIVE_COLOR, clampf(_message_timer / 0.4, 0.0, 1.0))
-		var lines := _message_label.text.split("\n")
-		for i in mini(lines.size(), 2):
-			draw_string(font, Vector2(320, 470 + i * 18), lines[i], mid, 320, 16, c)
-	var help := _dual_help.split("\n")
-	for i in help.size():
-		draw_string(font, Vector2(320, 504 + i * 15), help[i], mid, 320, 14, DIM_TEXT)
-	if screen == Screen.PLAY or screen == Screen.PAUSED:
-		var size := Vector2(StackBoard.COLS, StackBoard.ROWS) * StackBoard.CELL
-		var frame := Rect2(boards[focused].position + Vector2(-7, -34), size + Vector2(14, 41))
-		draw_rect(frame, ACTIVE_COLOR, false, 3.0)
+	if screen not in OVERLAY_SCREENS:
+		HudView.draw(self)
 
 
 # --- Flow ------------------------------------------------------------------
@@ -322,7 +296,7 @@ func pause() -> void:
 	_set_running(false)
 	_banner.visible = false
 	pause_menu.open("stage %d at %s" % [stage, _levels_text(_stage_heroes)])
-	pause_menu.position = PAUSE_MENU_POS - Vector2(pause_menu.size.x / 2.0, 0)
+	pause_menu.position = Layout.PAUSE_TOP[portrait] - Vector2(pause_menu.size.x / 2.0, 0)
 
 
 func resume() -> void:
@@ -453,10 +427,10 @@ func show_menu() -> void:
 	skill_tree.visible = false
 	class_select.visible = false
 	pause_menu.close()
-	_side.visible = false
 	_banner.visible = false
 	main_menu.visible = true
 	_lock = 0.0  # Esc skips a banner's lock; it must not carry over to the menu.
+	_guard_leaving(false)
 	confirm_new = false
 	_focus_last_row()
 	_update_menu()
@@ -505,6 +479,24 @@ func apply_settings() -> void:
 			battle.foe_mult[k] = Campaign.DUAL[k]
 
 
+## In a browser, asks before the page is left (a swipe back, a closed tab)
+## while a run is under way; the game itself has the pause menu for that.
+func _guard_leaving(on: bool) -> void:
+	if OS.has_feature("web"):
+		var handler := "function (e) { e.preventDefault(); return ''; }" if on else "null"
+		JavaScriptBridge.eval("window.onbeforeunload = %s;" % handler)
+
+
+## Lays the screen out for the window's shape: portrait on a phone held
+## upright, landscape otherwise (Layout).
+func _apply_layout() -> void:
+	var win := get_tree().root
+	portrait = force_portrait or Layout.is_portrait(Vector2(win.size))
+	if win.content_scale_size != Layout.screen_size(portrait):
+		win.content_scale_size = Layout.screen_size(portrait)
+	Layout.apply(self)
+
+
 ## Gives the player control of board `i`; in Dual Mode the other keeps
 ## playing by itself.
 func set_focus(i: int) -> void:
@@ -520,6 +512,7 @@ func _start_stage() -> void:
 		_stage_heroes.append(h.copy())
 	_stage_score = score
 	apply_settings()
+	_apply_layout()  # Dual Mode or not changes where the boards go.
 	var seed_value := randi()
 	var level: int = Campaign.stage_info(stage)["level"]
 	for i in boards.size():
@@ -529,16 +522,12 @@ func _start_stage() -> void:
 		b.active = on
 		if on:
 			b.reset(seed_value + i * 7919, level)
-		b.position = DUAL_BOARD_POS[i] if dual else NORMAL_BOARD_POS
 		_autopilots[i].timer = 0.0
 	battle.start_stage(stage, heroes[0], heroes[1] if dual else null)
 	battle.active = true
 	set_focus(0)
 	screen = Screen.PLAY
 	main_menu.visible = false
-	_side.visible = not dual
-	for c in _side_cards:
-		c.visible = not dual
 	combat_panel.visible = not dual
 	party_panel.visible = dual
 	_banner.visible = false
@@ -547,6 +536,7 @@ func _start_stage() -> void:
 	Sound.play_music(battle.stage_info()["music"])
 	_show_message("Stage %d: %s" % [stage, battle.stage_info()["name"]])
 	save_run()
+	_guard_leaving(true)
 
 
 ## Goes on to `stage`: through the skill trees first if a point is waiting.
@@ -700,7 +690,7 @@ func _refresh_prompts() -> void:
 	match Settings.last_device:
 		Settings.Device.TOUCH:
 			controls = (
-				"Drag a tile sideways to swap it.\n"
+				"Drag a tile sideways, or tap two, to swap.\n"
 				+ (
 					"Tap Raise to start or stop lifting."
 					if Settings.raise_toggle

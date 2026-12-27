@@ -28,7 +28,7 @@ const CHARGE_COLOR := Color("#9fd8ff")
 static func draw(canvas: Battle) -> void:
 	var info := canvas.stage_info()
 	var ground_y := Battle.GROUND_Y
-	canvas.draw_rect(Rect2(0, 0, Battle.WIDTH, Battle.HEIGHT), info["sky"])
+	canvas.draw_rect(Rect2(0, 0, canvas.width, Battle.HEIGHT), info["sky"])
 	canvas._shake_off = Vector2.ZERO
 	if canvas._shake > 0.0:  # Sideways only, so the strip never covers the board.
 		canvas._shake_off = Vector2(sin(canvas._time * 70.0 + 1.3) * canvas._shake, 0.0)
@@ -52,8 +52,8 @@ static func draw(canvas: Battle) -> void:
 			)
 		)
 	var ground: Color = info["ground"]
-	canvas.draw_rect(Rect2(0, ground_y, Battle.WIDTH, Battle.HEIGHT - ground_y), ground)
-	canvas.draw_rect(Rect2(0, ground_y, Battle.WIDTH, 4), ground.lightened(0.25))
+	canvas.draw_rect(Rect2(0, ground_y, canvas.width, Battle.HEIGHT - ground_y), ground)
+	canvas.draw_rect(Rect2(0, ground_y, canvas.width, 4), ground.lightened(0.25))
 	var goff := fmod(canvas._walk, 60.0)
 	for i in 18:
 		var gx := i * 60.0 - goff
@@ -65,7 +65,7 @@ static func draw(canvas: Battle) -> void:
 		_draw_member(canvas, m)
 	_draw_effects(canvas)
 	canvas.draw_set_transform(Vector2.ZERO)
-	canvas.draw_line(Vector2(0, 0), Vector2(Battle.WIDTH, 0), StackBoard.BORDER_COLOR, 3.0)
+	canvas.draw_line(Vector2(0, 0), Vector2(canvas.width, 0), StackBoard.BORDER_COLOR, 3.0)
 
 
 static func _draw_effects(canvas: Battle) -> void:
