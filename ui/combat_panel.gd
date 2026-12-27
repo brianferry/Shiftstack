@@ -82,7 +82,7 @@ func _draw() -> void:
 ## The note right of the hero's name and level, in the longest form that
 ## fits `room` px at 15 px: a waiting skill point, or Easy mode.
 static func header_note(h: Hero, is_easy: bool, room: float) -> String:
-	var forms: Array = []
+	var forms: Array[String] = []
 	if h.skill_points > 0:
 		forms = ["Skill point waiting", "Skill point", "Point"]
 	elif is_easy:

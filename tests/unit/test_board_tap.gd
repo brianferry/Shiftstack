@@ -19,6 +19,10 @@ func before_each() -> void:
 	board.swapped.connect(func() -> void: swaps += 1)
 
 
+func after_each() -> void:
+	board.reset(1)  # Breaks garbage's Tile/Garbage cycle, or it leaks.
+
+
 func center(x: int, y: int) -> Vector2:
 	return Vector2((x + 0.5) * StackBoard.CELL, (y + 0.5) * StackBoard.CELL - board.rise_offset)
 
@@ -125,3 +129,30 @@ func test_a_drag_swaps_only_past_the_deadzone() -> void:
 	var back := Vector2(c * (1.0 - StackBoard.DRAG_DEADZONE) + 2, center(0, 11).y)
 	assert_eq(board.touch_drag(back), 0, "back over the line: still held where it is")
 	assert_eq(board.touch_drag(back - Vector2(4, 0)), 1, "well back: it returns")
+
+
+# Re-review: a drag that can't move its tile (off the well's edge, or from an
+# empty cell) was still a tap on lift, and swapped with the pick the wrong way.
+func test_a_drag_off_the_edge_or_from_an_empty_cell_is_never_a_tap() -> void:
+	B.setup(board, ["......", "0123.."])
+	tap_at(1, 11)
+	board.touch_down(center(0, 11))
+	board.touch_drag(center(0, 11) + Vector2(-2.0 * StackBoard.CELL, 0))
+	board.touch_up()
+	assert_eq(swaps, 0, "a leftward drag at the edge doesn't move the tile right")
+	B.setup(board, ["......", "012345"])
+	tap_at(4, 11)
+	board.touch_down(center(5, 11))
+	board.touch_drag(center(5, 11) + Vector2(2.0 * StackBoard.CELL, 0))
+	board.touch_up()
+	assert_eq(swaps, 0, "nor a rightward one left")
+	B.setup(board, ["......", "0123.."])
+	tap_at(3, 11)
+	board.touch_down(center(4, 11))
+	board.touch_drag(center(4, 11) + Vector2(2.5 * StackBoard.CELL, 0))
+	board.touch_up()
+	assert_eq(swaps, 0, "a drag from an empty cell is no tap")
+	board.touch_down(center(4, 11))
+	board.touch_drag(center(4, 11) + Vector2(0, StackBoard.CELL))
+	board.touch_up()
+	assert_eq(swaps, 0, "nor a drag straight down")

@@ -149,15 +149,15 @@ var _drag_cell: Vector2i = NO_CELL
 var _drag_target: int = -1
 var _drag_tile: Tile = null
 var _drag_finger: int = -1
-## True once this touch swapped or dragged past the deadzone: its lift is no tap.
-var _not_a_tap: bool = false
-## Touch: the cell and tile picked by a tap (see picked()). Tapping a tile
-## beside it swaps the two (tap-to-swap, for when dragging is fiddly).
+## Tap-to-swap: the cell and tile picked by a tap (see picked()); the cell,
+## point and finger of the touch now down; and whether it has moved or
+## swapped (then its lift is no tap).
 var _picked: Vector2i = NO_CELL
 var _picked_tile: Tile = null
-## The cell and finger of the touch now down, to tell a tap on lift.
 var _tap_cell: Vector2i = NO_CELL
+var _tap_from: Vector2 = Vector2.ZERO
 var _tap_finger: int = -1
+var _not_a_tap: bool = false
 
 var _popups: Array[Dictionary] = []
 var _drop_left: bool = true
@@ -343,6 +343,7 @@ func touch_down(local: Vector2, finger: int = 0) -> bool:
 	var t: Tile = grid[c.y][c.x]
 	_not_a_tap = false
 	_tap_cell = c
+	_tap_from = local
 	_tap_finger = finger
 	if t != null and t.garbage == null:
 		_drag_cell = c  # Only a real tile can be dragged; a tap elsewhere just aims.
@@ -357,6 +358,8 @@ func touch_down(local: Vector2, finger: int = 0) -> bool:
 ## tile across (the rest follow each frame as the tile lands). Returns the
 ## number of swaps made now.
 func touch_drag(local: Vector2, finger: int = 0) -> int:
+	if finger == _tap_finger and local.distance_to(_tap_from) > CELL * DRAG_DEADZONE:
+		_not_a_tap = true  # The finger moved: a drag, whether or not it swaps.
 	if _drag_tile == null or finger != _drag_finger:
 		return 0
 	var col := local.x / CELL
@@ -366,14 +369,11 @@ func touch_drag(local: Vector2, finger: int = 0) -> int:
 	elif col < at - DRAG_DEADZONE:
 		_drag_target = floori(col + DRAG_DEADZONE)
 	_drag_target = clampi(_drag_target, 0, COLS - 1)
-	if _drag_target != _drag_cell.x:
-		_not_a_tap = true  # Past the deadzone: a drag, even if a swap is blocked.
 	return _follow_drag()
 
 
 ## A finger lifted. Only the dragging finger's lift lets go of the tile. A
-## touch that made no swap is a tap: it picks its tile, or swaps the picked
-## tile with it when the two are side by side.
+## touch that didn't move is a tap (see tap()).
 func touch_up(finger: int = 0) -> void:
 	if finger == _tap_finger and not _not_a_tap and _tap_cell != NO_CELL:
 		tap(_tap_cell)
