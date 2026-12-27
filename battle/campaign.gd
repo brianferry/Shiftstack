@@ -31,7 +31,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 4,
 		"every": 4.0,
 		"exp": 4,
-		"weak": StackBoard.Kind.LEAF,
+		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 3,
 		"garbage_w": 3,
 		"sprite": "slime"
@@ -43,7 +43,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 3,
 		"every": 2.8,
 		"exp": 4,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 4,
 		"garbage_w": 3,
 		"sprite": "bat",
@@ -56,7 +56,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 3,
 		"every": 2.4,
 		"exp": 4,
-		"weak": StackBoard.Kind.LEAF,
+		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 5,
 		"garbage_w": 3,
 		"sprite": "rat"
@@ -68,7 +68,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 5,
 		"every": 3.2,
 		"exp": 5,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 3,
 		"garbage_w": 4,
 		"sprite": "spider"
@@ -80,7 +80,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 7,
 		"every": 5.0,
 		"exp": 8,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 2,
 		"garbage_w": 4,
 		"sprite": "cyclops"
@@ -92,7 +92,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 6,
 		"every": 4.6,
 		"exp": 7,
-		"weak": StackBoard.Kind.LEAF,
+		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 3,
 		"garbage_w": 4,
 		"sprite": "armadillo"
@@ -104,7 +104,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 8,
 		"every": 4.0,
 		"exp": 8,
-		"weak": StackBoard.Kind.LEAF,
+		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 2,
 		"garbage_w": 5,
 		"sprite": "mimic"
@@ -116,7 +116,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 6,
 		"every": 3.6,
 		"exp": 6,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 3,
 		"garbage_w": 4,
 		"sprite": "boss_demon"
@@ -128,7 +128,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 5,
 		"every": 2.6,
 		"exp": 5,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 4,
 		"garbage_w": 4,
 		"sprite": "bat",
@@ -142,7 +142,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 9,
 		"every": 3.8,
 		"exp": 8,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 3,
 		"garbage_w": 4,
 		"sprite": "fire_mage",
@@ -156,7 +156,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 9,
 		"every": 4.5,
 		"exp": 20,
-		"weak": StackBoard.Kind.LEAF,
+		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 2,
 		"garbage_w": 6,
 		"sprite": "boss_demon"
@@ -169,7 +169,7 @@ const ENEMIES: Dictionary = {
 		"dmg": 10,
 		"every": 4.2,
 		"exp": 40,
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 2,
 		"garbage_w": 6,
 		"sprite": "boss_mage"
@@ -221,7 +221,7 @@ const STAGES: Array[Dictionary] = [
 		"foes": ["slime", "bat", "rat", "slime", "boss"],
 		"boss": "Bramble Fiend",
 		"boss_sprite": "boss_demon",
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 	},
 	{
 		"area": 1,
@@ -229,7 +229,7 @@ const STAGES: Array[Dictionary] = [
 		"foes": ["bat", "spider", "rat", "cyclops", "boss"],
 		"boss": "Hollow Wraith",
 		"boss_sprite": "boss_ghost",
-		"weak": StackBoard.Kind.LEAF,
+		"weak": StackBoard.Kind.ATTACK,
 	},
 	{
 		"area": 2,
@@ -238,7 +238,7 @@ const STAGES: Array[Dictionary] = [
 		"boss": "Vault Mimic King",
 		"boss_sprite": "mimic",
 		"boss_tint": Color("#ffe08a"),
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 	},
 	{
 		"area": 3,
@@ -246,7 +246,7 @@ const STAGES: Array[Dictionary] = [
 		"foes": ["ember_imp", "cinder_bat", "fire_mage", "cyclops", "final"],
 		"boss": "Ember Warlock",
 		"boss_sprite": "boss_mage",
-		"weak": StackBoard.Kind.FROST,
+		"weak": StackBoard.Kind.SPECIAL,
 	},
 ]
 

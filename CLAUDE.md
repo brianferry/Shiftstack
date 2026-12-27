@@ -7,14 +7,20 @@ about 5 minutes in all. Each cleared tile flies to the hero as an orb:
 
 | Tile | Effect |
 |---|---|
-| Sword | Strike |
-| Heart | Heal |
-| Frost | Spell that stalls the enemy |
-| Thorn | Spell that poisons |
-| Star | EXP |
+| Attack (red) | Strike (the Mage's is a MAG bolt) |
+| Heart (pink) | Heal |
+| Defense (blue) | The class's guard: Knight Shield and Healer Bubble soak HP, Rogue Evade (dodge chance), Mage Potion (stalls the foe), Mecha Plating (cuts hits) |
+| Special (yellow) | The class's signature: Knight Bash (hits, stuns, fills Break), Healer Smite, Rogue Poison, Mage Freeze (hits and stalls), Mecha Charge |
+| Star (purple) | EXP |
+
+Each class draws the five in its own symbols and words (`Classes.glyphs`,
+`Classes.tile_word`; `TileArt.draw_glyph`), pushed down to its board by game.
+The rules are `Kit.on_orb` (`battle/kit.gd`); chance (crits, dodges, procs)
+rolls on Battle's seeded `Dice` (`battle/dice.gd`).
 
 Enemy heavy attacks hit harder and drop garbage on the board. Chains and 4+
-combos (never plain 3-matches) fill the foe's Break gauge. A full gauge
+combos (plain 3-matches only through the Knight's Bash) fill the foe's Break
+gauge. A full gauge
 staggers the foe: no attacks and ×1.5 damage for 3 s. The same clears during a
 heavy attack's wind-up counter it. A threat line over the well shows the next
 hit, so the player can keep their eyes on the board. If the stack tops out or
@@ -31,7 +37,7 @@ the Knight is open at first; the others unlock through `game/profile.gd`
 on playing Dual or two Normal wins, the Rogue on a Dual win or Normal wins
 with the Knight, Mage and Healer. The Mecha unlocks with all of them and
 plays Normal Mode only (`Classes.NORMAL_ONLY`): it makes no swings of its
-own. Its sword orbs strike and also store Charge (`PartyMember.charge`,
+own. Its attack orbs strike and also store Charge (`PartyMember.charge`,
 capped), which builds slowly by itself too. A chain fires it as a cannon
 shot once the chain's orbs land, ×2.5 to ×4 by chain step
 (`Classes.CANNON_MULT`, `Kit.cannon`); a full Charge fires by itself at ×1.5. Class select (`ui/class_select.tscn`) shows
@@ -53,8 +59,9 @@ ACTIVE in the panel. Foes and rising are scaled by `Campaign.DUAL`, tuned by
 `tests/slow/test_dual_slow.gd`. A Dual win counts in `Profile.dual_wins`.
 
 In Dual the skill tree adds a third column, **Team** (`Skills.TEAM`): tier 1
-is the class's own team skill (Knight Cover: a heart match blocks the next
-heavy hit's garbage on the partner; Mage Frostbind: frost stalls 50% longer
+is the class's own team skill (Knight Taunt: a shield match draws the foe's
+next hit aimed at the partner, and its garbage, onto the Knight; Mage
+Frostbind: Potion and Freeze stall 50% longer
 while the partner is next; Healer Kinship: hearts heal the partner for half;
 Rogue Sweep: a chain breaks the partner's lowest slab,
 `StackBoard.break_garbage`). Tier 2 is **Autopilot** for any class
@@ -68,10 +75,14 @@ cursor, menus, text, buff timers or the hero's own swing.
 Every 5 hero levels gives a skill point, spent after the stage on the
 class's 2 trees × 2 tiers (`battle/skills.gd`; `Skills.TIERS`). The skills
 are combo-driven: any match of a skill's tile (`Skills.BIG_CLEAR`, 3), or a
-chain, adds timed stacks (`battle/buffs.gd`, 5 s, up to 3), as with the
-Knight's Fury, ×2/×3/×4 strikes. Break and Counter still need a chain or a
-4+ clear. Their rules are pure, in `battle/kit.gd`; `battle/member.gd` holds a
-party member's buffs, and `battle/battle_view.gd` draws the strip.
+chain, adds timed stacks (`battle/buffs.gd`, 5 s, up to 3 unless the skill
+has a `"cap"`), as with the Knight's Rage: up to 5, each +50% to strikes and
+swings and 10% faster swings. Knight: Rage, Cleave (crits) / Fortify (hits
+sent back), Tower. Healer: Zeal, Volley / Overflow, Reflect. A save naming a
+removed skill refunds its point (`Hero.from_dict`). Break and Counter still
+need a chain or a 4+ clear. Their rules are pure, in `battle/kit.gd`;
+`battle/member.gd` holds a party member's buffs, and `battle/battle_view.gd`
+draws the strip.
 
 The combat panel (`ui/combat_panel.gd`, right of the board) spells the fight
 out: the hero's HP and EXP, each buff with what it does now and its timer
@@ -122,7 +133,8 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              party of one hero, or two in the dual mode, by slot)
              hero.gd (Hero: class, stats, skill points, save data; pure)
              enemy.gd (Enemy: a foe's state, made from Campaign data)
-             classes.gd (Classes: the roster's data), member.gd
+             classes.gd (Classes: the roster's data, glyphs, tile words),
+             dice.gd (Dice: seeded chance, faked in tests), member.gd
              (PartyMember), buffs.gd (Buffs: timed stacks; pure)
              kit.gd (Kit: what each skill does on a clear; pure)
              battle_view.gd (BattleView: draws the strip)

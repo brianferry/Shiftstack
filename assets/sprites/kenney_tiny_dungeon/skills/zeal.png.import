@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bybt2sihkaqbr"
-path="res://.godot/imported/onslaught.png-dc887bc0f20ca2d13fb2fe17902dba57.ctex"
+uid="uid://bna3obovf4o46"
+path="res://.godot/imported/zeal.png-efceeb0741f11b77376713e67cbaf8d4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/onslaught.png"
-dest_files=["res://.godot/imported/onslaught.png-dc887bc0f20ca2d13fb2fe17902dba57.ctex"]
+source_file="res://assets/sprites/kenney_tiny_dungeon/skills/zeal.png"
+dest_files=["res://.godot/imported/zeal.png-efceeb0741f11b77376713e67cbaf8d4.ctex"]
 
 [params]
 

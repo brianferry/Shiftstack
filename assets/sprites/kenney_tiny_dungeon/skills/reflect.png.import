@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccb0ycrhpx5tp"
-path="res://.godot/imported/aegis.png-dad8e1e74427bf4bfaac94944fdc09ab.ctex"
+uid="uid://dsxnttq5png82"
+path="res://.godot/imported/reflect.png-a2fc2aeeb15b0f4c181619d6a292f6f1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/aegis.png"
-dest_files=["res://.godot/imported/aegis.png-dad8e1e74427bf4bfaac94944fdc09ab.ctex"]
+source_file="res://assets/sprites/kenney_tiny_dungeon/skills/reflect.png"
+dest_files=["res://.godot/imported/reflect.png-a2fc2aeeb15b0f4c181619d6a292f6f1.ctex"]
 
 [params]
 

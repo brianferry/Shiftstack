@@ -123,25 +123,25 @@ func test_every_skill_has_an_icon_and_text() -> void:
 
 func test_learning_spends_a_point() -> void:
 	hero.skill_points = 2
-	assert_true(Skills.learn(hero, &"fury"))
-	assert_true(hero.has_skill(&"fury"))
+	assert_true(Skills.learn(hero, &"rage"))
+	assert_true(hero.has_skill(&"rage"))
 	assert_eq(hero.skill_points, 1)
 
 
 func test_refusals_change_nothing() -> void:
-	assert_false(Skills.learn(hero, &"fury"), "no points")
-	assert_eq(Skills.locked_reason(hero, &"fury"), "No skill points")
+	assert_false(Skills.learn(hero, &"rage"), "no points")
+	assert_eq(Skills.locked_reason(hero, &"rage"), "No skill points")
 	hero.skill_points = 3
-	assert_false(Skills.learn(hero, &"onslaught"), "tier 2 needs tier 1")
-	assert_eq(Skills.locked_reason(hero, &"onslaught"), "Learn Fury first")
-	Skills.learn(hero, &"fury")
-	assert_false(Skills.learn(hero, &"fury"), "already learned")
-	assert_eq(Skills.locked_reason(hero, &"fury"), "Already learned")
+	assert_false(Skills.learn(hero, &"cleave"), "tier 2 needs tier 1")
+	assert_eq(Skills.locked_reason(hero, &"cleave"), "Learn Rage first")
+	Skills.learn(hero, &"rage")
+	assert_false(Skills.learn(hero, &"rage"), "already learned")
+	assert_eq(Skills.locked_reason(hero, &"rage"), "Already learned")
 	assert_false(Skills.learn(hero, &"chill"), "another class's skill")
 	assert_eq(Skills.locked_reason(hero, &"chill"), "Another class's skill")
 	assert_false(Skills.learn(hero, &"nope"))
 	assert_eq(hero.skill_points, 2)
-	assert_eq(hero.skills.keys(), [&"fury"])
+	assert_eq(hero.skills.keys(), [&"rage"])
 
 
 func test_a_branch_is_learned_in_order() -> void:
@@ -153,81 +153,141 @@ func test_a_branch_is_learned_in_order() -> void:
 
 
 func test_a_save_keeps_only_its_classs_skills() -> void:
-	var h := Hero.from_dict({"role": "mage", "skills": ["chill", "fury", "keen_edge"]})
+	var h := Hero.from_dict({"role": "mage", "skills": ["chill", "rage", "keen_edge"]})
 	assert_eq(h.role, Classes.MAGE)
 	assert_true(h.has_skill(&"chill"))
-	assert_false(h.has_skill(&"fury"), "a Knight skill is dropped")
+	assert_false(h.has_skill(&"rage"), "a Knight skill is dropped")
 	assert_false(h.has_skill(&"keen_edge"), "an old skill is dropped")
+
+
+func test_a_skill_the_game_no_longer_has_gives_its_point_back() -> void:
+	var d := {"role": "knight", "skill_points": 0, "skills": ["fury", "riposte", "rage"]}
+	var h := Hero.from_dict(d)
+	assert_true(h.has_skill(&"rage"))
+	assert_eq(h.skill_points, 2, "Fury and Riposte are refunded")
+	var other := Hero.from_dict({"role": "knight", "skills": ["chill"]})
+	assert_eq(other.skill_points, 0, "another class's skill is not a refund")
+
+
+## Dice that always (or never) succeed, for chance rules in a real battle.
+func fix_dice(win: bool) -> void:
+	var d := FixedDice.new()
+	d.value = 0.0 if win else 0.999
+	battle.dice = d
+
+
+# --- Every class's tiles ------------------------------------------------------
+
+
+func test_a_knights_shield_soaks_a_hit() -> void:
+	enter_fight()
+	land(KIND.DEFENSE, 3)
+	var ward := battle.party[0].buffs.stacks(&"ward")
+	assert_eq(ward, roundi(hero.max_hp * Kit.SHIELD_PER_ORB) * 3)
+	battle._hurt_hero(ward + 5)
+	assert_eq(hero.hp, hero.max_hp - 5, "the shield took the rest")
+
+
+func test_a_knights_bash_hits_and_fills_break() -> void:
+	enter_fight()
+	battle.enemy.weak = KIND.STAR
+	var before := battle.enemy.break_pts
+	assert_eq(damage_from(KIND.SPECIAL, 3), roundi(hero.atk * Kit.BASH_MULT) * 3)
+	assert_eq(battle.enemy.break_pts, before + 1, "one point a match")
+
+
+func test_the_foes_weakness_doubles_attack_and_special_orbs() -> void:
+	enter_fight()
+	battle.enemy.weak = KIND.STAR
+	var plain := damage_from(KIND.ATTACK)
+	battle.enemy.weak = KIND.ATTACK
+	assert_eq(damage_from(KIND.ATTACK), plain * Battle.WEAKNESS_MULT)
+	battle.enemy.weak = KIND.SPECIAL
+	assert_eq(damage_from(KIND.SPECIAL), roundi(hero.atk * Kit.BASH_MULT) * Battle.WEAKNESS_MULT)
+
+
+func test_a_rogues_evade_can_dodge_a_whole_hit() -> void:
+	start_as(Classes.ROGUE)
+	enter_fight()
+	land(KIND.DEFENSE, 3)
+	fix_dice(true)
+	battle._hurt_hero(30)
+	assert_eq(hero.hp, hero.max_hp, "dodged")
+	assert_string_contains(battle.events.entries()[0]["text"], "EVADED")
+	land(KIND.DEFENSE, 3)
+	fix_dice(false)
+	battle._hurt_hero(30)
+	assert_eq(hero.hp, hero.max_hp - 30, "a missed dodge")
+
+
+func test_a_mages_potion_and_freeze_stall_the_foe() -> void:
+	start_as(Classes.MAGE)
+	enter_fight()
+	land(KIND.DEFENSE, 3)
+	assert_almost_eq(battle.enemy.frost, Kit.STALL_PER_ORB * 3, 0.05)
+	battle.enemy.frost = 0.0
+	battle.enemy.weak = KIND.STAR
+	assert_eq(damage_from(KIND.SPECIAL), roundi(hero.mag * Kit.FREEZE_MULT))
+	assert_gt(battle.enemy.frost, 0.0, "Freeze stalls too")
+
+
+func test_a_mechas_charge_tiles_store_charge_and_strike_nothing() -> void:
+	start_as(Classes.MECHA)
+	enter_fight()
+	var m: PartyMember = battle.party[0]
+	assert_eq(damage_from(KIND.SPECIAL), 0)
+	var entry: Dictionary = battle.events.entries()[0]
+	assert_eq(
+		entry["charge"], roundi(m.charge_per_orb(1) * Kit.CHARGE_MULT), "the orb's own charge"
+	)
+
+
+func test_a_rogues_poison_tile_poisons() -> void:
+	start_as(Classes.ROGUE)
+	enter_fight()
+	land(KIND.SPECIAL, 3)
+	assert_gt(battle.enemy.poison, 0.0)
+
+
+func test_a_healers_smite_is_holy_damage() -> void:
+	start_as(Classes.HEALER)
+	enter_fight()
+	battle.enemy.weak = KIND.STAR
+	assert_eq(damage_from(KIND.SPECIAL, 2), roundi(hero.mag * 2 * Kit.SMITE_MULT))
 
 
 # --- Knight -----------------------------------------------------------------
 
 
-func test_fury_doubles_then_quadruples_strikes() -> void:
+func test_cleave_crits_show_where_they_land() -> void:
 	enter_fight()
-	var base := damage_from(KIND.SWORD)
-	give([&"fury"])
-	var four := damage_from(KIND.SWORD, 4)  # One stack: this clear's orbs are ×2.
-	assert_eq(four, base * 4 * 2, "the 4-sword clear itself hits ×2")
-	land(KIND.SWORD, 4)
-	land(KIND.SWORD, 4)
-	assert_eq(battle.party[0].buffs.stacks(&"fury"), 3)
-	assert_eq(damage_from(KIND.SWORD), base * 4, "×4 at three stacks")
-
-
-func test_fury_strikes_show_their_multiplier_where_they_land() -> void:
-	enter_fight()
-	give([&"fury"])
-	land(KIND.SWORD, 3)  # One stack: this clear's orbs are ×2.
+	battle.enemy.weak = KIND.STAR
+	give([&"rage", &"cleave"])
+	var base := damage_from(KIND.ATTACK)
+	fix_dice(true)
+	land(KIND.ATTACK, 3)  # One Rage stack, then the orbs land: each crits.
 	var texts: Array = battle._floats.map(func(f: Dictionary) -> String: return f["text"])
-	assert_true(texts.any(func(t: String) -> bool: return t.ends_with(" (×2)")), str(texts))
-	assert_string_contains(CombatFeed.describe(battle.events.entries()[0]), "FURY ×1")
+	assert_true(texts.any(func(t: String) -> bool: return t.ends_with("CRIT")), str(texts))
+	var raged := roundi(base * Kit.rage_mult(battle.party[0]))  # The stack from that match.
+	assert_eq(damage_from(KIND.ATTACK), roundi(raged * Skills.CRIT_MULT))
 
 
-func test_fury_drops_after_five_seconds() -> void:
+func test_rage_raises_the_swing_rate() -> void:
 	enter_fight()
-	give([&"fury"])
-	land(KIND.SWORD, 4)
-	for i in roundi(Skills.BUFF_TIME * 60.0):
-		battle.step(1.0 / 60.0)
-	assert_eq(battle.party[0].buffs.stacks(&"fury"), 0, "gone after 5 s")
+	give([&"rage"])
+	var base := battle.party[0].swing_time()
+	land(KIND.ATTACK, 3)
+	assert_almost_eq(battle.party[0].swing_time(), base / 1.1, 0.001)
 
 
-func test_fury_raises_the_swing() -> void:
+func test_fortify_sends_part_of_a_hit_back() -> void:
 	enter_fight()
-	give([&"fury"])
-	land(KIND.SWORD, 4)
+	give([&"fortify"])
+	land(KIND.DEFENSE, 3)
+	battle.party[0].buffs.remove(&"ward")
 	var before := battle.enemy.hp
-	battle.party[0].auto_t = 0.01
-	battle.step(1.0 / 60.0)
-	assert_eq(before - battle.enemy.hp, hero.atk * 2)
-
-
-func test_shield_up_halves_two_hits() -> void:
-	enter_fight()
-	give([&"shield_up"])
-	land(KIND.HEART, 4)
-	hero.hp = hero.max_hp
-	battle._hurt_hero(20)
-	assert_eq(hero.hp, hero.max_hp - 10, "first hit halved")
-	battle._hurt_hero(20)
-	assert_eq(hero.hp, hero.max_hp - 20, "second hit halved")
-	battle._hurt_hero(20)
-	assert_eq(hero.hp, hero.max_hp - 40, "third hit in full")
-
-
-func test_riposte_strikes_back_on_a_counter() -> void:
-	enter_fight()
-	give([&"riposte"])
-	var e := battle.enemy
-	e.every = 10.0
-	e.attacks = e.garbage_every - 1  # The next hit is heavy.
-	e.clock = e.every - 0.5  # In the counter window.
-	var before := e.hp
-	battle.on_clear(4, 1)
-	var expect := roundi(hero.atk * Skills.RIPOSTE_MULT * 2 * Battle.STAGGER_MULT)
-	assert_eq(before - e.hp, expect, "5× ATK, with its Fury ×2, on the stunned foe")
-	assert_eq(battle.party[0].buffs.stacks(&"fury"), 1)
+	battle._hurt_hero(50)
+	assert_eq(before - battle.enemy.hp, roundi(50 * Skills.FORTIFY_PER_STACK))
 
 
 # --- Mage -------------------------------------------------------------------
@@ -242,16 +302,23 @@ func test_mage_swing_is_a_bolt_of_mag() -> void:
 	assert_eq(before - battle.enemy.hp, hero.mag)
 
 
+func test_a_mages_attack_orbs_are_bolts_of_mag() -> void:
+	start_as(Classes.MAGE)
+	enter_fight()
+	battle.enemy.weak = KIND.STAR
+	assert_eq(damage_from(KIND.ATTACK), hero.mag)
+
+
 func test_chill_and_echo_raise_spells() -> void:
 	start_as(Classes.MAGE)
 	enter_fight()
 	battle.enemy.weak = KIND.STAR  # No weakness bonus in the way.
-	var base := damage_from(KIND.LEAF)
+	var base := damage_from(KIND.SPECIAL)
 	give([&"chill", &"echo"])
-	land(KIND.FROST, 4)  # One Chill stack.
+	land(KIND.SPECIAL, 4)  # One Chill stack.
 	land(KIND.HEART, 3, 2)  # A chain step: one Echo stack.
 	battle.enemy.frost = 0.0
-	assert_eq(damage_from(KIND.LEAF), roundi(base * 1.25 * 1.5))
+	assert_eq(damage_from(KIND.SPECIAL), roundi(base * 1.25 * 1.5))
 
 
 func test_overload_casts_twice() -> void:
@@ -260,9 +327,8 @@ func test_overload_casts_twice() -> void:
 	battle.enemy.weak = KIND.STAR
 	give([&"echo", &"overload"])
 	battle.party[0].buffs.add(&"echo", 3, 5.0, 3)
-	var per_tile := roundi(hero.mag * 2.5)  # Echo ×3 is +150%.
-	assert_eq(damage_from(KIND.LEAF, 4), per_tile * 2 * 4)
-	assert_gt(battle.enemy.poison, 4.0 * Battle.POISON_PER_TILE, "and poisons twice")
+	var per_tile := roundi(roundi(hero.mag * Kit.FREEZE_MULT) * 2 * 2.5)  # Echo ×3: +150%.
+	assert_eq(damage_from(KIND.SPECIAL, 4), per_tile * 4)
 
 
 func test_shatter_bursts_a_fully_chilled_foe() -> void:
@@ -297,48 +363,38 @@ func test_a_knights_hearts_never_smite() -> void:
 	assert_eq(damage_from(KIND.HEART), 0)
 
 
-func test_radiance_smites_while_hurt() -> void:
+func test_zeal_strikes_again() -> void:
 	start_as(Classes.HEALER)
 	enter_fight()
-	give([&"radiance"])
-	land(KIND.HEART, 4)
-	hero.hp = 10
-	assert_eq(damage_from(KIND.HEART), hero.mag * 2, "one stack: +100%")
+	battle.enemy.weak = KIND.STAR
+	give([&"zeal"])
+	var base := damage_from(KIND.ATTACK)
+	fix_dice(true)
+	land(KIND.ATTACK, 3)  # Zeal up.
+	assert_eq(damage_from(KIND.ATTACK), base * 2, "every orb proc'd")
 
 
-func test_judgment_fills_the_break_gauge() -> void:
+func test_volley_strikes_three_to_five_times_an_orb() -> void:
 	start_as(Classes.HEALER)
 	enter_fight()
-	give([&"judgment"])
-	battle.party[0].buffs.add(&"radiance", 3, 5.0, 3)
+	battle.enemy.weak = KIND.STAR
+	give([&"volley"])
+	var base := damage_from(KIND.ATTACK)
+	var d := FixedDice.new()
+	d.value = 0.0
+	d.pick = 4
+	battle.dice = d
+	assert_eq(damage_from(KIND.ATTACK, 3), base * 3 * 4)
+
+
+func test_reflect_sends_half_a_hit_back_while_a_bubble_is_up() -> void:
+	start_as(Classes.HEALER)
+	enter_fight()
+	give([&"overflow", &"reflect"])
+	land(KIND.DEFENSE, 1)
 	var before := battle.enemy.hp
-	battle.feed([{"color": KIND.STAR, "pos": Vector2(480, 300), "delay": 0.0}], 2)
-	assert_eq(before - battle.enemy.hp, hero.mag * Skills.JUDGMENT_MULT)
-	assert_eq(battle.enemy.break_pts, Skills.JUDGMENT_BREAK)
-	settle()
-
-
-func test_aegis_soaks_damage() -> void:
-	start_as(Classes.HEALER)
-	enter_fight()
-	give([&"aegis"])
-	land(KIND.HEART, 4)
-	hero.hp = hero.max_hp
-	var shield := roundi(hero.max_hp * Skills.AEGIS_SHARE)
-	battle._hurt_hero(shield + 5)
-	assert_eq(hero.hp, hero.max_hp - 5, "the shield took the rest")
-
-
-func test_renewal_heals_over_time() -> void:
-	start_as(Classes.HEALER)
-	enter_fight()
-	give([&"renewal"])
-	land(KIND.HEART, 3, 2)
-	hero.hp = 10
-	for i in 60:
-		battle.step(1.0 / 60.0)
-	var expect := hero.max_hp * Skills.REGEN_SHARE
-	assert_almost_eq(float(hero.hp - 10), expect, 1.0, "about 2% max HP in a second")
+	battle._hurt_hero(40)
+	assert_eq(before - battle.enemy.hp, roundi(40 * Skills.REFLECT_SHARE))
 
 
 # --- Rogue ------------------------------------------------------------------
@@ -349,7 +405,7 @@ func test_rogue_swings_faster_and_haste_faster_still() -> void:
 	assert_eq(battle.party[0].swing_time(), Classes.info(Classes.ROGUE)["swing"])
 	enter_fight()
 	give([&"haste"])
-	land(KIND.SWORD, 4)
+	land(KIND.ATTACK, 4)
 	assert_almost_eq(battle.party[0].swing_time(), 1.8 / 1.5, 0.001)
 
 
@@ -357,8 +413,8 @@ func test_toxin_stacks_raise_poison_ticks() -> void:
 	start_as(Classes.ROGUE)
 	enter_fight()
 	give([&"toxin"])
-	land(KIND.LEAF, 4)
-	assert_eq(battle.enemy.buffs.stacks(&"toxin"), 2, "a 4+ thorn clear adds two")
+	land(KIND.SPECIAL, 4)
+	assert_eq(battle.enemy.buffs.stacks(&"toxin"), 2, "a 4+ poison clear adds two")
 	var before := battle.enemy.hp
 	battle.enemy.poison_tick = 0.0001
 	battle.step(1.0 / 60.0)
@@ -369,7 +425,7 @@ func test_rupture_bursts_the_poison() -> void:
 	start_as(Classes.ROGUE)
 	enter_fight()
 	give([&"rupture"])
-	land(KIND.LEAF, 3)
+	land(KIND.SPECIAL, 3)
 	assert_gt(battle.enemy.poison, 0.0)
 	var expect := Kit.rupture_damage(battle.party[0], battle.enemy)
 	var before := battle.enemy.hp
@@ -381,30 +437,32 @@ func test_rupture_bursts_the_poison() -> void:
 
 func test_buffs_show_as_words() -> void:
 	enter_fight()
-	give([&"fury"])
-	land(KIND.SWORD, 4)
+	give([&"rage"])
+	land(KIND.ATTACK, 4)
 	var says := battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
-	assert_eq(says[0]["text"], "FURY ×1")
-	assert_true(BattleView.BUFF_WORDS.has(&"fury"), "and in the status line")
+	assert_eq(says[0]["text"], "RAGE ×1")
+	for id: StringName in [&"ward", &"dodge", &"plating", &"rage", &"fortify", &"zeal", &"taunt"]:
+		assert_true(BattleView.BUFF_WORDS.has(id), "%s in the status line" % id)
+		assert_true(CombatPanel.BUFF_WORDS.has(id), "%s in the panel" % id)
 
 
-# Review F5: buff timers are wall time; at the real game speed a 5 s Fury
+# Review F5: buff timers are wall time; at the real game speed a 5 s Haste
 # still lasts 5 s, and hit-stop doesn't stretch it.
-func test_fury_lasts_five_real_seconds_at_the_game_speed() -> void:
-	start_as(Classes.KNIGHT)
+func test_buffs_last_real_seconds_at_the_game_speed() -> void:
+	start_as(Classes.ROGUE)
 	battle.speed = Campaign.GAME_SPEED
 	var m: PartyMember = battle.party[0]
-	m.buffs.add(&"fury", Skills.MAX_STACKS, Skills.BUFF_TIME)
+	m.buffs.add(&"haste", Skills.MAX_STACKS, Skills.BUFF_TIME)
 	for i in 10:
 		battle._hitstop = 0.1
 		battle.step(0.1)  # 1 s, all of it in hit-stop.
 	for i in roundi(3.9 * 60):
 		battle.step(1.0 / 60.0)
-	assert_true(m.buffs.has(&"fury"), "4.9 s in")
+	assert_true(m.buffs.has(&"haste"), "4.9 s in")
 	for i in 12:
 		battle.step(1.0 / 60.0)
-	assert_false(m.buffs.has(&"fury"), "gone at 5.1 s")
+	assert_false(m.buffs.has(&"haste"), "gone at 5.1 s")
 
 
 # Review F5: Kinship shipped with Toxin's picture.

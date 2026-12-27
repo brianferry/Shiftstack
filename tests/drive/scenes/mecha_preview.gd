@@ -23,7 +23,7 @@ func _ready() -> void:
 	_game.start_run(Classes.MECHA)
 	var h: Hero = _game.hero
 	h.add_exp(Hero._total_for(5))
-	h.skills[&"plating"] = true
+	h.skills[&"bulwark"] = true
 	h.skills[&"lock_on"] = true
 
 
@@ -41,11 +41,11 @@ func _process(_delta: float) -> void:
 			e.hp = 2000
 			e.every = 100.0
 			e.clock = 10.0
-			battle.feed(_tiles(KIND.SWORD, 3), 1)
+			battle.feed(_tiles(KIND.ATTACK, 3), 1)
 			battle.feed(_tiles(KIND.HEART, 3), 1)
-			battle.feed(_tiles(KIND.LEAF, 3), 1)
+			battle.feed(_tiles(KIND.SPECIAL, 3), 1)
 		2:
-			battle.feed(_tiles(KIND.FROST, 3), 2)
+			battle.feed(_tiles(KIND.DEFENSE, 3), 2)
 
 
 func _tiles(kind: int, n: int) -> Array:

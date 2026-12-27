@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ikb55tgli56t"
-path="res://.godot/imported/fury.png-5b0a1714aedb46d25f0b79e85d6f402f.ctex"
+uid="uid://8ubl3xyyx48t"
+path="res://.godot/imported/tower.png-4bdd9ca0e3592b652beddfc5dbacb3ee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/fury.png"
-dest_files=["res://.godot/imported/fury.png-5b0a1714aedb46d25f0b79e85d6f402f.ctex"]
+source_file="res://assets/sprites/kenney_tiny_dungeon/skills/tower.png"
+dest_files=["res://.godot/imported/tower.png-4bdd9ca0e3592b652beddfc5dbacb3ee.ctex"]
 
 [params]
 

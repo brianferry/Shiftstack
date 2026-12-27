@@ -45,9 +45,7 @@ const BOSS_SCALE: float = 8.0
 
 const HEAL_PER_TILE: int = 5
 const EXP_PER_TILE: int = 2
-const FROST_PER_TILE: float = 0.5  ## Seconds the enemy's attack clock stops, per blue tile.
 const FROST_MAX: float = 3.0
-const POISON_PER_TILE: float = 1.0  ## Seconds of poison per green tile.
 const POISON_MAX: float = 6.0
 const POISON_TICK: float = 0.5
 const WEAKNESS_MULT: int = 2
@@ -106,9 +104,9 @@ const HP_LOW := Color("#ff5b5b")
 const FLOAT_SIZE: int = 20
 ## How far a float rises as it fades (BattleView keeps it in the strip).
 const FLOAT_RISE: float = 24.0
-## Fury strike numbers float this far from the other damage numbers: lower
+## Crit numbers float this far from the other damage numbers: lower
 ## left, clear of them and of the WEAK! tag.
-const FURY_FLOAT_SHIFT := Vector2(-140, 60)
+const CRIT_FLOAT_SHIFT := Vector2(-140, 60)
 const FLOAT_MIN_SIZE: int = 16
 
 ## Slot 0 is the campaign's hero; the dual mode adds slot 1.
@@ -134,6 +132,8 @@ var speed: float = 1.0
 ## The last few events (clears and what they did, counters, Breaks), for the
 ## combat panel. Cleared at each stage start.
 var events := CombatFeed.new()
+## Chance rules (crits, dodges, procs), seeded per stage by start_stage.
+var dice := Dice.new()
 ## Where the foe stands and walks in from. In Dual Mode it stands in the
 ## middle and fades in where it stands.
 var enemy_home_x: float = ENEMY_X
@@ -182,7 +182,8 @@ func _process(delta: float) -> void:
 
 ## Starts stage n (1-based) with the given hero, and in Dual Mode its
 ## `partner` on the right. Heroes are used live; each looks like its class.
-func start_stage(n: int, new_hero: Hero, partner: Hero = null) -> void:
+func start_stage(n: int, new_hero: Hero, partner: Hero = null, seed_value: int = 0) -> void:
+	dice.rng.seed = seed_value
 	party = [PartyMember.new(new_hero)]
 	party[0].x = _sx(HERO_X)
 	enemy_home_x = _sx(ENEMY_X)
@@ -255,7 +256,7 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 		kinds[t["color"]] = kinds.get(t["color"], 0) + 1
 	var foe := enemy if _enemy_targetable() else null
 	var id := events.add("", kinds, chain, tiles.size(), slot)
-	var casts := _apply_effects(Kit.on_clear(party[slot], kinds, chain, foe), slot, id)
+	var casts := _apply_effects(Kit.on_clear(party[slot], kinds, chain, foe, dice), slot, id)
 	if Kit.fires_cannon(party[slot], chain):
 		_volleys[id] = {"left": tiles.size(), "slot": slot, "chain": chain}
 	var target := _hero_center(slot)
@@ -297,6 +298,8 @@ func on_clear(size: int, chain: int, slot: int = 0) -> void:
 		return
 	var e := enemy
 	if threat(slot)["counterable"]:
+		if slot != e.target:
+			Kit.taunts(party[slot])  # Countered the hit it taunted: the Taunt is spent.
 		e.clock = 0.0
 		e.attacks += 1  # The heavy hit is spent.
 		_advance_target(e)
@@ -305,8 +308,7 @@ func on_clear(size: int, chain: int, slot: int = 0) -> void:
 		_impact(HITSTOP_SMALL, SHAKE_SMALL)
 		_shout("COUNTER!", Color("#ffe066"))
 		countered.emit()
-		var id := events.add("COUNTER!", {}, 1, 0, slot)
-		_apply_effects(Kit.on_counter(party[slot]), slot, id)
+		events.add("COUNTER!", {}, 1, 0, slot)
 	_fill_break(pts)
 
 
@@ -374,14 +376,38 @@ func threat(slot: int = 0) -> Dictionary:
 
 
 ## How many attacks until the one that hits the member in `slot` (1: the
-## next). In a party, heavy hits take turns too (see _advance_target).
+## next). In a party, heavy hits take turns too (see _advance_target), and a
+## Taunt takes the first hit aimed at the partner, as _update_fight does: one
+## held on the taunter's own turn waits for the partner's.
 func attacks_until(slot: int) -> int:
 	var e := enemy
 	var n := party.size()
-	var k := posmod(slot - e.target, n) + 1
-	if k == 2 and _skips_after(e, e.attacks + 1):
-		k = 3  # The other member's coming heavy hit sends the turn back to it.
-	return k
+	var target := e.target
+	var taunt: Array[bool] = []
+	for m: PartyMember in party:
+		taunt.append(m.buffs.has(&"taunt"))
+	for k in range(1, 2 * n + 2):
+		var hit := target
+		if n > 1 and taunt[1 - target]:
+			hit = 1 - target
+			taunt[hit] = false
+		target = (target + 1) % n
+		if _skips_after(e, e.attacks + k):
+			target = (target + 1) % n
+		if hit == slot:
+			return k
+	return 2 * n + 1
+
+
+## The slot the foe's next hit lands on: its target, unless the partner has
+## a Taunt up, which takes that hit (and its garbage) instead.
+func aimed_at() -> int:
+	var e := enemy
+	if e == null:
+		return 0
+	if party.size() > 1 and party[1 - e.target].buffs.has(&"taunt"):
+		return 1 - e.target
+	return e.target
 
 
 ## How far the strip is shaking right now, in pixels (0 with reduce motion).
@@ -497,7 +523,7 @@ func _update_fight(delta: float, real: float) -> void:
 		if m.auto_t <= 0.0:
 			m.auto_t += m.swing_time()
 			m.lunge = LUNGE_TIME
-			_hit_enemy(Kit.swing_damage(m, enemy), Color.WHITE)
+			_hit_enemy(Kit.swing_damage(m, enemy, dice), Color.WHITE)
 		if phase != Phase.FIGHT:
 			return
 
@@ -528,14 +554,14 @@ func _update_fight(delta: float, real: float) -> void:
 		var slot := e.target
 		e.attacks += 1
 		_advance_target(e)
+		if party.size() > 1 and Kit.taunts(party[1 - slot]):
+			slot = 1 - slot  # Taunted: the hit (and its garbage) comes here instead.
+			_say("TAUNT!", slot)
+			events.add("TAUNT! the hit came here", {}, 1, 0, slot)
 		_hurt_hero(e.dmg + (floori(e.dmg * HEAVY_EXTRA) if heavy else 0), slot)
-		if heavy and phase != Phase.DONE:
-			if party.size() > 1 and Kit.cover_partner(party[1 - slot]):
-				_say("COVER!", 1 - slot)
-				events.add("COVER! garbage blocked", {}, 1, 0, 1 - slot)
-			else:
-				events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
-				garbage_attack.emit(e.garbage_w, slot)
+		if heavy and phase == Phase.FIGHT:  # Not if the hit's reflection killed the foe.
+			events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
+			garbage_attack.emit(e.garbage_w, slot)
 
 
 ## Passes the foe's turn to the next member after attack number e.attacks.
@@ -573,14 +599,15 @@ func _update_orbs(delta: float) -> void:
 
 
 ## One cleared tile's worth of effect, for the member in `slot`. `mult` > 1
-## casts a spell that many times (Overload). What it did is credited to its
-## clear's event `entry`.
+## casts it that many times (Overload, Volley). What it did is credited to
+## its clear's event `entry`. Attack, Heart and Star work alike for every
+## class; Defense and Special are the class's own (Kit.on_orb).
 func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int = 0) -> void:
 	var col: Color = StackBoard.PALETTE[kind]
 	var m := party[slot]
 	var h := m.hero
 	match kind:
-		StackBoard.Kind.SWORD:
+		StackBoard.Kind.ATTACK:
 			m.lunge = LUNGE_TIME
 			if chain >= 2 and _enemy_targetable():
 				_fx.append(
@@ -588,33 +615,33 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 				)
 			if chain >= 2 and _enemy_targetable() and not reduce_motion:
 				enemy.knock = maxf(enemy.knock, KNOCKBACK * 0.5)
-			events.credit(entry, "dmg", _strike(h.atk * chain, col, slot))
+			var bolt: bool = Classes.info(h.role)["bolt"]
+			var weak := _weakness(kind)
+			var hits := mult + (1 if Kit.zeal_procs(m, dice) else 0)
+			for i in hits:
+				var amount := (h.mag if bolt else h.atk) * chain * weak
+				events.credit(entry, "dmg", _strike(amount, col, slot))
 			if m.uses_cannon() and _enemy_targetable():  # Only orbs that hit charge it.
 				events.credit(entry, "charge", m.add_charge(m.charge_per_orb(chain)))
 		StackBoard.Kind.HEART:
 			_apply_heart(m, chain, slot, entry)
-		StackBoard.Kind.FROST, StackBoard.Kind.LEAF:
-			if not _enemy_targetable():
+		StackBoard.Kind.DEFENSE, StackBoard.Kind.SPECIAL:
+			if kind == StackBoard.Kind.SPECIAL and not _enemy_targetable():
 				return
-			var weak := WEAKNESS_MULT if enemy.weak == kind else 1
-			var dmg := roundi(h.mag * chain * weak * m.spell_mult(enemy.buffs)) * mult
-			if enemy.weak == kind:
-				_tag("WEAK!", col.lightened(0.3))
-			if kind == StackBoard.Kind.FROST:
-				var stall := FROST_PER_TILE * mult * Kit.frost_mult(m, enemy.target != slot)
-				enemy.frost = minf(FROST_MAX, enemy.frost + stall)
-				if m.has(&"reactor"):
-					events.credit(entry, "charge", m.add_charge(m.charge_per_orb(chain)))
-			else:
-				if enemy.poison <= 0.0:
-					enemy.poison_tick = POISON_TICK
-				enemy.poison_slot = slot
-				enemy.poison = minf(POISON_MAX, enemy.poison + POISON_PER_TILE * mult)
-			events.credit(entry, "dmg", _hit_enemy(dmg, col))
+			var next := enemy != null and party.size() > 1 and aimed_at() != slot
+			_apply_effects(Kit.on_orb(m, kind, chain, mult, next), slot, entry)
 		StackBoard.Kind.STAR:
 			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage))
 			_gain_exp(xp, slot)
 			events.credit(entry, "exp", xp)
+
+
+## ×WEAKNESS_MULT if the foe is weak to tile `kind`, else 1.
+func _weakness(kind: int) -> int:
+	if not _enemy_targetable() or enemy.weak != kind:
+		return 1
+	_tag("WEAK!", StackBoard.PALETTE[kind].lightened(0.3))
+	return WEAKNESS_MULT
 
 
 ## The Mecha's Charge builds by itself; full, the cannon fires on its own,
@@ -644,22 +671,25 @@ func _land_volley(entry: int) -> void:
 
 
 ## A heart orb heals; a Healer's heals more, and smites the foe instead when
-## at full HP (or as well, with Radiance up).
+## at full HP.
 func _apply_heart(m: PartyMember, chain: int, slot: int, entry: int = 0) -> void:
 	var col: Color = StackBoard.PALETTE[StackBoard.Kind.HEART]
 	var h := m.hero
 	var healer := h.role == Classes.HEALER
-	var radiance := m.buffs.stacks(&"radiance")
-	if healer and (h.hp >= h.max_hp or radiance > 0) and _enemy_targetable():
-		var smite := h.mag * chain * (1.0 + Skills.RADIANCE_PER_STACK * radiance)
-		events.credit(entry, "dmg", _hit_enemy(roundi(smite), col))
+	if healer and h.hp >= h.max_hp and _enemy_targetable():
+		events.credit(entry, "dmg", _hit_enemy(h.mag * chain, col))
 	var heal := HEAL_PER_TILE * chain * (Classes.HEALER_HEAL_MULT if healer else 1.0)
 	var healed := _heal_hero(roundi(heal), slot)
 	events.credit(entry, "heal", healed)
+	if healed > 0:
+		Kit.on_heal(m)  # Tower: a heal that restores HP restarts Fortify.
 	_fx.append({"pos": _hero_center(slot), "t": 0.3, "color": col, "r": 30.0})
 	var share := Kit.kinship_heal(m, roundi(heal))
 	if share > 0 and party.size() > 1 and party[1 - slot].hero.hp > 0:
-		events.credit(entry, "heal", _heal_hero(share, 1 - slot))
+		var got := _heal_hero(share, 1 - slot)
+		events.credit(entry, "heal", got)
+		if got > 0:
+			Kit.on_heal(party[1 - slot])
 
 
 ## Carries out Kit effects for the member in `slot`, noting them on event
@@ -675,8 +705,20 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 		if fx.has("burst"):
 			var col: Color = StackBoard.PALETTE[fx["kind"]].lightened(0.3)
 			events.credit(entry, "dmg", _hit_enemy(fx["burst"], col))
-		if fx.has("strike"):
-			events.credit(entry, "dmg", _strike(fx["strike"], Color("#ffe066"), slot))
+		if fx.has("hit") and _enemy_targetable():
+			var kind: int = fx["kind"]
+			var spell := party[slot].spell_mult(enemy.buffs)
+			var dmg := roundi(fx["hit"] * _weakness(kind) * spell)
+			events.credit(entry, "dmg", _hit_enemy(dmg, StackBoard.PALETTE[kind]))
+		if fx.has("stall") and _enemy_targetable():
+			enemy.frost = minf(FROST_MAX, enemy.frost + fx["stall"])
+		if fx.has("poison") and _enemy_targetable():
+			if enemy.poison <= 0.0:
+				enemy.poison_tick = POISON_TICK
+			enemy.poison_slot = slot
+			enemy.poison = minf(POISON_MAX, enemy.poison + fx["poison"])
+		if fx.has("charge") and _enemy_targetable():  # Only orbs that hit charge it.
+			events.credit(entry, "charge", party[slot].add_charge(fx["charge"]))
 		if fx.has("break_fill"):
 			_fill_break(fx["break_fill"])
 		if fx.has("cast"):
@@ -686,14 +728,14 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 	return casts
 
 
-## A sword hit (an orb, or a Riposte), raised by the member's Fury; its
-## number then shows the multiplier ("36 ×3"). Returns the damage dealt.
+## An attack orb's hit, harder with Rage; with Cleave it may crit, and its
+## number then says so ("36 CRIT"). Returns the damage dealt.
 func _strike(amount: int, color: Color, slot: int = 0) -> int:
-	var mult := party[slot].strike_mult()
+	amount = roundi(amount * Kit.rage_mult(party[slot]))
+	var mult := Kit.crit_mult(party[slot], dice)
 	if mult <= 1.0:
 		return _hit_enemy(amount, color)
-	var x := roundi(mult)
-	return _hit_enemy(roundi(amount * mult), color, true, "%%d (×%d)" % x, "fury%d" % x)
+	return _hit_enemy(roundi(amount * mult), color, true, "%d CRIT", "crit")
 
 
 ## Heals the member in `slot`. Returns the HP actually restored.
@@ -704,26 +746,12 @@ func _heal_hero(amount: int, slot: int = 0) -> int:
 	return healed
 
 
-## Skill buffs on the party and the foe, and the regen they give.
+## Skill buffs on the party and the foe.
 func _step_buffs(delta: float) -> void:
-	for i in party.size():
-		_update_regen(party[i], i, delta)
-		party[i].buffs.step(delta)
+	for m in party:
+		m.buffs.step(delta)
 	if enemy != null:
 		enemy.buffs.step(delta)
-
-
-## Renewal's Regen: heals a share of max HP each second per stack.
-func _update_regen(m: PartyMember, slot: int, delta: float) -> void:
-	var regen := m.buffs.stacks(&"regen")
-	if regen <= 0 or m.hero.hp <= 0:
-		m.regen_acc = 0.0
-		return
-	m.regen_acc += m.hero.max_hp * Skills.REGEN_SHARE * regen * delta
-	if m.regen_acc >= 1.0:
-		var whole := floori(m.regen_acc)
-		m.regen_acc -= whole
-		_heal_hero(whole, slot)
 
 
 func _enemy_targetable() -> bool:
@@ -746,7 +774,7 @@ func _hit_enemy(
 		_enemy_flash_ready = FLASH_COOLDOWN
 	var at := Vector2(enemy.x, GROUND_Y - 110)
 	if key != "dmg":
-		at += FURY_FLOAT_SHIFT
+		at += CRIT_FLOAT_SHIFT
 	_float_text(fmt, amount, at, color, key, enemy.max_hp)
 	if burst:
 		_fx.append({"pos": _enemy_center(), "t": 0.25, "color": color, "r": 26.0})
@@ -761,12 +789,21 @@ func _hit_enemy(
 	return dealt
 
 
-## A foe's hit on the member in `slot`: scaled by difficulty, then softened by
-## Guard and Aegis (Kit.absorb).
+## A foe's hit on the member in `slot`: scaled by difficulty, maybe dodged
+## (Evade), then softened by Plating and a Shield or Bubble (Kit.absorb).
+## Fortify and Reflect send part of it back.
 func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var m := party[slot]
 	var h := m.hero
-	var dealt := Kit.absorb(m, maxi(1, roundi(amount * damage_mult)))
+	var hit := maxi(1, roundi(amount * damage_mult))
+	if Kit.dodges(m, dice):
+		_say("EVADED", slot)
+		events.add("Hit EVADED", {}, 1, 0, slot)
+		return
+	var back := Kit.reflected(m, hit)
+	var dealt := Kit.absorb(m, hit)
+	if back > 0:
+		_hit_enemy(back, Color("#9fd8ff"))
 	if dealt <= 0:
 		_say("BLOCKED", slot)
 		events.add("Hit BLOCKED", {}, 1, 0, slot)
@@ -831,19 +868,36 @@ func _tag(text: String, color: Color) -> void:
 	_add_float(text, pos, 0.9, color, text, 16)
 
 
-## Skill words (and LV UP!) over the member in `slot`, like "FURY ×2": one
+## Skill words (and LV UP!) over the member in `slot`, like "RAGE ×2": one
 ## line, so words within 0.3 s of its first join it and later ones replace it.
 func _say(text: String, slot: int) -> void:
 	var key := "say%d" % slot
 	for f in _floats:
 		if f["key"] == key:
 			if f["t"] > 0.7:  # The window runs from the first word: it doesn't slide.
-				f["text"] += " · " + text
+				f["text"] = join_words(f["text"], text)
 			else:
 				f["text"] = text
 				f["t"] = 1.0
 			return
 	_add_float(text, _hero_center(slot) + Vector2(0, -96), 1.0, Color("#ffe066"), key, 18)
+
+
+## `line` with `text` joined on: a newer count of the same word ("SHIELD 24"
+## after "SHIELD 12") takes the older one's place instead of repeating it.
+static func join_words(line: String, text: String) -> String:
+	var parts := line.split(" · ")
+	for part in text.split(" · "):
+		var word := part.get_slice(" ", 0)
+		var at := -1
+		for i in parts.size():
+			if parts[i].get_slice(" ", 0) == word:
+				at = i
+		if at >= 0:
+			parts[at] = part
+		else:
+			parts.append(part)
+	return " · ".join(parts)
 
 
 ## Adds a floating number, merging into a recent one of the same key so a

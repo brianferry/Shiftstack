@@ -296,8 +296,8 @@ func test_panel_text_drawn_by_the_game_contrast() -> void:
 		"dim": HudView.DIM_TEXT,
 		"panel": HudView.PANEL_TEXT,
 		"level": Color("#ffe066"),
-		"atk": StackBoard.PALETTE[StackBoard.Kind.SWORD].lightened(0.3),
-		"mag": StackBoard.PALETTE[StackBoard.Kind.FROST].lightened(0.3),
+		"atk": StackBoard.PALETTE[StackBoard.Kind.ATTACK].lightened(0.3),
+		"mag": StackBoard.PALETTE[StackBoard.Kind.DEFENSE].lightened(0.3),
 		"exp": StackBoard.PALETTE[StackBoard.Kind.STAR].lightened(0.3),
 	}
 	# The side-panel text sits on the cards, which are a little lighter.
@@ -374,12 +374,22 @@ func test_tile_symbols_contrast_with_their_tile() -> void:
 func test_every_tile_kind_has_its_own_symbol() -> void:
 	var src := FileAccess.get_file_as_string("res://board/tile_art.gd")
 	var body := src.substr(src.find("static func draw_glyph"))
-	body = body.substr(0, body.find("\nfunc ", 1) if body.find("\nfunc ", 1) > 0 else body.length())
-	for kind_name: String in StackBoard.Kind.keys():
-		assert_string_contains(
-			body, "Kind.%s:" % kind_name, "draw_glyph has a symbol for %s" % kind_name
-		)
+	body = body.substr(0, body.find("\nstatic func ", 1))
+	for glyph: StringName in TileArt.ALL:
+		assert_string_contains(body, '&"%s":' % glyph, "draw_glyph draws %s" % glyph)
 	assert_eq(StackBoard.Kind.size(), StackBoard.COLOR_COUNT, "one symbol per tile color")
+	var sets: Array = [TileArt.GENERIC]
+	for role: StringName in Classes.ROSTER:
+		sets.append(Classes.glyphs(role))
+	for glyphs: Array in sets:
+		assert_eq(glyphs.size(), StackBoard.COLOR_COUNT)
+		var seen := {}
+		for g: StringName in glyphs:
+			assert_has(TileArt.ALL, g)
+			seen[g] = true
+		assert_eq(
+			seen.size(), glyphs.size(), "a class's five tiles have five shapes: %s" % [glyphs]
+		)
 
 
 func test_report_colors_that_converge_under_color_blindness() -> void:
@@ -689,21 +699,21 @@ func test_every_skill_is_reachable_and_learnable_by_keyboard() -> void:
 func test_skill_states_are_spelled_out_not_just_colored() -> void:
 	var tree: SkillTree = game.skill_tree
 	var hero := Hero.new()
-	hero.skills[&"fury"] = true
+	hero.skills[&"rage"] = true
 	tree.open(hero)
 	var states := {
-		"learned": tree.state_text(&"fury"),
-		"needs point": tree.state_text(&"onslaught"),
-		"locked": tree.state_text(&"riposte"),
+		"learned": tree.state_text(&"rage"),
+		"needs point": tree.state_text(&"cleave"),
+		"locked": tree.state_text(&"tower"),
 	}
 	hero.skill_points = 1
-	states["available"] = tree.state_text(&"onslaught")
+	states["available"] = tree.state_text(&"cleave")
 	assert_eq(states.values().size(), 4)
 	var unique := {}
 	for v: String in states.values():
 		unique[v] = true
 	assert_eq(unique.size(), 4, "each state reads differently: %s" % states)
-	assert_string_contains(states["locked"], "Shield Up", "says what to learn first")
+	assert_string_contains(states["locked"], "Fortify", "says what to learn first")
 	tree._refresh()
 	var shown := ""
 	for label in all_labels(tree):
@@ -777,3 +787,16 @@ func test_every_direction_the_class_select_hint_names_moves() -> void:
 		select._unhandled_input(ev)
 		assert_eq(select.index, 0, "%s moves to the previous card" % a)
 	select.visible = false
+
+
+# Phase 3 review F3: the weakness was drawn with the generic sword, so a
+# Mage (wand) matched it to its tile by color alone. It shows each hero's own.
+func test_a_foes_weakness_shows_each_heros_own_symbol() -> void:
+	var mage: Array[PartyMember] = [PartyMember.new(Hero.create(Classes.MAGE))]
+	var roles := BattleView.weak_roles(mage, StackBoard.Kind.ATTACK)
+	assert_eq(roles, [Classes.MAGE] as Array[StringName])
+	var pair: Array[PartyMember] = [
+		PartyMember.new(Hero.create(Classes.KNIGHT)), PartyMember.new(Hero.create(Classes.ROGUE))
+	]
+	assert_eq(BattleView.weak_roles(pair, StackBoard.Kind.ATTACK).size(), 2, "sword and dagger")
+	assert_eq(BattleView.weak_roles(pair, StackBoard.Kind.SPECIAL).size(), 1, "one diamond")

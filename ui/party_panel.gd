@@ -98,7 +98,7 @@ func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> v
 
 ## Member `m`'s buff rows, {text, left, fraction} each: one per buff, but
 ## with more buffs than MEMBER_BUFF_ROWS the last row names the rest
-## ("GUARD 1  ·  COVER"), timed by the soonest to run out.
+## ("FORTIFY ×1  ·  TAUNT"), timed by the soonest to run out.
 static func buff_lines(m: PartyMember) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var ids := m.buffs.ids()
@@ -114,8 +114,7 @@ static func buff_lines(m: PartyMember) -> Array[Dictionary]:
 				}
 			)
 			continue
-		var name: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
-		name = name % n if name.contains("%d") else name
+		var name := buff_name(id, n, m)
 		if out.size() < MEMBER_BUFF_ROWS:
 			out.append({"text": name, "left": m.buffs.left(id), "fraction": m.buffs.fraction(id)})
 			continue
@@ -140,12 +139,13 @@ func _hint(m: PartyMember) -> String:
 
 func _draw_party_foe(e: Enemy, y: float) -> void:
 	var w := size.x - 2 * PAD
-	_text(Vector2(PAD, y + 18), _fit("FOE  %s" % e.name, 18, w - 100), 18, "text")
-	_text_right(Vector2(size.x - PAD - 26, y + 17), "Weak to", 15, "dim")
-	_icon(e.weak, Vector2(size.x - PAD - 10, y + 12))
+	var icons := BattleView.weak_roles(battle.party, e.weak).size()
+	var name_w := w - 100 - (ICON + 4) * (icons - 1)
+	_text(Vector2(PAD, y + 18), _fit("FOE  %s" % e.name, 18, name_w), 18, "text")
+	_weak_icons(e, y + 17, y + 12)
 	_text(Vector2(PAD, y + 40), "HP  %d / %d" % [e.hp, e.max_hp], 15, "panel")
 	_bar(Vector2(PAD + 120, y + 30), w - 120, float(e.hp) / e.max_hp, Battle.HP_LOW)
-	var slot := mini(e.target, battle.party.size() - 1)
+	var slot := mini(battle.aimed_at(), battle.party.size() - 1)
 	var t := battle.threat(slot)
 	var key := "panel"
 	var fill: Color = COLORS["buff"]
@@ -185,7 +185,8 @@ func _draw_tagged_feed(y: float) -> void:
 			_text(Vector2(x, base), _fit(e["text"], 15, PAD + w - x), 15, key)
 			continue
 		for kind: int in e["kinds"]:
-			_icon(kind, Vector2(x + ICON / 2, base - 6))
+			var who: StringName = battle.party[slot].hero.role if slot >= 0 else &""
+			_icon(kind, Vector2(x + ICON / 2, base - 6), who)
 			var count := "×%d" % e["kinds"][kind]
 			_text(Vector2(x + ICON + 3, base), count, 15, key)
 			x += ICON + 6 + _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x

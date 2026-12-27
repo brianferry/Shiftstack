@@ -216,10 +216,10 @@ func test_tapping_skills_selects_then_learns_and_continue_continues() -> void:
 	tree._lock = 0.0
 	var shield: Control = tree._cells[1][0]["name"].get_parent().get_parent()
 	await tap_control(shield)
-	assert_eq(tree.selected(), &"shield_up", "first tap selects")
-	assert_false(game.hero.has_skill(&"shield_up"))
+	assert_eq(tree.selected(), &"fortify", "first tap selects")
+	assert_false(game.hero.has_skill(&"fortify"))
 	await tap_control(shield)
-	assert_true(game.hero.has_skill(&"shield_up"), "second tap learns")
+	assert_true(game.hero.has_skill(&"fortify"), "second tap learns")
 	await tap_control(tree.get_node("Continue"))
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2])
 
@@ -339,7 +339,7 @@ func test_pad_works_the_skill_tree_and_banners() -> void:
 	assert_eq(game.screen, game.Screen.SKILLS)
 	game.skill_tree._lock = 0.0
 	pad(JOY_BUTTON_A)
-	assert_true(game.hero.has_skill(&"fury"))
+	assert_true(game.hero.has_skill(&"rage"))
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_A)
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2])

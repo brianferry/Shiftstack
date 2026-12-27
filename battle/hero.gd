@@ -102,7 +102,8 @@ func to_dict() -> Dictionary:
 ## Rebuilds a hero from to_dict() data. Fields that are missing or of the wrong
 ## type keep their defaults, an unknown class becomes the Knight, and skills
 ## that are unknown or another class's are dropped, so a damaged save gives a
-## valid hero rather than an error.
+## valid hero rather than an error. A skill the game no longer has (a class
+## rework) gives its point back.
 static func from_dict(d: Dictionary) -> Hero:
 	var h := Hero.new()
 	var r: Variant = d.get("role", "")
@@ -119,6 +120,8 @@ static func from_dict(d: Dictionary) -> Hero:
 		for id: Variant in learned:
 			if typeof(id) in [TYPE_STRING, TYPE_STRING_NAME] and Skills.belongs(h.role, id):
 				h.skills[StringName(id)] = true
+			elif typeof(id) in [TYPE_STRING, TYPE_STRING_NAME] and not Skills.SKILLS.has(id):
+				h.skill_points += 1  # A removed skill: its point comes back.
 	return h
 
 

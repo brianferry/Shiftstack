@@ -1,0 +1,50 @@
+{
+ "scene": "res://tests/drive/scenes/classes_preview.tscn",
+ "steps": [
+  {
+   "frame": 10,
+   "prop": "step",
+   "set": 1
+  },
+  {
+   "frame": 60,
+   "screenshot": "knight.png"
+  },
+  {
+   "frame": 70,
+   "prop": "step",
+   "set": 2
+  },
+  {
+   "frame": 120,
+   "screenshot": "mage.png"
+  },
+  {
+   "frame": 130,
+   "prop": "step",
+   "set": 3
+  },
+  {
+   "frame": 180,
+   "screenshot": "healer.png"
+  },
+  {
+   "frame": 190,
+   "prop": "step",
+   "set": 4
+  },
+  {
+   "frame": 240,
+   "screenshot": "rogue.png"
+  },
+  {
+   "frame": 250,
+   "prop": "step",
+   "set": 5
+  },
+  {
+   "frame": 300,
+   "screenshot": "mecha.png"
+  }
+ ]
+}

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0w0xt1g0somw"
-path="res://.godot/imported/shield_up.png-e27a5172ee6d54dfaa5c24b90fbbdcd3.ctex"
+uid="uid://cm4v6v0v4125k"
+path="res://.godot/imported/fortify.png-bc2dfeca4068763a405d63e56b68a161.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/shield_up.png"
-dest_files=["res://.godot/imported/shield_up.png-e27a5172ee6d54dfaa5c24b90fbbdcd3.ctex"]
+source_file="res://assets/sprites/kenney_tiny_dungeon/skills/fortify.png"
+dest_files=["res://.godot/imported/fortify.png-bc2dfeca4068763a405d63e56b68a161.ctex"]
 
 [params]
 

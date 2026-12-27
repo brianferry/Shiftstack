@@ -5,7 +5,6 @@ extends RefCounted
 ## portrait the header (stage, foe, score, the last message) and the controls
 ## under the boards. Drawing only: the texts come from the game's HUD labels.
 
-const LEGEND: Array[String] = ["Strike (ATK)", "Heal", "Frost: stalls foe", "Thorn: poison", "EXP"]
 const PANEL_TEXT := Color(0.85, 0.85, 0.9)
 const DIM_TEXT := Color(0.6, 0.6, 0.65)
 const ACTIVE_COLOR := Color(1, 0.87, 0.23)
@@ -48,12 +47,14 @@ static func _message(canvas: Game) -> Array:
 
 
 static func _draw_legend(canvas: Game, font: Font) -> void:
+	var role := canvas.heroes[0].role if not canvas.heroes.is_empty() else Classes.KNIGHT
 	for k in StackBoard.COLOR_COUNT:
 		var c := Vector2(44, 262.0 + k * 36.0)
 		canvas.draw_rect(Rect2(c - Vector2(15, 15), Vector2(30, 30)), StackBoard.PALETTE[k])
-		TileArt.draw_glyph(canvas, k, c, 0.8, TileArt.glyph_color(k))
+		TileArt.draw_glyph(canvas, Classes.glyphs(role)[k], c, 0.8, TileArt.glyph_color(k))
+		var words := Classes.tile_word(role, k, true)
 		canvas.draw_string(
-			font, c + Vector2(26, 6), LEGEND[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PANEL_TEXT
+			font, c + Vector2(26, 6), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PANEL_TEXT
 		)
 
 

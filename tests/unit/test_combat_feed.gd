@@ -7,13 +7,13 @@ const KIND := StackBoard.Kind
 
 func test_a_clear_waits_for_its_orbs_then_says_what_they_did() -> void:
 	var feed := CombatFeed.new()
-	var id := feed.add("", {KIND.SWORD: 3}, 1, 3)
+	var id := feed.add("", {KIND.ATTACK: 3}, 1, 3)
 	var e: Dictionary = feed.entries()[0]
 	assert_eq(CombatFeed.describe(e), "...", "orbs still flying")
 	feed.credit(id, "dmg", 12)
 	feed.credit(id, "dmg", 12)
-	feed.tag(id, "FURY ×2")
-	assert_eq(CombatFeed.describe(e), "FURY ×2 · 24 dmg")
+	feed.tag(id, "RAGE ×2")
+	assert_eq(CombatFeed.describe(e), "RAGE ×2 · 24 dmg")
 
 
 func test_chains_heals_and_exp_are_named() -> void:
@@ -40,14 +40,14 @@ func test_a_named_event_shows_only_its_text_until_credited() -> void:
 	var feed := CombatFeed.new()
 	var id := feed.add("COUNTER!")
 	assert_eq(CombatFeed.describe(feed.entries()[0]), "", "no '...' for a named event")
-	feed.tag(id, "RIPOSTE!")
+	feed.tag(id, "TAUNT!")
 	feed.credit(id, "dmg", 40)
-	assert_eq(CombatFeed.describe(feed.entries()[0]), "RIPOSTE! · 40 dmg")
+	assert_eq(CombatFeed.describe(feed.entries()[0]), "TAUNT! · 40 dmg")
 
 
 func test_zero_credits_are_ignored_and_clear_empties() -> void:
 	var feed := CombatFeed.new()
-	var id := feed.add("", {KIND.FROST: 3}, 1, 3)
+	var id := feed.add("", {KIND.DEFENSE: 3}, 1, 3)
 	feed.credit(id, "dmg", 0)
 	assert_eq(CombatFeed.describe(feed.entries()[0]), "...")
 	for i in 3:
@@ -60,7 +60,7 @@ func test_zero_credits_are_ignored_and_clear_empties() -> void:
 # Review 1b F3: long rows were cut from the end, losing the skill words.
 func test_skill_words_come_first_so_a_cut_row_keeps_them() -> void:
 	var feed := CombatFeed.new()
-	var id := feed.add("", {KIND.SWORD: 3}, 2)
+	var id := feed.add("", {KIND.ATTACK: 3}, 2)
 	feed.credit(id, "dmg", 36)
-	feed.tag(id, "FURY ×3")
-	assert_eq(CombatFeed.describe(feed.entries()[0]), "FURY ×3 · 36 dmg · Chain ×2")
+	feed.tag(id, "RAGE ×3")
+	assert_eq(CombatFeed.describe(feed.entries()[0]), "RAGE ×3 · 36 dmg · Chain ×2")

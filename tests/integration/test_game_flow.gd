@@ -512,7 +512,7 @@ func test_stage_clear_with_a_point_opens_the_skill_tree_first() -> void:
 	assert_true(game.skill_tree.learn_selected())
 	game.skill_tree.close()
 	assert_eq([game.stage, game.screen], [2, game.Screen.PLAY])
-	assert_true(game.hero.has_skill(&"fury"))
+	assert_true(game.hero.has_skill(&"rage"))
 	assert_eq(battle.stage_info()["area_name"], Campaign.AREAS[Campaign.STAGES[1]["area"]]["name"])
 	assert_eq(board.level, Campaign.STAGES[1]["level"])
 
@@ -565,7 +565,7 @@ func test_level_up_to_a_multiple_of_five_announces_the_point() -> void:
 func test_run_is_saved_and_continue_resumes_it() -> void:
 	assert_eq(game.menu_items(), [&"new", &"dual", &"options"] as Array[StringName], "no save yet")
 	game.start_run()
-	game.hero.skills[&"shield_up"] = true
+	game.hero.skills[&"fortify"] = true
 	game.hero.skill_points = 1
 	clear_stage()  # The run is saved here, for the start of stage 2.
 	var lv: int = game.hero.lv
@@ -583,7 +583,7 @@ func test_run_is_saved_and_continue_resumes_it() -> void:
 	game.skill_tree.close()
 	assert_eq([game.stage, game.screen, game.score], [2, game.Screen.PLAY, score])
 	assert_eq(game.hero.lv, lv)
-	assert_true(game.hero.has_skill(&"shield_up"))
+	assert_true(game.hero.has_skill(&"fortify"))
 
 
 func test_victory_deletes_the_run_save() -> void:
@@ -655,7 +655,7 @@ func test_esc_in_the_skill_tree_goes_to_the_menu_and_keeps_learned_skills() -> v
 	press(&"swap")
 	var tree: SkillTree = game.skill_tree
 	tree._lock = 0.0
-	assert_eq(tree.selected(), &"fury")
+	assert_eq(tree.selected(), &"rage")
 	assert_string_contains(tree.get_node("Continue").text, "Stage 2")
 	tree.learn_selected()
 	var ev := InputEventAction.new()
@@ -666,10 +666,10 @@ func test_esc_in_the_skill_tree_goes_to_the_menu_and_keeps_learned_skills() -> v
 	assert_false(board.active, "no stage started behind the menu")
 	var run: Dictionary = game.load_run()
 	assert_eq(run["stage"], 2)
-	assert_true((run["heroes"][0] as Hero).has_skill(&"fury"))
+	assert_true((run["heroes"][0] as Hero).has_skill(&"rage"))
 	assert_true(game.continue_run())
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2], "no points left: straight in")
-	assert_true(game.hero.has_skill(&"fury"))
+	assert_true(game.hero.has_skill(&"rage"))
 
 
 # User decision (review F3): New run asks before replacing a saved run.

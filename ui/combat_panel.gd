@@ -37,16 +37,16 @@ const FEED_COLORS: Array[String] = ["text", "panel", "dim", "dim"]
 
 ## What a buff does now at `n` stacks, after its name.
 const BUFF_WORDS: Dictionary = {
-	&"fury": "FURY ×%d",
-	&"guard": "GUARD %d",
-	&"echo": "ECHO ×%d",
-	&"radiance": "RADIANCE ×%d",
-	&"aegis": "AEGIS %d",
-	&"regen": "REGEN ×%d",
-	&"haste": "HASTE ×%d",
+	&"ward": "%s %d",
+	&"dodge": "EVADE %d%%",
 	&"plating": "PLATING ×%d",
+	&"rage": "RAGE ×%d",
+	&"fortify": "FORTIFY ×%d",
+	&"zeal": "ZEAL",
+	&"taunt": "TAUNT",
+	&"echo": "ECHO ×%d",
+	&"haste": "HASTE ×%d",
 	&"lock": "LOCK ×%d",
-	&"cover": "COVER",
 }
 
 var hero: Hero
@@ -94,32 +94,48 @@ static func header_note(h: Hero, is_easy: bool, room: float) -> String:
 	return forms.back() if not forms.is_empty() else ""
 
 
+## Buff `id`'s name with its count ("RAGE ×2", "SHIELD 12"; Zeal and Taunt
+## have none), for member `m`: a ward takes the class's word.
+static func buff_name(id: StringName, n: int, m: PartyMember) -> String:
+	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
+	if id == &"ward":  # The Knight's Shield or the Healer's Bubble, in HP.
+		return head % [Classes.tile_word(m.hero.role, StackBoard.Kind.DEFENSE).to_upper(), n]
+	return head % n if head.contains("%d") else head
+
+
 ## What buff `id` at `n` stacks does right now, for member `m`.
 static func buff_text(id: StringName, n: int, m: PartyMember) -> String:
-	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
-	head = head % n if head.contains("%d") else head  # Cover has no count.
+	var head := buff_name(id, n, m)
 	var now := ""
 	match id:
-		&"fury":
-			now = "strikes ×%d" % roundi(m.strike_mult())
-		&"guard":
-			now = "halves the next hit"
-		&"echo":
-			now = "spells +%d%%" % roundi(n * Skills.ECHO_PER_STACK * 100)
-		&"radiance":
-			now = "smites +%d%%" % roundi(n * Skills.RADIANCE_PER_STACK * 100)
-		&"aegis":
-			now = "soaks damage"
-		&"regen":
-			now = "+%d HP a second" % maxi(1, roundi(m.hero.max_hp * Skills.REGEN_SHARE * n))
-		&"haste":
-			now = "swings +%d%%" % roundi(n * Skills.HASTE_PER_STACK * 100)
+		&"ward":
+			now = "soaks %d HP" % n
+		&"dodge":
+			now = "may dodge the next hit"
 		&"plating":
 			now = "hits -%d%%" % roundi(n * Skills.PLATING_PER_STACK * 100)
+		&"rage":
+			now = (
+				"hits +%d%%, swings +%d%%"
+				% [
+					roundi(n * Skills.RAGE_DAMAGE_PER_STACK * 100),
+					roundi(n * Skills.RAGE_PER_STACK * 100)
+				]
+			)
+			if m.has(&"cleave"):
+				now += ", crit %d%%" % roundi(Skills.CLEAVE_CHANCE * 100)
+		&"fortify":
+			now = "%d%% of hits sent back" % roundi(n * Skills.FORTIFY_PER_STACK * 100)
+		&"zeal":
+			now = "attacks may strike twice"
+		&"taunt":
+			now = "the next hit comes to you"
+		&"echo":
+			now = "spells +%d%%" % roundi(n * Skills.ECHO_PER_STACK * 100)
+		&"haste":
+			now = "swings +%d%%" % roundi(n * Skills.HASTE_PER_STACK * 100)
 		&"lock":
 			now = "cannon ×%s" % str(1.0 + n * Skills.LOCK_PER_STACK)
-		&"cover":
-			now = "blocks the next garbage on your partner"
 	return head if now == "" else "%s  ·  %s" % [head, now]
 
 
@@ -228,8 +244,7 @@ func _draw_buffs(m: PartyMember, y: float) -> void:
 func _draw_foe(e: Enemy, y: float) -> void:
 	var w := size.x - 2 * PAD
 	_text(Vector2(PAD, y + 20), _fit("FOE  %s" % e.name, 18, w - 110), 18, "text")
-	_text_right(Vector2(size.x - PAD - 26, y + 19), "Weak to", 15, "dim")
-	_icon(e.weak, Vector2(size.x - PAD - 10, y + 14))
+	_weak_icons(e, y + 19, y + 14)
 	_text(Vector2(PAD, y + 46), "HP  %d / %d" % [e.hp, e.max_hp], 16, "panel")
 	_bar(Vector2(PAD, y + 52), w, float(e.hp) / e.max_hp, Battle.HP_LOW)
 
@@ -284,7 +299,7 @@ func _draw_feed(y: float) -> void:
 			_text(Vector2(x, row + 16), e["text"], 15, key)
 			x += _font.get_string_size(e["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8
 		for kind: int in e["kinds"]:
-			_icon(kind, Vector2(x + ICON / 2, row + 10))
+			_icon(kind, Vector2(x + ICON / 2, row + 10), hero.role if hero != null else &"")
 			var count := "×%d" % e["kinds"][kind]
 			_text(Vector2(x + ICON + 3, row + 16), count, 15, key)
 			x += ICON + 6 + _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
@@ -309,12 +324,24 @@ func _bar(at: Vector2, w: float, frac: float, color: Color, h: float = BAR_H) ->
 	draw_rect(Rect2(at + Vector2(1, 1), inner), color)
 
 
-## A tile kind's icon: its color square with its symbol, so it never relies
-## on color alone.
-func _icon(kind: int, center: Vector2) -> void:
+## "Weak to" and the foe's weakness in each hero's own symbol, right-aligned:
+## text baseline at `text_y`, icons centred on `icon_y`.
+func _weak_icons(e: Enemy, text_y: float, icon_y: float) -> void:
+	var x := size.x - PAD - 10
+	var roles := BattleView.weak_roles(battle.party, e.weak)
+	for i in range(roles.size() - 1, -1, -1):
+		_icon(e.weak, Vector2(x, icon_y), roles[i])
+		x -= ICON + 4
+	_text_right(Vector2(x + 4, text_y), "Weak to", 15, "dim")
+
+
+## A tile kind's icon: its color square with its symbol (class `role`'s, or
+## the generic one), so it never relies on color alone.
+func _icon(kind: int, center: Vector2, role: StringName = &"") -> void:
 	var half := Vector2(ICON, ICON) / 2
+	var glyph := Classes.glyphs(role)[kind] if role != &"" else TileArt.GENERIC[kind]
 	draw_rect(Rect2(center - half, half * 2), StackBoard.PALETTE[kind])
-	TileArt.draw_glyph(self, kind, center, 0.42, TileArt.glyph_color(kind))
+	TileArt.draw_glyph(self, glyph, center, 0.42, TileArt.glyph_color(kind))
 
 
 func _text(at: Vector2, words: String, font_size: int, key: String) -> void:

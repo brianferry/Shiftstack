@@ -230,9 +230,9 @@ func test_orbs_act_for_the_member_whose_board_cleared() -> void:
 	assert_gt(mage.hp, 10, "hearts from the right board heal the Mage")
 	var hp0 := battle.enemy.hp
 	battle.enemy.weak = KIND.STAR  # No weakness bonus here.
-	battle.feed(tiles(KIND.FROST, 1), 1, 1)
+	battle.feed(tiles(KIND.SPECIAL, 1), 1, 1)
 	step(0.7)
-	assert_eq(hp0 - battle.enemy.hp, mage.mag, "spells use the Mage's MAG")
+	assert_eq(hp0 - battle.enemy.hp, roundi(mage.mag * Kit.FREEZE_MULT), "the Mage's own Freeze")
 
 
 # --- Speed --------------------------------------------------------------------
@@ -245,7 +245,7 @@ func test_speed_runs_the_foes_clock_and_orbs_faster() -> void:
 	step(1.0)
 	assert_almost_eq(battle.enemy.clock, 1.25, 0.02, "the attack clock")
 	var hp0 := battle.enemy.hp
-	battle.feed(tiles(KIND.SWORD, 1), 1)
+	battle.feed(tiles(KIND.ATTACK, 1), 1)
 	step(Battle.ORB_FLIGHT / 1.25 + 0.03)
 	assert_lt(battle.enemy.hp, hp0, "the orb landed sooner")
 
@@ -261,49 +261,94 @@ func test_speed_leaves_the_heroes_own_swings_alone() -> void:
 # --- Team skills (Dual Mode) ----------------------------------------------------
 
 
-func test_cover_takes_a_heavy_hits_garbage_off_the_partner() -> void:
+func test_taunt_takes_the_hit_and_its_garbage_off_the_partner() -> void:
 	enter_fight()
 	battle.enemy.garbage_every = 3
-	knight.skills[&"cover"] = true
+	knight.skills[&"taunt"] = true
 	battle.party[0].hero = knight
-	var hearts := {KIND.HEART: 3}
-	Kit.on_clear(battle.party[0], hearts, 1, battle.enemy)
-	assert_true(battle.party[0].buffs.has(&"cover"), "a heart match raised Cover")
+	Kit.on_clear(battle.party[0], {KIND.DEFENSE: 3}, 1, battle.enemy)
+	assert_true(battle.party[0].buffs.has(&"taunt"), "a shield match taunted")
+	battle.party[0].buffs.remove(&"ward")  # Let the hit land in full.
 	watch_signals(battle)
 	battle.enemy.attacks = battle.enemy.garbage_every - 1  # Next hit is heavy...
 	battle.enemy.target = 1  # ...and at the Mage.
+	var mage_hp := mage.hp
 	next_attack()
-	assert_signal_not_emitted(battle, "garbage_attack", "Cover blocked the slab")
-	assert_false(battle.party[0].buffs.has(&"cover"), "and was spent")
-	assert_string_contains(battle.events.entries()[0]["text"], "COVER")
+	assert_eq(mage.hp, mage_hp, "the Mage was spared")
+	assert_lt(knight.hp, knight.max_hp, "the Knight took it")
+	assert_signal_emitted_with_parameters(battle, "garbage_attack", [battle.enemy.garbage_w, 0])
+	assert_false(battle.party[0].buffs.has(&"taunt"), "and was spent")
 
 
-func test_cover_doesnt_block_garbage_aimed_at_the_knight_himself() -> void:
+# Phase 3 review F2: Taunt redirected the hit only as it landed, so the
+# threat lines, the counter and the target names all pointed at the partner.
+func test_a_taunt_shows_on_the_threat_lines_and_its_counter() -> void:
 	enter_fight()
 	battle.enemy.garbage_every = 3
-	battle.party[0].buffs.add(&"cover", 1, Skills.BUFF_TIME)
-	watch_signals(battle)
-	battle.enemy.attacks = battle.enemy.garbage_every - 1
+	battle.enemy.attacks = 2  # The next hit is heavy...
+	battle.enemy.target = 1  # ...and aimed at the Mage.
+	battle.party[0].buffs.add(&"taunt", 1, Skills.LONG_TIME)
+	battle.enemy.clock = battle.enemy.every - 0.2
+	assert_eq(battle.aimed_at(), 0, "the Knight takes it")
+	var k := battle.threat(0)
+	var m := battle.threat(1)
+	assert_true(k["targeted"] and k["heavy"] and k["counterable"], str(k))
+	assert_false(m["targeted"] or m["counterable"], str(m))
+	battle.on_clear(4, 1, 0)  # The Knight counters the hit it drew.
+	assert_false(battle.party[0].buffs.has(&"taunt"), "the counter spent the Taunt")
+	assert_eq(battle.aimed_at(), battle.enemy.target, "no Taunt left to redirect")
+
+
+func test_taunt_on_the_knights_own_turn_waits() -> void:
+	enter_fight()
+	battle.party[0].buffs.add(&"taunt", 1, Skills.LONG_TIME)
 	battle.enemy.target = 0
 	next_attack()
-	assert_signal_emitted(battle, "garbage_attack")
+	assert_true(battle.party[0].buffs.has(&"taunt"), "kept for a hit aimed at the partner")
+
+
+# Re-review R1 F1: a Taunt held on the Knight's own turn waits, then draws
+# the next hit too, so the Mage's line must not show that one (or its HEAVY).
+func test_a_taunt_held_on_the_knights_turn_counts_in_the_lookahead() -> void:
+	for every in [2, 3]:
+		enter_fight()
+		knight.max_hp = 100000
+		knight.hp = 100000
+		mage.max_hp = 100000
+		mage.hp = 100000
+		battle.enemy.hp = 1000000
+		battle.enemy.garbage_every = every
+		battle.enemy.attacks = 0
+		battle.enemy.target = 0
+		battle.party[0].buffs.add(&"taunt", 1, Skills.LONG_TIME)
+		var predicted := battle.attacks_until(1)
+		var heavy_for_mage: bool = battle.threat(1)["heavy"]
+		var order: Array[int] = []
+		var heavies: Array[bool] = []
+		for i in 4:
+			var before := mage.hp
+			heavies.append(battle.enemy.next_is_heavy())
+			next_attack()
+			order.append(1 if mage.hp < before else 0)
+			for m: PartyMember in battle.party:
+				m.buffs.remove(&"ward")
+		var first := order.find(1)
+		assert_eq(predicted, first + 1, "every %d: hits %s" % [every, order])
+		assert_eq(heavy_for_mage, heavies[first], "every %d: HEAVY on the Mage's line" % every)
 
 
 func test_frostbind_stalls_longer_while_the_partner_is_next() -> void:
 	enter_fight()
 	mage.skills[&"frostbind"] = true
 	battle.enemy.target = 0  # The Knight is next: the Mage's partner.
-	battle.feed(tiles(KIND.FROST, 1), 1, 1)
+	battle.feed(tiles(KIND.DEFENSE, 1), 1, 1)
 	step(0.7)
 	var bound := battle.enemy.frost
 	battle.enemy.frost = 0.0
 	battle.enemy.target = 1  # Now the Mage is next.
-	battle.feed(tiles(KIND.FROST, 1), 1, 1)
+	battle.feed(tiles(KIND.DEFENSE, 1), 1, 1)
 	step(0.7)
 	assert_gt(bound, battle.enemy.frost + 0.05, "a longer stall while the partner is next")
-	assert_eq(Kit.frost_mult(battle.party[1], true), Skills.FROSTBIND_MULT)
-	assert_eq(Kit.frost_mult(battle.party[1], false), 1.0)
-	assert_eq(Kit.frost_mult(battle.party[0], true), 1.0, "only with Frostbind")
 
 
 func test_kinship_hearts_heal_the_partner_for_half() -> void:
@@ -329,3 +374,27 @@ func test_sweep_signals_the_partners_board_on_a_chain() -> void:
 	assert_signal_not_emitted(battle, "swept", "a plain clear doesn't sweep")
 	battle.on_clear(3, 2, 0)
 	assert_signal_emitted_with_parameters(battle, "swept", [1])
+
+
+# Phase 3 review F5: a Kinship heal from the Healer didn't count for the
+# Knight's Tower, and a heart at full HP did.
+func test_tower_counts_every_heal_that_restores_hp_even_kinships() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	healer.skills[&"kinship"] = true
+	knight.skills[&"fortify"] = true
+	knight.skills[&"tower"] = true
+	battle.start_stage(3, knight, healer)
+	enter_fight()
+	var k := battle.party[0]
+	k.buffs.add(&"fortify", Skills.FORTIFY_CAP, 2.0, 2)
+	knight.hp = knight.max_hp - 50
+	battle.feed(tiles(KIND.HEART, 1), 1, 1)  # The Healer's heart; Kinship shares it.
+	step(0.7)
+	assert_lt(knight.hp, knight.max_hp)
+	assert_gt(k.buffs.left(&"fortify"), 2.0, "Tower restarted Fortify")
+	knight.hp = knight.max_hp
+	k.buffs.add(&"fortify", Skills.FORTIFY_CAP, 2.0, 0)
+	var left := k.buffs.left(&"fortify")
+	battle.feed(tiles(KIND.HEART, 1), 1, 0)  # The Knight's own heart, at full HP.
+	step(0.7)
+	assert_lt(k.buffs.left(&"fortify"), left, "a heal of 0 HP restarts nothing")

@@ -31,10 +31,10 @@ const HELP_TEXT: String = (
 )
 ## Tile kind -> sound when its orb reaches the hero.
 const ORB_SOUNDS: Dictionary = {
-	StackBoard.Kind.SWORD: &"strike",
+	StackBoard.Kind.ATTACK: &"strike",
 	StackBoard.Kind.HEART: &"heal",
-	StackBoard.Kind.FROST: &"frost",
-	StackBoard.Kind.LEAF: &"thorn",
+	StackBoard.Kind.DEFENSE: &"frost",
+	StackBoard.Kind.SPECIAL: &"thorn",
 	StackBoard.Kind.STAR: &"exp",
 }
 
@@ -528,8 +528,9 @@ func _start_stage() -> void:
 		b.active = on
 		if on:
 			b.reset(seed_value + i * 7919, level)
+			b.glyphs = Classes.glyphs(heroes[i].role)
 		_autopilots[i].timer = 0.0
-	battle.start_stage(stage, heroes[0], heroes[1] if dual else null)
+	battle.start_stage(stage, heroes[0], heroes[1] if dual else null, seed_value)
 	battle.active = true
 	set_focus(0)
 	screen = Screen.PLAY

@@ -1,7 +1,8 @@
 # gdlint: disable=max-public-methods
 extends GutTest
-## Each skill's rule on its own (Kit): what sets it off (any match of its
-## tile), how it stacks, and its cap. Battle's side is in test_skills.gd.
+## Each class's tile effects and each skill's rule on its own (Kit): what
+## sets it off (any match of its tile), how it stacks, and its cap. Chance
+## rules get fixed dice. Battle's side is in test_skills.gd.
 
 const KIND := StackBoard.Kind
 
@@ -20,6 +21,21 @@ func foe() -> Enemy:
 	return e
 
 
+## Dice whose rolls always succeed (0.0) or always fail (just under 1).
+func sure(win: bool) -> Dice:
+	var d := FixedDice.new()
+	d.value = 0.0 if win else 0.999
+	return d
+
+
+func orb(m: PartyMember, kind: int, chain: int = 1) -> Array[Dictionary]:
+	return Kit.on_orb(m, kind, chain)
+
+
+func with_key(effects: Array[Dictionary], key: String) -> Array:
+	return effects.filter(func(fx: Dictionary) -> bool: return fx.has(key))
+
+
 func says(effects: Array[Dictionary]) -> Array:
 	return (
 		effects
@@ -28,94 +44,238 @@ func says(effects: Array[Dictionary]) -> Array:
 	)
 
 
+# --- Base effects: each class's guard (Defense) and signature (Special) ----
+
+
+func test_the_knights_shield_soaks_hits_up_to_its_cap() -> void:
+	var m := member(Classes.KNIGHT)
+	var per := roundi(m.hero.max_hp * Kit.SHIELD_PER_ORB)
+	assert_has(says(orb(m, KIND.DEFENSE)), "SHIELD %d" % per)
+	assert_eq(m.buffs.stacks(&"ward"), per)
+	for i in 20:
+		orb(m, KIND.DEFENSE, 3)
+	var cap := roundi(m.hero.max_hp * Kit.SHIELD_CAP)
+	assert_eq(m.buffs.stacks(&"ward"), cap, "capped")
+	assert_eq(Kit.absorb(m, cap + 7), 7, "it soaks the hit")
+	assert_false(m.buffs.has(&"ward"), "and is used up")
+
+
+func test_the_healers_bubble_is_a_smaller_shield() -> void:
+	var m := member(Classes.HEALER)
+	assert_has(
+		says(orb(m, KIND.DEFENSE, 2)), "BUBBLE %d" % roundi(m.hero.max_hp * Kit.BUBBLE_PER_ORB * 2)
+	)
+	for i in 20:
+		orb(m, KIND.DEFENSE, 3)
+	assert_eq(m.buffs.stacks(&"ward"), roundi(m.hero.max_hp * Kit.BUBBLE_CAP))
+
+
+func test_the_rogues_evade_may_dodge_the_next_hit_and_is_spent() -> void:
+	var m := member(Classes.ROGUE)
+	assert_has(says(orb(m, KIND.DEFENSE)), "EVADE %d%%" % Kit.EVADE_PER_ORB)
+	for i in 10:
+		orb(m, KIND.DEFENSE, 2)
+	assert_eq(m.buffs.stacks(&"dodge"), Kit.EVADE_CAP, "capped")
+	assert_true(Kit.dodges(m, sure(true)))
+	assert_false(m.buffs.has(&"dodge"), "spent by the dodge")
+	orb(m, KIND.DEFENSE)
+	assert_false(Kit.dodges(m, sure(false)), "a miss")
+	assert_false(m.buffs.has(&"dodge"), "spent by the hit too")
+	assert_false(Kit.dodges(m, sure(true)), "nothing left to dodge with")
+
+
+func test_the_mages_potion_stalls_the_foe() -> void:
+	var m := member(Classes.MAGE)
+	assert_eq(with_key(orb(m, KIND.DEFENSE), "stall")[0]["stall"], Kit.STALL_PER_ORB)
+	var bound := member(Classes.MAGE, [&"frostbind"])
+	var fx := Kit.on_orb(bound, KIND.DEFENSE, 1, 1, true)
+	assert_eq(fx[0]["stall"], Kit.STALL_PER_ORB * Skills.FROSTBIND_MULT, "Frostbind, partner next")
+
+
+func test_mecha_plates_come_from_plate_matches() -> void:
+	var m := member(Classes.MECHA)
+	assert_has(says(Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())), "PLATING ×1")
+	Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())
+	assert_eq(Kit.absorb(m, 100), roundi(100 * (1.0 - 2 * Skills.PLATING_PER_STACK)))
+	assert_eq(Kit.absorb(m, 100), roundi(100 * (1.0 - 2 * Skills.PLATING_PER_STACK)), "not used up")
+	for i in 5:
+		Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())
+	assert_eq(m.buffs.stacks(&"plating"), Skills.MAX_STACKS)
+	var b := member(Classes.MECHA, [&"bulwark"])
+	for i in 6:
+		Kit.on_clear(b, {KIND.DEFENSE: 3}, 1, foe())
+	assert_eq(b.buffs.stacks(&"plating"), Skills.BULWARK_CAP, "Bulwark: more plates")
+	assert_almost_eq(b.buffs.left(&"plating"), Skills.BULWARK_TIME, 0.01, "and longer")
+
+
+func test_each_classs_special_tile_is_its_signature() -> void:
+	var k := member(Classes.KNIGHT)
+	assert_eq(orb(k, KIND.SPECIAL, 2)[0]["hit"], roundi(k.hero.atk * 2 * Kit.BASH_MULT), "Bash")
+	assert_eq(orb(k, KIND.SPECIAL, 1)[1]["stall"], Kit.BASH_STALL, "and stuns")
+	assert_has(Kit.on_clear(k, {KIND.SPECIAL: 3}, 1, foe()), {"break_fill": 1}, "Bash knocks")
+	var h := member(Classes.HEALER)
+	assert_eq(orb(h, KIND.SPECIAL)[0]["hit"], roundi(h.hero.mag * Kit.SMITE_MULT), "Smite")
+	var r := member(Classes.ROGUE)
+	var fx := orb(r, KIND.SPECIAL)
+	assert_eq(fx[0]["hit"], roundi(r.hero.mag * Kit.POISON_HIT_MULT), "Poison hits")
+	assert_eq(with_key(fx, "poison")[0]["poison"], Kit.POISON_PER_ORB, "and poisons")
+	var g := member(Classes.MAGE)
+	fx = orb(g, KIND.SPECIAL)
+	assert_eq(fx[0]["hit"], roundi(g.hero.mag * Kit.FREEZE_MULT), "Freeze hits hard")
+	assert_eq(with_key(fx, "stall")[0]["stall"], Kit.FREEZE_STALL, "and stalls")
+	var c := member(Classes.MECHA)
+	assert_eq(orb(c, KIND.SPECIAL)[0]["charge"], roundi(c.charge_per_orb(1) * Kit.CHARGE_MULT))
+
+
+func test_casts_multiply_an_orbs_effect() -> void:
+	var g := member(Classes.MAGE)
+	var fx := Kit.on_orb(g, KIND.SPECIAL, 1, 2)
+	assert_eq(fx[0]["hit"], roundi(g.hero.mag * 2 * Kit.FREEZE_MULT))
+	assert_eq(fx[1]["stall"], Kit.FREEZE_STALL * 2)
+
+
+func test_only_its_own_tiles_do_something_in_on_orb() -> void:
+	for role: StringName in Classes.ROSTER:
+		for kind: int in [KIND.ATTACK, KIND.HEART, KIND.STAR]:
+			assert_eq(orb(member(role), kind), [] as Array[Dictionary], "%s %d" % [role, kind])
+
+
 # --- Knight -----------------------------------------------------------------
 
 
-func test_fury_stacks_on_any_sword_match() -> void:
-	var m := member(Classes.KNIGHT, [&"fury"])
-	Kit.on_clear(m, {KIND.HEART: 3, KIND.STAR: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"fury"), 0, "no swords, no stack")
-	var fx := Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"fury"), 1, "a plain 3-match counts")
-	assert_eq(says(fx), ["FURY ×1"])
-	Kit.on_clear(m, {KIND.SWORD: 5}, 1, foe())
-	assert_eq(m.buffs.stacks(&"fury"), 2, "a bigger match is still one stack")
-
-
-func test_fury_stacks_to_three_for_four_times_damage() -> void:
-	var m := member(Classes.KNIGHT, [&"fury"])
-	var mults: Array[float] = []
-	for i in 4:
-		Kit.on_clear(m, {KIND.SWORD: 5}, 1, foe())
-		mults.append(m.strike_mult())
-	assert_eq(mults, [2.0, 3.0, 4.0, 4.0] as Array[float], "×2, ×3, ×4, then capped")
-
-
-func test_fury_resets_its_timer_then_drops_all_at_once() -> void:
-	var m := member(Classes.KNIGHT, [&"fury"])
-	Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())
-	m.buffs.step(4.0)
-	Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())  # Resets to 5 s.
-	m.buffs.step(4.0)
-	assert_eq(m.buffs.stacks(&"fury"), 2, "still up: the timer was reset")
-	m.buffs.step(1.01)
-	assert_eq(m.buffs.stacks(&"fury"), 0, "every stack goes when it runs out")
-	assert_eq(m.strike_mult(), 1.0)
-
-
-func test_without_fury_sword_matches_do_nothing() -> void:
-	var m := member(Classes.KNIGHT)
-	assert_true(Kit.on_clear(m, {KIND.SWORD: 6}, 3, foe()).is_empty())
-
-
-func test_onslaught_chained_swords_add_two_and_fury_lasts_longer() -> void:
-	var m := member(Classes.KNIGHT, [&"fury", &"onslaught"])
-	var fx := Kit.on_clear(m, {KIND.SWORD: 3}, 2, foe())
-	assert_eq(m.buffs.stacks(&"fury"), 2, "a chain step with swords: two stacks")
-	assert_eq(says(fx), ["FURY ×2"])
-	Kit.on_clear(m, {KIND.HEART: 3}, 3, foe())
-	assert_eq(m.buffs.stacks(&"fury"), 2, "no swords, no stack")
-	m.buffs.clear()
-	Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"fury"), 1, "not a chain: one stack")
-	m.buffs.step(Skills.BUFF_TIME + 0.5)
-	assert_eq(m.buffs.stacks(&"fury"), 1, "past 5 s, still up")
-	m.buffs.step(Skills.ONSLAUGHT_TIME - Skills.BUFF_TIME)
-	assert_eq(m.buffs.stacks(&"fury"), 0, "gone after 8 s")
-
-
-func test_shield_up_gives_two_guards_that_halve_hits() -> void:
-	var m := member(Classes.KNIGHT, [&"shield_up"])
-	Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"guard"), 0)
+func test_rage_stacks_to_five_on_attack_matches_and_speeds_swings() -> void:
+	var m := member(Classes.KNIGHT, [&"rage"])
+	var base := m.swing_time()
 	Kit.on_clear(m, {KIND.HEART: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"guard"), 2, "a plain heart match")
-	assert_eq(Kit.absorb(m, 20), 10)
-	assert_eq(Kit.absorb(m, 20), 10)
-	assert_eq(Kit.absorb(m, 20), 20, "used up")
+	assert_false(m.buffs.has(&"rage"), "no attacks, no Rage")
+	for i in 7:
+		Kit.on_clear(m, {KIND.ATTACK: 3}, 1, foe())
+	assert_eq(m.buffs.stacks(&"rage"), Skills.RAGE_CAP)
+	assert_almost_eq(m.swing_time(), base / (1.0 + Skills.RAGE_PER_STACK * 5), 0.001)
+	m.buffs.step(Skills.LONG_TIME - 0.5)
+	assert_true(m.buffs.has(&"rage"), "lasts 10 s")
 
 
-func test_riposte_strikes_and_adds_fury() -> void:
-	var m := member(Classes.KNIGHT, [&"riposte"])
-	var fx := Kit.on_counter(m)
-	var strikes := fx.filter(func(e: Dictionary) -> bool: return e.has("strike"))
-	assert_eq(strikes[0]["strike"], m.hero.atk * Skills.RIPOSTE_MULT)
-	assert_eq(m.buffs.stacks(&"fury"), 1)
-	assert_true(Kit.on_counter(member(Classes.KNIGHT)).is_empty(), "nothing without it")
+func test_rage_makes_strikes_and_swings_harder_per_stack() -> void:
+	var m := member(Classes.KNIGHT, [&"rage"])
+	assert_eq(Kit.rage_mult(m), 1.0)
+	m.buffs.add(&"rage", Skills.RAGE_CAP, 10.0, 2)
+	assert_almost_eq(Kit.rage_mult(m), 1.0 + 2 * Skills.RAGE_DAMAGE_PER_STACK, 0.001)
+	var foe := Enemy.new()
+	assert_eq(Kit.swing_damage(m, foe), roundi(m.hero.atk * Kit.rage_mult(m)))
+
+
+func test_cleave_crits_only_while_enraged() -> void:
+	var m := member(Classes.KNIGHT, [&"rage", &"cleave"])
+	assert_eq(Kit.crit_mult(m, sure(true)), 1.0, "no Rage, no crit")
+	m.buffs.add(&"rage", Skills.RAGE_CAP, 10.0, 2)
+	assert_eq(Kit.crit_mult(m, sure(true)), Skills.CRIT_MULT)
+	assert_eq(Kit.crit_mult(m, sure(false)), 1.0)
+	var no_cleave := member(Classes.KNIGHT, [&"rage"])
+	no_cleave.buffs.add(&"rage", Skills.RAGE_CAP, 10.0, 5)
+	assert_eq(Kit.crit_mult(no_cleave, sure(true)), 1.0, "Cleave is what crits")
+	var r := FixedDice.new()
+	r.value = Skills.CLEAVE_CHANCE - 0.01
+	m.buffs.add(&"rage", Skills.RAGE_CAP, 10.0, -1)
+	assert_eq(Kit.crit_mult(m, r), Skills.CRIT_MULT, "one stack is enough: the notes' flat 50%")
+	r.value = Skills.CLEAVE_CHANCE + 0.01
+	assert_eq(Kit.crit_mult(m, r), 1.0)
+
+
+func test_fortify_sends_back_part_of_each_hit() -> void:
+	var m := member(Classes.KNIGHT, [&"fortify"])
+	assert_eq(Kit.reflected(m, 100), 0)
+	for i in 7:
+		Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())
+	assert_eq(m.buffs.stacks(&"fortify"), Skills.FORTIFY_CAP)
+	assert_eq(Kit.reflected(m, 100), roundi(100 * Skills.FORTIFY_PER_STACK * 5))
+
+
+func test_tower_restarts_fortify_on_a_heal() -> void:
+	var m := member(Classes.KNIGHT, [&"fortify", &"tower"])
+	Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())
+	m.buffs.step(8.0)
+	Kit.on_heal(m)
+	assert_almost_eq(m.buffs.left(&"fortify"), Skills.LONG_TIME, 0.01)
+	assert_eq(m.buffs.stacks(&"fortify"), 1, "the timer, not the stacks")
+	var plain := member(Classes.KNIGHT, [&"fortify"])
+	Kit.on_clear(plain, {KIND.DEFENSE: 3}, 1, foe())
+	plain.buffs.step(8.0)
+	Kit.on_heal(plain)
+	assert_almost_eq(plain.buffs.left(&"fortify"), 2.0, 0.01, "no Tower, no refresh")
+
+
+func test_taunt_is_set_by_a_shield_match_and_spent_once() -> void:
+	var m := member(Classes.KNIGHT, [&"taunt"])
+	assert_false(Kit.taunts(m))
+	assert_has(says(Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())), "TAUNT")
+	assert_true(Kit.taunts(m))
+	assert_false(Kit.taunts(m), "spent")
+
+
+func test_no_foe_still_stacks_self_buffs() -> void:
+	var m := member(Classes.KNIGHT, [&"rage"])
+	Kit.on_clear(m, {KIND.ATTACK: 4}, 1, null)
+	assert_eq(m.buffs.stacks(&"rage"), 1, "Rage builds while walking between foes")
+
+
+# --- Healer -----------------------------------------------------------------
+
+
+func test_zeal_gives_attack_orbs_a_chance_to_strike_again() -> void:
+	var m := member(Classes.HEALER, [&"zeal"])
+	assert_false(Kit.zeal_procs(m, sure(true)), "no Zeal yet")
+	assert_has(says(Kit.on_clear(m, {KIND.ATTACK: 3}, 1, foe())), "ZEAL")
+	assert_true(Kit.zeal_procs(m, sure(true)))
+	assert_false(Kit.zeal_procs(m, sure(false)))
+	m.buffs.step(Skills.LONG_TIME + 0.1)
+	assert_false(Kit.zeal_procs(m, sure(true)), "gone after 10 s")
+
+
+func test_volley_may_cast_attacks_three_to_five_times() -> void:
+	var m := member(Classes.HEALER, [&"zeal", &"volley"])
+	var fx := Kit.on_clear(m, {KIND.ATTACK: 3}, 1, foe(), sure(true))
+	var cast: Dictionary = with_key(fx, "cast")[0]
+	assert_eq(cast["cast"], KIND.ATTACK)
+	assert_between(cast["mult"], Skills.VOLLEY_MIN, Skills.VOLLEY_MAX)
+	fx = Kit.on_clear(m, {KIND.ATTACK: 3}, 1, foe(), sure(false))
+	assert_true(with_key(fx, "cast").is_empty(), "a failed roll: no volley")
+	fx = Kit.on_clear(m, {KIND.HEART: 3}, 1, foe(), sure(true))
+	assert_true(with_key(fx, "cast").is_empty(), "attacks only")
+
+
+func test_overflow_deals_bubble_past_full() -> void:
+	var m := member(Classes.HEALER, [&"overflow"])
+	var cap := roundi(m.hero.max_hp * Kit.BUBBLE_CAP)
+	m.buffs.add(&"ward", cap, 10.0, cap - 1)
+	var fx := orb(m, KIND.DEFENSE, 3)
+	var add := roundi(m.hero.max_hp * Kit.BUBBLE_PER_ORB * 3)
+	assert_eq(with_key(fx, "burst")[0]["burst"], add - 1, "all but the 1 HP that fit")
+	assert_has(says(fx), "OVERFLOW")
+	var plain := member(Classes.HEALER)
+	plain.buffs.add(&"ward", cap, 10.0, cap)
+	assert_true(with_key(orb(plain, KIND.DEFENSE), "burst").is_empty(), "no Overflow")
+
+
+func test_reflect_sends_back_half_while_a_bubble_is_up() -> void:
+	var m := member(Classes.HEALER, [&"overflow", &"reflect"])
+	assert_eq(Kit.reflected(m, 40), 0, "no Bubble")
+	orb(m, KIND.DEFENSE)
+	assert_eq(Kit.reflected(m, 40), roundi(40 * Skills.REFLECT_SHARE))
 
 
 # --- Mage -------------------------------------------------------------------
 
 
-func test_chill_stacks_on_the_foe_from_frost_matches() -> void:
+func test_chill_stacks_on_the_foe_from_freeze_matches() -> void:
 	var m := member(Classes.MAGE, [&"chill"])
 	var e := foe()
-	Kit.on_clear(m, {KIND.SWORD: 3}, 1, e)
+	Kit.on_clear(m, {KIND.ATTACK: 3}, 1, e)
 	assert_eq(e.buffs.stacks(&"chill"), 0)
-	Kit.on_clear(m, {KIND.FROST: 3}, 1, e)
+	Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, e)
 	assert_eq(e.buffs.stacks(&"chill"), 1, "a plain 3-match counts")
 	for i in 3:
-		Kit.on_clear(m, {KIND.FROST: 3}, 1, e)
+		Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, e)
 	assert_eq(e.buffs.stacks(&"chill"), 3, "capped at three")
 	assert_almost_eq(m.spell_mult(e.buffs), 1.75, 0.001)
 
@@ -142,55 +302,18 @@ func test_echo_stacks_on_chain_steps() -> void:
 	assert_almost_eq(m.spell_mult(null), 2.5, 0.001)
 
 
-func test_overload_needs_three_echo_and_a_spell_match() -> void:
+func test_overload_needs_three_echo_and_a_freeze_match() -> void:
 	var m := member(Classes.MAGE, [&"echo", &"overload"])
 	m.buffs.add(&"echo", 3, 5.0, 2)
-	var fx := Kit.on_clear(m, {KIND.LEAF: 4}, 1, foe())
+	var fx := Kit.on_clear(m, {KIND.SPECIAL: 4}, 1, foe())
 	assert_false(fx.any(func(e: Dictionary) -> bool: return e.has("cast")), "two Echo")
 	m.buffs.add(&"echo", 3, 5.0)
-	fx = Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())
-	assert_false(fx.any(func(e: Dictionary) -> bool: return e.has("cast")), "not a spell")
-	fx = Kit.on_clear(m, {KIND.FROST: 3}, 1, foe())
+	fx = Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())
+	assert_false(fx.any(func(e: Dictionary) -> bool: return e.has("cast")), "not a freeze")
+	fx = Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, foe())
 	var casts := fx.filter(func(e: Dictionary) -> bool: return e.has("cast"))
-	assert_eq(casts, [{"cast": KIND.FROST, "mult": Skills.OVERLOAD_MULT}])
-
-
-# --- Healer -----------------------------------------------------------------
-
-
-func test_radiance_stacks_from_heart_matches() -> void:
-	var m := member(Classes.HEALER, [&"radiance"])
-	Kit.on_clear(m, {KIND.FROST: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"radiance"), 0)
-	Kit.on_clear(m, {KIND.HEART: 3}, 1, foe())
-	assert_eq(m.buffs.stacks(&"radiance"), 1)
-
-
-func test_judgment_spends_three_radiance_on_a_chain() -> void:
-	var m := member(Classes.HEALER, [&"radiance", &"judgment"])
-	m.buffs.add(&"radiance", 3, 5.0, 3)
-	var fx := Kit.on_clear(m, {KIND.STAR: 3}, 2, foe())
-	assert_true(fx.has({"burst": m.hero.mag * Skills.JUDGMENT_MULT, "kind": KIND.HEART}))
-	assert_true(fx.has({"break_fill": Skills.JUDGMENT_BREAK}))
-	assert_eq(m.buffs.stacks(&"radiance"), 0)
-
-
-func test_aegis_shield_adds_up_to_its_cap() -> void:
-	var m := member(Classes.HEALER, [&"aegis"])
-	var share := roundi(m.hero.max_hp * Skills.AEGIS_SHARE)
-	Kit.on_clear(m, {KIND.HEART: 4}, 1, foe())
-	assert_eq(m.buffs.stacks(&"aegis"), share)
-	for i in 3:
-		Kit.on_clear(m, {KIND.HEART: 4}, 1, foe())
-	assert_eq(m.buffs.stacks(&"aegis"), roundi(m.hero.max_hp * Skills.AEGIS_CAP), "capped")
-	assert_eq(Kit.absorb(m, 5), 0, "a small hit is soaked")
-
-
-func test_renewal_stacks_regen_on_chain_steps() -> void:
-	var m := member(Classes.HEALER, [&"aegis", &"renewal"])
-	Kit.on_clear(m, {KIND.SWORD: 3}, 2, foe())
-	Kit.on_clear(m, {KIND.SWORD: 3}, 3, foe())
-	assert_eq(m.buffs.stacks(&"regen"), 2)
+	assert_eq(casts, [{"cast": KIND.SPECIAL, "mult": Skills.OVERLOAD_MULT}])
+	assert_eq(says(fx).count("OVERLOAD!"), 1)
 
 
 # --- Rogue ------------------------------------------------------------------
@@ -202,7 +325,7 @@ func test_haste_speeds_up_swings() -> void:
 	Kit.on_clear(m, {KIND.HEART: 3}, 1, foe())
 	assert_eq(m.swing_time(), base, "no swords, no Haste")
 	for i in 3:
-		Kit.on_clear(m, {KIND.SWORD: 3}, 1, foe())
+		Kit.on_clear(m, {KIND.ATTACK: 3}, 1, foe())
 	assert_almost_eq(m.swing_time(), base / 2.5, 0.001, "three stacks: 150% faster")
 
 
@@ -211,7 +334,7 @@ func test_ambush_doubles_swings_on_an_opening() -> void:
 	var e := foe()
 	assert_eq(Kit.swing_damage(m, e), m.hero.atk)
 	e.frost = 1.0
-	assert_eq(Kit.swing_damage(m, e), m.hero.atk * 2, "frozen")
+	assert_eq(Kit.swing_damage(m, e), m.hero.atk * 2, "stalled")
 	e.frost = 0.0
 	e.stagger = 1.0
 	assert_eq(Kit.swing_damage(m, e), m.hero.atk * 2, "staggered")
@@ -231,9 +354,9 @@ func test_ambush_every_third_swing_at_three_haste() -> void:
 func test_toxin_stacks_poison() -> void:
 	var m := member(Classes.ROGUE, [&"toxin"])
 	var e := foe()
-	Kit.on_clear(m, {KIND.LEAF: 3}, 1, e)
+	Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, e)
 	assert_eq(e.buffs.stacks(&"toxin"), 1)
-	Kit.on_clear(m, {KIND.LEAF: 4}, 1, e)
+	Kit.on_clear(m, {KIND.SPECIAL: 4}, 1, e)
 	assert_eq(e.buffs.stacks(&"toxin"), 3, "a big clear adds two")
 	assert_eq(Kit.poison_tick(m.hero.mag, 3), maxi(1, floori(m.hero.mag / 4.0)) * 3)
 
@@ -250,32 +373,6 @@ func test_rupture_bursts_the_remaining_poison() -> void:
 	assert_eq(fx[0]["burst"], expect)
 	assert_eq(e.poison, 0.0)
 	assert_eq(e.buffs.stacks(&"toxin"), 0)
-
-
-func test_no_foe_still_stacks_self_buffs() -> void:
-	var m := member(Classes.KNIGHT, [&"fury"])
-	Kit.on_clear(m, {KIND.SWORD: 4}, 1, null)
-	assert_eq(m.buffs.stacks(&"fury"), 1, "Fury builds while walking between foes")
-
-
-# Review 1b F8: a frost and thorn clear at 3 Echo said OVERLOAD twice.
-func test_overload_says_its_word_once_per_clear() -> void:
-	var m := member(Classes.MAGE, [&"echo", &"overload"])
-	m.buffs.add(&"echo", 3, 5.0, 3)
-	var fx := Kit.on_clear(m, {KIND.FROST: 3, KIND.LEAF: 3}, 1, foe())
-	assert_eq(says(fx).count("OVERLOAD!"), 1)
-	assert_eq(fx.filter(func(e: Dictionary) -> bool: return e.has("cast")).size(), 2)
-
-
-# Review 1b F9: Riposte's Fury stack lasts Onslaught's 8 s too.
-func test_riposte_fury_uses_onslaughts_time() -> void:
-	var m := member(Classes.KNIGHT, [&"fury", &"onslaught", &"riposte"])
-	Kit.on_counter(m)
-	m.buffs.step(Skills.BUFF_TIME + 0.5)
-	assert_eq(m.buffs.stacks(&"fury"), 1, "still up past 5 s")
-
-
-# --- Mecha ----------------------------------------------------------------
 
 
 func mecha(skills: Array = []) -> PartyMember:
@@ -324,19 +421,10 @@ func test_the_cannon_fires_all_charge_times_the_chain() -> void:
 	assert_eq(Classes.cannon_mult(99), Classes.CANNON_MULT[-1], "long chains use the last")
 
 
-func test_plating_cuts_every_hit_while_it_lasts() -> void:
-	var m := mecha([&"plating"])
-	var fx := Kit.on_clear(m, {KIND.HEART: 3}, 1, foe())
-	assert_has(says(fx), "PLATING ×1")
-	Kit.on_clear(m, {KIND.HEART: 3}, 1, foe())
-	assert_eq(Kit.absorb(m, 100), roundi(100 * (1.0 - 2 * Skills.PLATING_PER_STACK)))
-	assert_eq(Kit.absorb(m, 100), roundi(100 * (1.0 - 2 * Skills.PLATING_PER_STACK)), "not used up")
-
-
 func test_lock_on_raises_the_next_shot_and_is_spent() -> void:
 	var m := mecha([&"lock_on"])
-	Kit.on_clear(m, {KIND.LEAF: 3}, 1, foe())
-	Kit.on_clear(m, {KIND.LEAF: 3}, 1, foe())
+	Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, foe())
+	Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, foe())
 	m.add_charge(40)
 	var fx := Kit.cannon(m, 2)
 	var lock := 1.0 + 2 * Skills.LOCK_PER_STACK

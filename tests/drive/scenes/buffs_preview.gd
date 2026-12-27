@@ -16,11 +16,11 @@ func _ready() -> void:
 	for i in 120:  # Fade in.
 		battle.step(1.0 / 60.0)
 	battle.active = false
-	battle.party[0].buffs.add(&"fury", 3, 5.0, 3)
-	battle.party[0].buffs.add(&"guard", 2, 10.0, 2)
+	battle.party[0].buffs.add(&"rage", 5, 10.0, 3)
+	battle.party[0].buffs.add(&"ward", 40, 10.0, 24)
 	battle.party[0].buffs.step(2.0)
 	battle.party[1].buffs.add(&"echo", 3, 5.0, 2)
 	battle.enemy.buffs.add(&"chill", 3, 5.0, 2)
 	battle.enemy.buffs.add(&"toxin", 3, 6.0, 3)
 	battle.enemy.poison = 4.0
-	battle._say("FURY ×3", 0)
+	battle._say("RAGE ×3", 0)

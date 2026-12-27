@@ -9,12 +9,16 @@ func member(role: StringName) -> PartyMember:
 
 func test_buff_rows_say_what_the_buff_does_now() -> void:
 	var m := member(Classes.KNIGHT)
-	m.hero.skills[&"fury"] = true
-	m.buffs.add(&"fury", 3, 5.0, 2)
-	assert_eq(CombatPanel.buff_text(&"fury", 2, m), "FURY ×2  ·  strikes ×3")
-	assert_eq(CombatPanel.buff_text(&"guard", 2, m), "GUARD 2  ·  halves the next hit")
+	assert_eq(CombatPanel.buff_text(&"rage", 2, m), "RAGE ×2  ·  hits +100%, swings +20%")
+	m.hero.skills[&"cleave"] = true
+	assert_eq(CombatPanel.buff_text(&"rage", 2, m), "RAGE ×2  ·  hits +100%, swings +20%, crit 50%")
+	assert_eq(CombatPanel.buff_text(&"ward", 12, m), "SHIELD 12  ·  soaks 12 HP")
+	var h := member(Classes.HEALER)
+	assert_eq(CombatPanel.buff_text(&"ward", 9, h), "BUBBLE 9  ·  soaks 9 HP", "the class's word")
+	assert_eq(CombatPanel.buff_text(&"dodge", 30, m), "EVADE 30%  ·  may dodge the next hit")
+	assert_eq(CombatPanel.buff_text(&"fortify", 2, m), "FORTIFY ×2  ·  20% of hits sent back")
+	assert_eq(CombatPanel.buff_text(&"zeal", 1, h), "ZEAL  ·  attacks may strike twice")
 	assert_eq(CombatPanel.buff_text(&"haste", 3, m), "HASTE ×3  ·  swings +150%")
-	assert_string_contains(CombatPanel.buff_text(&"regen", 1, m), "HP a second")
 
 
 func test_attack_line_counts_down_in_wall_seconds() -> void:
@@ -77,27 +81,36 @@ func test_a_full_charge_says_when_it_will_fire() -> void:
 	assert_eq(CombatPanel.charge_text(m, false), "CHARGE FULL  ·  holding", "no promise")
 
 
-# Review F3: Cover had no words in the panel and none over the Knight in the
-# strip, and the party panel's two buff rows could hide it.
+# Review F3: Cover (now Taunt) had no words in the panel and none over the
+# Knight in the strip, and the party panel's two buff rows could hide it.
 func test_every_member_buff_has_words_in_the_panel_and_the_strip() -> void:
 	for id: StringName in CombatPanel.BUFF_WORDS:
 		assert_true(BattleView.BUFF_WORDS.has(id), "%s in the strip" % id)
-	for id: StringName in [&"guard", &"aegis", &"cover"]:  # Those Kit adds by name.
+	for id: StringName in [&"ward", &"dodge", &"taunt", &"zeal"]:  # Those Kit adds by name.
 		assert_true(CombatPanel.BUFF_WORDS.has(id), "%s in the panel" % id)
 	var m := member(Classes.KNIGHT)
-	assert_eq(
-		CombatPanel.buff_text(&"cover", 1, m), "COVER  ·  blocks the next garbage on your partner"
-	)
+	assert_eq(CombatPanel.buff_text(&"taunt", 1, m), "TAUNT  ·  the next hit comes to you")
 
 
 func test_the_party_panel_names_every_buff_even_past_its_rows() -> void:
 	var m := member(Classes.KNIGHT)
-	m.buffs.add(&"fury", 1, 5.0, 3)
-	m.buffs.add(&"guard", 1, 4.0, 3)
-	m.buffs.add(&"cover", 1, 3.0, 1)
+	m.buffs.add(&"rage", 5, 5.0, 3)
+	m.buffs.add(&"fortify", 5, 4.0, 3)
+	m.buffs.add(&"taunt", 1, 3.0, 1)
 	var lines := PartyPanel.buff_lines(m)
 	assert_eq(lines.size(), PartyPanel.MEMBER_BUFF_ROWS)
-	assert_string_contains(lines[0]["text"], "FURY")
-	assert_string_contains(lines[1]["text"], "GUARD")
-	assert_string_contains(lines[1]["text"], "COVER", "the last row lists the rest")
+	assert_string_contains(lines[0]["text"], "RAGE")
+	assert_string_contains(lines[1]["text"], "FORTIFY")
+	assert_string_contains(lines[1]["text"], "TAUNT", "the last row lists the rest")
 	assert_eq(lines[1]["left"], 3.0, "its timer is the soonest to run out")
+
+
+# Phase 3 review F1: past the rows, a ward was named with the raw "%s %d".
+func test_a_ward_past_the_party_rows_is_named_in_words() -> void:
+	var m := PartyMember.new(Hero.at_level(6, Classes.KNIGHT))
+	m.buffs.add(&"taunt", 1, 10.0, 1)
+	m.buffs.add(&"fortify", 5, 10.0, 1)
+	m.buffs.add(&"ward", 40, 10.0, 12)
+	var lines := PartyPanel.buff_lines(m)
+	assert_string_contains(lines[-1]["text"], "SHIELD 12")
+	assert_false(lines[-1]["text"].contains("%"), lines[-1]["text"])

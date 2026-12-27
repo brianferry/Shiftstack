@@ -1,8 +1,8 @@
 class_name PartyMember
 extends RefCounted
 ## One member of the battle party: a hero, where it stands and how it is
-## drawn, its own swing timer and hit animation, and its active buffs (Fury,
-## Guard and so on). The numbers its buffs and class give are here; what sets
+## drawn, its own swing timer and hit animation, and its active buffs (Rage,
+## Shield and so on). The numbers its buffs and class give are here; what sets
 ## them off is in Kit.
 
 const HERO_X: float = 230.0
@@ -19,7 +19,6 @@ var flash: float = 0.0
 var lunge: float = 0.0
 var buffs := Buffs.new()
 var swings: int = 0  ## Swings this stage, for Ambush's every-3rd.
-var regen_acc: float = 0.0  ## Regen healing not yet a whole HP.
 var charge: int = 0  ## The Mecha's stored cannon damage.
 var charge_acc: float = 0.0  ## Idle Charge not yet a whole point.
 
@@ -37,7 +36,7 @@ func has(id: StringName) -> bool:
 	return hero.has_skill(id)
 
 
-## Whether this member's sword orbs also charge a cannon (the Mecha).
+## Whether this member's attack orbs also charge a cannon (the Mecha).
 func uses_cannon() -> bool:
 	return Classes.info(hero.role).get("cannon", false)
 
@@ -46,7 +45,7 @@ func charge_cap() -> int:
 	return roundi(hero.atk * Classes.CHARGE_CAP)
 
 
-## The Charge one sword orb stores at chain step `chain`.
+## The Charge one attack orb stores at chain step `chain`.
 func charge_per_orb(chain: int) -> int:
 	return roundi(hero.atk * chain * Classes.CHARGE_GAIN)
 
@@ -66,16 +65,12 @@ func idle_charge(secs: float) -> void:
 	add_charge(whole)
 
 
-## Seconds between this member's own attacks (its class's, sped up by Haste),
-## or 0 if it makes none.
+## Seconds between this member's own attacks (its class's, sped up by Haste
+## and Rage), or 0 if it makes none.
 func swing_time() -> float:
 	var base: float = Classes.info(hero.role)["swing"]
-	return base / (1.0 + Skills.HASTE_PER_STACK * buffs.stacks(&"haste"))
-
-
-## Multiplier on strikes (sword orbs and swings), from Fury.
-func strike_mult() -> float:
-	return 1.0 + Skills.FURY_PER_STACK * buffs.stacks(&"fury")
+	var haste := 1.0 + Skills.HASTE_PER_STACK * buffs.stacks(&"haste")
+	return base / (haste * (1.0 + Skills.RAGE_PER_STACK * buffs.stacks(&"rage")))
 
 
 ## Multiplier on spells against `foe_buffs` (the foe's), from Echo and Chill.
@@ -92,7 +87,6 @@ func reset_for_stage() -> void:
 	flash = 0.0
 	lunge = 0.0
 	swings = 0
-	regen_acc = 0.0
 	charge = 0
 	charge_acc = 0.0
 	buffs.clear()

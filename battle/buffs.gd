@@ -1,6 +1,6 @@
 class_name Buffs
 extends RefCounted
-## Stacked, timed effects on a party member or a foe, such as Fury ×3 or a
+## Stacked, timed effects on a party member or a foe, such as Rage ×3 or a
 ## shield's HP. Adding a stack resets the timer; when it runs out, every stack
 ## goes at once. Pure data: Battle steps it on wall time.
 

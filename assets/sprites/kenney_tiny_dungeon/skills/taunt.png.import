@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjrkbr5usby41"
-path="res://.godot/imported/cover.png-b0cddd5c9ace8e5f93c16ecc82940069.ctex"
+uid="uid://brk4qpvbj6ty"
+path="res://.godot/imported/taunt.png-40d0adfc86e7e8ecae7d7e9eb9818bb7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/cover.png"
-dest_files=["res://.godot/imported/cover.png-b0cddd5c9ace8e5f93c16ecc82940069.ctex"]
+source_file="res://assets/sprites/kenney_tiny_dungeon/skills/taunt.png"
+dest_files=["res://.godot/imported/taunt.png-40d0adfc86e7e8ecae7d7e9eb9818bb7.ctex"]
 
 [params]
 

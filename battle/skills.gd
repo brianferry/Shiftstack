@@ -14,35 +14,38 @@ const TIERS: int = 2
 const BIG_CLEAR: int = 3
 
 ## Effect sizes, used by Kit and Battle and quoted in the descriptions.
-## Stacking buffs last BUFF_TIME seconds (wall time) from their latest stack.
+## Stacking buffs last BUFF_TIME seconds (wall time) from their latest stack,
+## up to a skill's "cap" (MAX_STACKS when it has none).
 const BUFF_TIME: float = 5.0
 const MAX_STACKS: int = 3
-const FURY_PER_STACK: float = 1.0  ## Strikes ×(1 + stacks).
-const ONSLAUGHT_TIME: float = 8.0  ## Fury's timer with Onslaught.
-const ONSLAUGHT_STACKS: int = 2  ## Fury stacks from a chained sword clear.
-const GUARD_STACKS: int = 2
-const GUARD_TIME: float = 10.0
-const GUARD_MULT: float = 0.5
-const RIPOSTE_MULT: int = 5
+const LONG_TIME: float = 10.0  ## Rage, Fortify, Zeal and Taunt.
+const RAGE_CAP: int = 5
+const RAGE_PER_STACK: float = 0.1  ## Swings this much faster a stack.
+const RAGE_DAMAGE_PER_STACK: float = 0.5  ## Strikes and swings this much harder a stack.
+const CLEAVE_CHANCE: float = 0.5  ## Crit chance while Rage is up.
+const CRIT_MULT: float = 2.0
+const FORTIFY_CAP: int = 5
+const FORTIFY_PER_STACK: float = 0.1  ## Of each hit taken, sent back.
+const ZEAL_CHANCE: float = 0.25
+const VOLLEY_CHANCE: float = 0.5
+const VOLLEY_MIN: int = 3
+const VOLLEY_MAX: int = 5
+const OVERFLOW_MULT: float = 1.0  ## Bubble past full, as damage.
+const REFLECT_SHARE: float = 0.5
 const CHILL_PER_STACK: float = 0.25
 const SHATTER_MULT: int = 8
 const ECHO_PER_STACK: float = 0.5
 const OVERLOAD_MULT: int = 2
-const RADIANCE_PER_STACK: float = 1.0
-const JUDGMENT_MULT: int = 6
-const JUDGMENT_BREAK: int = 4
-const AEGIS_SHARE: float = 0.2
-const AEGIS_CAP: float = 0.4
-const AEGIS_TIME: float = 8.0
-const REGEN_SHARE: float = 0.02  ## Of max HP per second, per stack.
 const HASTE_PER_STACK: float = 0.5
 const AMBUSH_MULT: int = 2
 const AMBUSH_EVERY: int = 3
-const TOXIN_BIG: int = 2  ## Toxin stacks from a clear of TOXIN_BONUS_CLEAR+ thorns.
+const TOXIN_BIG: int = 2  ## Toxin stacks from a clear of TOXIN_BONUS_CLEAR+ poison.
 const TOXIN_BONUS_CLEAR: int = 4
 const RUPTURE_CHAIN: int = 3
 const RUPTURE_MULT: float = 1.5
 const PLATING_PER_STACK: float = 0.15  ## Hits cut by this much per plate.
+const BULWARK_CAP: int = 5
+const BULWARK_TIME: float = 8.0
 const LOCK_PER_STACK: float = 0.5  ## The cannon ×(1 + this × Lock stacks).
 const BARRAGE_CHAIN: int = 3
 const BARRAGE_MULT: float = 0.5  ## The second shot, of the first.
@@ -50,53 +53,63 @@ const BARRAGE_MULT: float = 0.5  ## The second shot, of the first.
 ## Autopilot for any class ("class": ANY_CLASS).
 const TEAM: int = 2
 const ANY_CLASS: StringName = &""
-const FROSTBIND_MULT: float = 1.5  ## Frost stalls this much longer, the partner next.
+const FROSTBIND_MULT: float = 1.5  ## Stalls last this much longer, the partner next.
 const KINSHIP_SHARE: float = 0.5  ## Of a heart's heal, also given to the partner.
 const AUTOPILOT_EVERY: float = 1.5  ## Seconds between the idle board's own swaps.
 
 ## id -> {name, class (Classes id, or ANY_CLASS), branch (0 or 1: the class's
-## trees; TEAM: the Dual Mode tree),
-## tier (1-2), text, icon, hint (how to set it off, for the combat panel)}
+## trees; TEAM: the Dual Mode tree), tier (1-2), cap (most stacks; optional),
+## text, icon, hint (how to set it off, for the combat panel)}
 const SKILLS: Dictionary = {
-	&"fury":
+	&"rage":
 	{
-		"name": "Fury",
+		"name": "Rage",
 		"class": Classes.KNIGHT,
 		"branch": 0,
 		"tier": 1,
-		"text": "Each sword match adds a Fury stack (up to 3) for 5 s: strikes ×2, ×3, ×4.",
-		"icon": "fury",
-		"hint": "Fury: match swords",
+		"cap": RAGE_CAP,
+		"text":
+		(
+			"Each attack match adds Rage (up to 5, 10 s): a stack makes strikes and swings"
+			+ " 50% harder and swings 10% faster."
+		),
+		"icon": "rage",
+		"hint": "Rage: match attacks",
 	},
-	&"onslaught":
+	&"cleave":
 	{
-		"name": "Onslaught",
+		"name": "Cleave",
 		"class": Classes.KNIGHT,
 		"branch": 0,
 		"tier": 2,
-		"text": "Fury lasts 8 s, and a sword match in a chain adds 2 stacks.",
-		"icon": "onslaught",
-		"hint": "Onslaught: chain swords for 2 stacks",
+		"text": "While Rage is up, strikes and swings have a 50% chance to crit (×2).",
+		"icon": "cleave",
+		"hint": "Cleave: crits while enraged",
 	},
-	&"shield_up":
+	&"fortify":
 	{
-		"name": "Shield Up",
+		"name": "Fortify",
 		"class": Classes.KNIGHT,
 		"branch": 1,
 		"tier": 1,
-		"text": "A heart match raises a guard that halves the next 2 hits.",
-		"icon": "shield_up",
-		"hint": "Shield Up: match hearts",
+		"cap": FORTIFY_CAP,
+		"text":
+		(
+			"Each shield match adds Fortify (up to 5, 10 s): each stack sends 10% of"
+			+ " every hit taken back to the foe."
+		),
+		"icon": "fortify",
+		"hint": "Fortify: match shields",
 	},
-	&"riposte":
+	&"tower":
 	{
-		"name": "Riposte",
+		"name": "Tower",
 		"class": Classes.KNIGHT,
 		"branch": 1,
 		"tier": 2,
-		"text": "A counter strikes back for 5× ATK and adds a Fury stack.",
-		"icon": "riposte",
-		"hint": "Riposte: counter a heavy hit",
+		"text": "While Fortified, every heal restarts Fortify's timer.",
+		"icon": "tower",
+		"hint": "Tower: heal while Fortified",
 	},
 	&"chill":
 	{
@@ -104,9 +117,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.MAGE,
 		"branch": 0,
 		"tier": 1,
-		"text": "A frost match chills the foe (up to 3 stacks, 5 s): spells +25% per stack.",
+		"text": "A freeze match chills the foe (up to 3 stacks, 5 s): spells +25% per stack.",
 		"icon": "chill",
-		"hint": "Chill: match frost",
+		"hint": "Chill: match freeze",
 	},
 	&"shatter":
 	{
@@ -134,49 +147,50 @@ const SKILLS: Dictionary = {
 		"class": Classes.MAGE,
 		"branch": 1,
 		"tier": 2,
-		"text": "At 3 Echo stacks, frost and thorn matches cast twice.",
+		"text": "At 3 Echo stacks, freeze matches cast twice.",
 		"icon": "overload",
-		"hint": "Overload: spells at 3 Echo",
+		"hint": "Overload: freeze at 3 Echo",
 	},
-	&"radiance":
+	&"zeal":
 	{
-		"name": "Radiance",
+		"name": "Zeal",
 		"class": Classes.HEALER,
 		"branch": 0,
 		"tier": 1,
-		"text": "A heart match adds Radiance (up to 3, 5 s): hearts also smite, +100% a stack.",
-		"icon": "radiance",
-		"hint": "Radiance: match hearts",
+		"text":
+		"An attack match gives Zeal for 10 s: each attack orb has a 25% chance to strike again.",
+		"icon": "zeal",
+		"hint": "Zeal: match attacks",
 	},
-	&"judgment":
+	&"volley":
 	{
-		"name": "Judgment",
+		"name": "Volley",
 		"class": Classes.HEALER,
 		"branch": 0,
 		"tier": 2,
-		"text": "A chain at 3 Radiance spends it: 6× MAG and 4 points of the foe's Break gauge.",
-		"icon": "judgment",
-		"hint": "Judgment: chain at 3 Radiance",
+		"text": "An attack match has a 50% chance to strike 3 to 5 times an orb instead of once.",
+		"icon": "volley",
+		"hint": "Volley: match attacks",
 	},
-	&"aegis":
+	&"overflow":
 	{
-		"name": "Aegis",
+		"name": "Overflow",
 		"class": Classes.HEALER,
 		"branch": 1,
 		"tier": 1,
-		"text": "A heart match gives a shield of 20% max HP for 8 s (up to 40%).",
-		"icon": "aegis",
-		"hint": "Aegis: match hearts",
+		"text": "With your Bubble full, more Bubble is dealt to the foe as damage.",
+		"icon": "overflow",
+		"hint": "Overflow: match crosses at a full Bubble",
 	},
-	&"renewal":
+	&"reflect":
 	{
-		"name": "Renewal",
+		"name": "Reflect",
 		"class": Classes.HEALER,
 		"branch": 1,
 		"tier": 2,
-		"text": "Each chain step adds Regen (up to 3, 5 s): heal 2% max HP a second per stack.",
-		"icon": "renewal",
-		"hint": "Renewal: make chains",
+		"text": "While your Bubble is up, half of each hit taken goes back to the foe.",
+		"icon": "reflect",
+		"hint": "Reflect: keep a Bubble up",
 	},
 	&"haste":
 	{
@@ -184,9 +198,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.ROGUE,
 		"branch": 0,
 		"tier": 1,
-		"text": "A sword match adds Haste (up to 3, 5 s): swings 50% faster per stack.",
+		"text": "An attack match adds Haste (up to 3, 5 s): swings 50% faster per stack.",
 		"icon": "haste",
-		"hint": "Haste: match swords",
+		"hint": "Haste: match attacks",
 	},
 	&"ambush":
 	{
@@ -194,9 +208,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.ROGUE,
 		"branch": 0,
 		"tier": 2,
-		"text": "Swings on a staggered or frozen foe deal double. At 3 Haste, every 3rd does too.",
+		"text": "Swings on a staggered or stalled foe deal double. At 3 Haste, every 3rd does too.",
 		"icon": "ambush",
-		"hint": "Ambush: hit a stunned foe",
+		"hint": "Ambush: swing at a stalled foe",
 	},
 	&"toxin":
 	{
@@ -204,9 +218,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.ROGUE,
 		"branch": 1,
 		"tier": 1,
-		"text": "Thorn clears stack poison up to 3 times (a 4+ clear adds 2). Ticks × stacks.",
+		"text": "Poison clears stack poison up to 3 times (a 4+ clear adds 2). Ticks × stacks.",
 		"icon": "toxin",
-		"hint": "Toxin: match thorns",
+		"hint": "Toxin: match poison",
 	},
 	&"rupture":
 	{
@@ -216,17 +230,17 @@ const SKILLS: Dictionary = {
 		"tier": 2,
 		"text": "A chain of 3+ bursts the poison: all its damage at once, ×1.5.",
 		"icon": "rupture",
-		"hint": "Rupture: chain ×3 on poison",
+		"hint": "Rupture: chain ×3 on a poisoned foe",
 	},
-	&"plating":
+	&"bulwark":
 	{
-		"name": "Plating",
+		"name": "Bulwark",
 		"class": Classes.MECHA,
 		"branch": 0,
 		"tier": 1,
-		"text": "Each heart match adds a plate (up to 3) for 5 s: each cuts hits by 15%.",
-		"icon": "plating",
-		"hint": "Plating: match hearts",
+		"text": "Plating lasts 8 s and stacks up to 5 plates.",
+		"icon": "bulwark",
+		"hint": "Bulwark: match plates",
 	},
 	&"reactor":
 	{
@@ -234,9 +248,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.MECHA,
 		"branch": 0,
 		"tier": 2,
-		"text": "Frost orbs charge the cannon too, as much as sword orbs.",
+		"text": "Plate orbs charge the cannon too, as much as attack orbs.",
 		"icon": "reactor",
-		"hint": "Reactor: match frost to charge",
+		"hint": "Reactor: match plates to charge",
 	},
 	&"lock_on":
 	{
@@ -244,9 +258,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.MECHA,
 		"branch": 1,
 		"tier": 1,
-		"text": "Each thorn match adds a Lock (up to 3) for 5 s: the cannon ×1.5, ×2, ×2.5.",
+		"text": "Each charge match adds a Lock (up to 3) for 5 s: the cannon ×1.5, ×2, ×2.5.",
 		"icon": "lock_on",
-		"hint": "Lock-on: match thorns",
+		"hint": "Lock-on: match charge",
 	},
 	&"barrage":
 	{
@@ -258,16 +272,16 @@ const SKILLS: Dictionary = {
 		"icon": "barrage",
 		"hint": "Barrage: chain ×3",
 	},
-	&"cover":
+	&"taunt":
 	{
-		"name": "Cover",
+		"name": "Taunt",
 		"class": Classes.KNIGHT,
 		"branch": TEAM,
 		"tier": 1,
 		"text":
-		"Each heart match adds Cover for 5 s: the next heavy hit on your partner drops no garbage.",
-		"icon": "cover",
-		"hint": "Cover: match hearts",
+		"A shield match taunts the foe: its next hit (and garbage) comes to you, not your partner.",
+		"icon": "taunt",
+		"hint": "Taunt: match shields",
 	},
 	&"frostbind":
 	{
@@ -275,9 +289,9 @@ const SKILLS: Dictionary = {
 		"class": Classes.MAGE,
 		"branch": TEAM,
 		"tier": 1,
-		"text": "Frost orbs stall the foe 50% longer while its next hit is aimed at your partner.",
+		"text": "Your stalls last 50% longer while the foe's next hit is aimed at your partner.",
 		"icon": "frostbind",
-		"hint": "Frostbind: frost while your partner is next",
+		"hint": "Frostbind: potions while your partner is next",
 	},
 	&"kinship":
 	{
@@ -362,6 +376,11 @@ static func belongs(role: StringName, id: Variant) -> bool:
 		return false
 	var s: Dictionary = SKILLS[sid]
 	return at(role, s["branch"], s["tier"]) == sid
+
+
+## The most stacks skill `id`'s buff holds.
+static func cap(id: StringName) -> int:
+	return SKILLS.get(id, {}).get("cap", MAX_STACKS)
 
 
 static func can_learn(hero: Hero, id: StringName) -> bool:

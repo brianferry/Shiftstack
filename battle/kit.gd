@@ -1,112 +1,229 @@
 class_name Kit
 extends RefCounted
-## What each class's skills do when something happens: a clear, a counter, a
-## swing, a hit taken. Each rule changes the member's or the foe's buffs and
-## returns effects for Battle to carry out and show. Pure: no scene, so every
-## skill has a unit test (tests/unit/test_kit.gd).
+## What each class's tiles and skills do: on a clear, on each orb of its
+## Defense and Special tiles, on a counter, a swing, a hit taken. Each rule
+## changes the member's or the foe's buffs and returns effects for Battle to
+## carry out and show. Pure: no scene, so every rule has a unit test
+## (tests/unit/test_kit.gd). Chance rules take Battle's seeded Dice.
 ##
 ## Effects: {say: text} pops a word over the member; {burst: amount, kind}
-## hits the foe at once; {break_fill: points} fills its Break gauge; {cast:
-## kind, mult} multiplies this clear's orbs of that kind; {strike: amount} is
-## a sword hit (Fury applies).
+## hits the foe at once; {hit: amount, kind} is a spell or Bash hit (Battle
+## adds the foe's weakness); {break_fill: points} fills its Break gauge;
+## {cast: kind, mult} multiplies this clear's orbs of that kind; {strike:
+## amount} is an attack hit (crits apply); {stall: s} stops the foe's attack
+## clock; {poison: s} poisons it; {charge: amount} charges the cannon.
 ##
 ## The Mecha's cannon is in cannon(): Battle fires it when a chain's orbs
 ## have all landed, and by itself when the Charge is full.
 
 const POISON_TIME: float = 6.0  ## Toxin stacks last as long as poison can.
+## The class guards (Defense tiles). Shield and Bubble soak HP: each orb adds
+## this share of max HP × chain, up to the cap's share.
+const SHIELD_PER_ORB: float = 0.01
+const SHIELD_CAP: float = 0.4
+const BUBBLE_PER_ORB: float = 0.04
+const BUBBLE_CAP: float = 0.3
+const WARD_TIME: float = 10.0
+const EVADE_PER_ORB: int = 10  ## Percent to dodge the next hit, per orb × chain.
+const EVADE_CAP: int = 50
+const EVADE_TIME: float = 8.0
+const STALL_PER_ORB: float = 0.5  ## Potion: seconds the foe's clock stops.
+const PLATES_TIME: float = 5.0
+## The signatures (Special tiles), on MAG (Bash: ATK) × chain.
+const BASH_MULT: float = 2.5
+const BASH_STALL: float = 0.25  ## Seconds a Bash orb stuns the foe's clock.
+const SMITE_MULT: float = 3.0
+const POISON_HIT_MULT: float = 2.0
+const POISON_PER_ORB: float = 1.0  ## Seconds of poison.
+const FREEZE_MULT: float = 1.5
+const FREEZE_STALL: float = 0.25
+const CHARGE_MULT: float = 3.0  ## A charge orb stores this much of an attack orb's.
 
 
 ## A clear by member `m`: `kinds` is {tile kind: tiles of it}, `chain` the
 ## chain step (1 for a plain clear). `foe` may be null (nothing to fight).
 static func on_clear(
-	m: PartyMember, kinds: Dictionary, chain: int, foe: Enemy
+	m: PartyMember, kinds: Dictionary, chain: int, foe: Enemy, dice: Dice = null
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var swords: int = kinds.get(StackBoard.Kind.SWORD, 0)
-	var hearts: int = kinds.get(StackBoard.Kind.HEART, 0)
-	var frost: int = kinds.get(StackBoard.Kind.FROST, 0)
-	var thorns: int = kinds.get(StackBoard.Kind.LEAF, 0)
+	var attacks: int = kinds.get(StackBoard.Kind.ATTACK, 0)
+	var guards: int = kinds.get(StackBoard.Kind.DEFENSE, 0)
+	var specials: int = kinds.get(StackBoard.Kind.SPECIAL, 0)
 	var big := Skills.BIG_CLEAR
 	var chained := chain >= 2
 	var b := m.buffs
+	var role := m.hero.role
 	# Knight
-	if m.has(&"fury") and swords >= big:
-		var n := Skills.ONSLAUGHT_STACKS if m.has(&"onslaught") and chained else 1
-		_stack(out, b, &"fury", "FURY", fury_time(m), n)
-	if m.has(&"shield_up") and hearts >= big:
-		b.add(&"guard", Skills.GUARD_STACKS, Skills.GUARD_TIME, Skills.GUARD_STACKS)
-		out.append({"say": "GUARD"})
+	if role == Classes.KNIGHT and specials >= big:
+		out.append({"break_fill": 1})  # Bash: each match knocks the foe off balance.
+	if m.has(&"rage") and attacks >= big:
+		_stack(out, b, &"rage", "RAGE", Skills.LONG_TIME)
+	if m.has(&"fortify") and guards >= big:
+		_stack(out, b, &"fortify", "FORTIFY", Skills.LONG_TIME)
+	if m.has(&"taunt") and guards >= big:
+		b.add(&"taunt", 1, Skills.LONG_TIME)
+		out.append({"say": "TAUNT"})
 	# Mage
 	if foe != null and m.has(&"shatter") and chained:
 		if foe.buffs.stacks(&"chill") >= Skills.MAX_STACKS:
 			foe.buffs.remove(&"chill")
-			out.append({"burst": m.hero.mag * Skills.SHATTER_MULT, "kind": StackBoard.Kind.FROST})
+			out.append({"burst": m.hero.mag * Skills.SHATTER_MULT, "kind": StackBoard.Kind.SPECIAL})
 			out.append({"say": "SHATTER!"})
-	if foe != null and m.has(&"chill") and frost >= big:
+	if foe != null and m.has(&"chill") and specials >= big:
 		var n := foe.buffs.add(&"chill", Skills.MAX_STACKS, Skills.BUFF_TIME)
 		out.append({"say": "CHILL ×%d" % n})
 	if m.has(&"echo") and chained:
 		_stack(out, b, &"echo", "ECHO")
-	if m.has(&"overload") and b.stacks(&"echo") >= Skills.MAX_STACKS:
-		var cast := false
-		for kind: int in [StackBoard.Kind.FROST, StackBoard.Kind.LEAF]:
-			if kinds.get(kind, 0) >= big:
-				out.append({"cast": kind, "mult": Skills.OVERLOAD_MULT})
-				cast = true
-		if cast:
-			out.append({"say": "OVERLOAD!"})
+	if m.has(&"overload") and b.stacks(&"echo") >= Skills.MAX_STACKS and specials >= big:
+		out.append({"cast": StackBoard.Kind.SPECIAL, "mult": Skills.OVERLOAD_MULT})
+		out.append({"say": "OVERLOAD!"})
 	# Healer
-	if foe != null and m.has(&"judgment") and chained:
-		if b.stacks(&"radiance") >= Skills.MAX_STACKS:
-			b.remove(&"radiance")
-			out.append({"burst": m.hero.mag * Skills.JUDGMENT_MULT, "kind": StackBoard.Kind.HEART})
-			out.append({"break_fill": Skills.JUDGMENT_BREAK})
-			out.append({"say": "JUDGMENT!"})
-	if m.has(&"radiance") and hearts >= big:
-		_stack(out, b, &"radiance", "RADIANCE")
-	if m.has(&"aegis") and hearts >= big:
-		var cap := roundi(m.hero.max_hp * Skills.AEGIS_CAP)
-		b.add(&"aegis", cap, Skills.AEGIS_TIME, roundi(m.hero.max_hp * Skills.AEGIS_SHARE))
-		out.append({"say": "AEGIS"})
-	if m.has(&"renewal") and chained:
-		_stack(out, b, &"regen", "REGEN")
+	if m.has(&"zeal") and attacks >= big:
+		b.add(&"zeal", 1, Skills.LONG_TIME)
+		out.append({"say": "ZEAL"})
+	if m.has(&"volley") and attacks >= big and _roll(dice, Skills.VOLLEY_CHANCE):
+		var n := (
+			Skills.VOLLEY_MIN
+			if dice == null
+			else dice.between(Skills.VOLLEY_MIN, Skills.VOLLEY_MAX)
+		)
+		out.append({"cast": StackBoard.Kind.ATTACK, "mult": n})
+		out.append({"say": "VOLLEY ×%d" % n})
 	# Rogue
-	if m.has(&"haste") and swords >= big:
+	if m.has(&"haste") and attacks >= big:
 		_stack(out, b, &"haste", "HASTE")
 	if foe != null and m.has(&"rupture") and chain >= Skills.RUPTURE_CHAIN and foe.poison > 0.0:
-		out.append({"burst": rupture_damage(m, foe), "kind": StackBoard.Kind.LEAF})
+		out.append({"burst": rupture_damage(m, foe), "kind": StackBoard.Kind.SPECIAL})
 		out.append({"say": "RUPTURE!"})
 		foe.poison = 0.0
 		foe.buffs.remove(&"toxin")
-	elif foe != null and m.has(&"toxin") and thorns > 0:
-		var add := Skills.TOXIN_BIG if thorns >= Skills.TOXIN_BONUS_CLEAR else 1
+	elif foe != null and m.has(&"toxin") and specials > 0:
+		var add := Skills.TOXIN_BIG if specials >= Skills.TOXIN_BONUS_CLEAR else 1
 		var n := foe.buffs.add(&"toxin", Skills.MAX_STACKS, POISON_TIME, add)
 		out.append({"say": "TOXIN ×%d" % n})
-	# Mecha
-	if m.has(&"plating") and hearts >= big:
-		_stack(out, b, &"plating", "PLATING")
-	if m.has(&"lock_on") and thorns >= big:
+	# Mecha: Plating is its guard, a plate a match.
+	if role == Classes.MECHA and guards >= big:
+		var bulwark := m.has(&"bulwark")
+		var cap := Skills.BULWARK_CAP if bulwark else Skills.MAX_STACKS
+		_stack(
+			out, b, &"plating", "PLATING", Skills.BULWARK_TIME if bulwark else PLATES_TIME, 1, cap
+		)
+	if m.has(&"lock_on") and specials >= big:
 		_stack(out, b, &"lock", "LOCK")
-	# Team (Dual Mode)
-	if m.has(&"cover") and hearts >= big:
-		b.add(&"cover", 1, Skills.BUFF_TIME)
-		out.append({"say": "COVER"})
 	return out
 
 
-## Whether member `m`'s Cover takes a heavy hit's garbage off its partner,
-## spending it.
-static func cover_partner(m: PartyMember) -> bool:
-	if not m.buffs.has(&"cover"):
+## One orb of member `m`'s Defense or Special tile at chain step `chain`, cast
+## `mult` times: the class's guard or signature. `partner_next` is true when
+## the foe's next hit is aimed at the partner (Frostbind).
+static func on_orb(
+	m: PartyMember, kind: int, chain: int, mult: int = 1, partner_next: bool = false
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var h := m.hero
+	var stall := Skills.FROSTBIND_MULT if m.has(&"frostbind") and partner_next else 1.0
+	if kind == StackBoard.Kind.DEFENSE:
+		match h.role:
+			Classes.KNIGHT:
+				out.append_array(_ward(m, SHIELD_PER_ORB, SHIELD_CAP, chain * mult, "SHIELD"))
+			Classes.HEALER:
+				out.append_array(_ward(m, BUBBLE_PER_ORB, BUBBLE_CAP, chain * mult, "BUBBLE"))
+			Classes.ROGUE:
+				var n := m.buffs.add(&"dodge", EVADE_CAP, EVADE_TIME, EVADE_PER_ORB * chain * mult)
+				out.append({"say": "EVADE %d%%" % n})
+			Classes.MAGE:
+				out.append({"stall": STALL_PER_ORB * mult * stall})
+			Classes.MECHA:
+				if m.has(&"reactor"):
+					out.append({"charge": m.charge_per_orb(chain) * mult})
+	elif kind == StackBoard.Kind.SPECIAL:
+		var spell := h.mag * chain * mult
+		match h.role:
+			Classes.KNIGHT:
+				out.append({"hit": roundi(h.atk * chain * mult * BASH_MULT), "kind": kind})
+				out.append({"stall": BASH_STALL * mult})
+			Classes.HEALER:
+				out.append({"hit": roundi(spell * SMITE_MULT), "kind": kind})
+			Classes.ROGUE:
+				out.append({"hit": roundi(spell * POISON_HIT_MULT), "kind": kind})
+				out.append({"poison": POISON_PER_ORB * mult})
+			Classes.MAGE:
+				out.append({"hit": roundi(spell * FREEZE_MULT), "kind": kind})
+				out.append({"stall": FREEZE_STALL * mult * stall})
+			Classes.MECHA:
+				out.append({"charge": roundi(m.charge_per_orb(chain) * mult * CHARGE_MULT)})
+	return out
+
+
+## Adds `orbs` orbs' worth of Shield or Bubble (a share of max HP each) to
+## member `m`, up to its cap. With Overflow, what spills over hits the foe.
+static func _ward(
+	m: PartyMember, per_orb: float, cap_share: float, orbs: int, word: String
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var cap := roundi(m.hero.max_hp * cap_share)
+	var add := maxi(1, roundi(m.hero.max_hp * per_orb * orbs))
+	var before := m.buffs.stacks(&"ward")
+	var now := m.buffs.add(&"ward", cap, WARD_TIME, add)
+	var spill := add - (now - before)
+	if spill > 0 and m.has(&"overflow"):
+		out.append({"burst": roundi(spill * Skills.OVERFLOW_MULT), "kind": StackBoard.Kind.DEFENSE})
+		out.append({"say": "OVERFLOW"})
+	else:
+		out.append({"say": "%s %d" % [word, now]})
+	return out
+
+
+## Whether an attack orb of member `m` strikes once more (Zeal).
+static func zeal_procs(m: PartyMember, dice: Dice) -> bool:
+	return m.buffs.has(&"zeal") and _roll(dice, Skills.ZEAL_CHANCE)
+
+
+## Rage's multiplier on member `m`'s strikes and swings (1 with no Rage).
+static func rage_mult(m: PartyMember) -> float:
+	return 1.0 + Skills.RAGE_DAMAGE_PER_STACK * m.buffs.stacks(&"rage")
+
+
+## The multiplier on one of member `m`'s strikes or swings: ×2 on a crit
+## (Cleave: 50% while Rage is up), else 1.
+static func crit_mult(m: PartyMember, dice: Dice) -> float:
+	if not m.has(&"cleave") or not m.buffs.has(&"rage"):
+		return 1.0
+	return Skills.CRIT_MULT if _roll(dice, Skills.CLEAVE_CHANCE) else 1.0
+
+
+## Whether member `m` dodges the hit now landing (Evade). The dodge chance is
+## spent either way.
+static func dodges(m: PartyMember, dice: Dice) -> bool:
+	var pct := m.buffs.stacks(&"dodge")
+	if pct <= 0:
 		return false
-	m.buffs.remove(&"cover")
+	m.buffs.remove(&"dodge")
+	return _roll(dice, pct / 100.0)
+
+
+## How much of a hit of `amount` on member `m` goes back to the foe: Fortify
+## (10% a stack) and, with a Bubble up, Reflect (half).
+static func reflected(m: PartyMember, amount: int) -> int:
+	var share := Skills.FORTIFY_PER_STACK * m.buffs.stacks(&"fortify")
+	if m.has(&"reflect") and m.buffs.has(&"ward"):
+		share += Skills.REFLECT_SHARE
+	return roundi(amount * share)
+
+
+## Member `m` healed: with Tower, Fortify's timer starts again.
+static func on_heal(m: PartyMember) -> void:
+	if m.has(&"tower") and m.buffs.has(&"fortify"):
+		m.buffs.add(&"fortify", Skills.FORTIFY_CAP, Skills.LONG_TIME, 0)
+
+
+## Whether member `m`'s Taunt takes the foe's next hit off its partner,
+## spending it.
+static func taunts(m: PartyMember) -> bool:
+	if not m.buffs.has(&"taunt"):
+		return false
+	m.buffs.remove(&"taunt")
 	return true
-
-
-## How much longer member `m`'s frost stalls the foe: with Frostbind, more
-## while the foe's next hit is aimed at the partner.
-static func frost_mult(m: PartyMember, partner_next: bool) -> float:
-	return Skills.FROSTBIND_MULT if m.has(&"frostbind") and partner_next else 1.0
 
 
 ## What member `m`'s heal of `amount` also gives the partner (Kinship).
@@ -137,35 +254,20 @@ static func cannon(m: PartyMember, chain: int) -> Array[Dictionary]:
 	var shot := roundi(m.charge * Classes.cannon_mult(chain) * lock)
 	m.charge = 0
 	m.buffs.remove(&"lock")
-	out.append({"burst": shot, "kind": StackBoard.Kind.SWORD})
+	out.append({"burst": shot, "kind": StackBoard.Kind.ATTACK})
 	out.append({"say": "CANNON!"})
 	if m.has(&"barrage") and chain >= Skills.BARRAGE_CHAIN:
-		out.append({"burst": roundi(shot * Skills.BARRAGE_MULT), "kind": StackBoard.Kind.SWORD})
+		out.append({"burst": roundi(shot * Skills.BARRAGE_MULT), "kind": StackBoard.Kind.ATTACK})
 		out.append({"say": "BARRAGE!"})
 	return out
 
 
-## Member `m` countered a heavy hit.
-static func on_counter(m: PartyMember) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if m.has(&"riposte"):
-		out.append({"say": "RIPOSTE!"})
-		out.append({"strike": m.hero.atk * Skills.RIPOSTE_MULT})
-		_stack(out, m.buffs, &"fury", "FURY", fury_time(m))
-	return out
-
-
-## How long member `m`'s Fury stacks last: longer with Onslaught.
-static func fury_time(m: PartyMember) -> float:
-	return Skills.ONSLAUGHT_TIME if m.has(&"onslaught") else Skills.BUFF_TIME
-
-
 ## Damage of member `m`'s own attack on `foe`, counting it as a swing (for
-## Ambush's every-3rd). A Mage's is a bolt of MAG; Fury doubles and more.
-static func swing_damage(m: PartyMember, foe: Enemy) -> int:
+## Ambush's every-3rd). A Mage's is a bolt of MAG. Cleave's crits (dice) apply.
+static func swing_damage(m: PartyMember, foe: Enemy, dice: Dice = null) -> int:
 	m.swings += 1
 	var bolt: bool = Classes.info(m.hero.role)["bolt"]
-	var dmg := float(m.hero.mag if bolt else m.hero.atk) * m.strike_mult()
+	var dmg := float(m.hero.mag if bolt else m.hero.atk) * rage_mult(m) * crit_mult(m, dice)
 	if m.has(&"ambush") and foe != null:
 		var opening := foe.stagger > 0.0 or foe.frost > 0.0
 		var rhythm := (
@@ -176,15 +278,13 @@ static func swing_damage(m: PartyMember, foe: Enemy) -> int:
 	return roundi(dmg)
 
 
-## How much of a hit of `amount` gets past member `m`'s Plating, Guard and
-## Aegis. Plates cut every hit while they last; Guard halves one hit per
-## stack and Aegis soaks HP, both used up.
+## How much of a hit of `amount` gets past member `m`'s Plating and its
+## Shield or Bubble. Plates cut every hit while they last; the Shield or
+## Bubble soaks HP and is used up.
 static func absorb(m: PartyMember, amount: int) -> int:
 	var plates := m.buffs.stacks(&"plating")
 	var left := roundi(amount * (1.0 - Skills.PLATING_PER_STACK * plates))
-	if m.buffs.consume(&"guard") > 0:
-		left = roundi(left * Skills.GUARD_MULT)
-	left -= m.buffs.consume(&"aegis", left)
+	left -= m.buffs.consume(&"ward", left)
 	return maxi(0, left)
 
 
@@ -206,7 +306,14 @@ static func _stack(
 	id: StringName,
 	word: String,
 	secs: float = Skills.BUFF_TIME,
-	n: int = 1
+	n: int = 1,
+	cap: int = -1
 ) -> void:
-	var now := b.add(id, Skills.MAX_STACKS, secs, n)
+	var now := b.add(id, cap if cap > 0 else Skills.cap(id), secs, n)
 	out.append({"say": "%s ×%d" % [word, now]})
+
+
+## True with chance `p` (0..1), from `dice`; with no dice (a test that doesn't
+## care), never.
+static func _roll(dice: Dice, p: float) -> bool:
+	return dice != null and dice.roll() < p

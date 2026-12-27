@@ -17,7 +17,7 @@ const STAGE_TIME_LIMIT: float = 300.0
 ## a human run should land near five minutes.
 const MAX_TRIES: int = 3
 ## The bot clears some seeds fast: at 125% the baseline runs took 122–246 s,
-## and with skills on any match a run that keeps Fury up took 98 s.
+## and with skills on any match a run that kept the old Fury up took 98 s.
 const RUN_MIN_SECONDS: float = 90.0
 const RUN_MAX_SECONDS: float = 300.0
 const MIN_FINAL_LEVEL: int = 10

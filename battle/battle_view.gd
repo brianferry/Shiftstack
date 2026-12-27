@@ -8,19 +8,22 @@ const MIN_TEXT_SIZE: int = 14  ## No drawn text is smaller.
 const CARD_TEXT_SIZE: int = 16
 const SMALL_TEXT_SIZE: int = 14
 const BUFF_COLOR := Color("#ffe066")
-## Buff id -> its word in the member's status line. Aegis shows its HP.
+## Buff id -> its word in the member's status line. A ward shows its HP.
 const BUFF_WORDS: Dictionary = {
-	&"fury": "FURY",
-	&"guard": "GUARD",
-	&"echo": "ECHO",
-	&"radiance": "RADIANCE",
-	&"aegis": "AEGIS",
-	&"regen": "REGEN",
-	&"haste": "HASTE",
+	&"ward": "",  # The class's own word: SHIELD or BUBBLE.
+	&"dodge": "EVADE",
 	&"plating": "PLATING",
+	&"rage": "RAGE",
+	&"fortify": "FORTIFY",
+	&"zeal": "ZEAL",
+	&"taunt": "TAUNT",
+	&"echo": "ECHO",
+	&"haste": "HASTE",
 	&"lock": "LOCK",
-	&"cover": "COVER",
 }
+## Buffs shown by their amount ("SHIELD 12", "EVADE 30%"), or with no count.
+const AMOUNT_BUFFS: Array[StringName] = [&"ward", &"dodge"]
+const SINGLE_BUFFS: Array[StringName] = [&"zeal", &"taunt"]
 ## The Mecha's charge ring: steady, its size and opacity following Charge.
 const CHARGE_COLOR := Color("#9fd8ff")
 
@@ -92,7 +95,8 @@ static func _draw_effects(canvas: Battle) -> void:
 		var p := canvas._orb_point(o, o["t"])
 		canvas.draw_circle(p, 15 + grow, Color(c, 0.3))
 		canvas.draw_circle(p, 10 + grow, c.lightened(0.15))
-		TileArt.draw_glyph(canvas, o["kind"], p, 0.5 + grow / 20.0, c.darkened(0.6))
+		var glyphs := Classes.glyphs(canvas.party[o.get("slot", 0)].hero.role)
+		TileArt.draw_glyph(canvas, glyphs[o["kind"]], p, 0.5 + grow / 20.0, c.darkened(0.6))
 
 	for f in canvas._floats:
 		var a: float = clampf(f["t"] / 0.3, 0.0, 1.0)
@@ -151,7 +155,7 @@ static func _draw_member(canvas: Battle, m: PartyMember) -> void:
 		canvas.draw_arc(at, 6 + 10 * frac, 0, TAU, 24, Color(CHARGE_COLOR, 0.4 + 0.5 * frac), 3)
 
 
-## The member's buffs as words with a timer bar under each ("FURY ×3"),
+## The member's buffs as words with a timer bar under each ("RAGE ×3"),
 ## centred on `at`: never shown by color alone.
 static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 	var words: Array[String] = []
@@ -161,10 +165,14 @@ static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 			continue
 		var n := m.buffs.stacks(id)
 		var w: String = BUFF_WORDS[id]
-		if id == &"cover":
-			words.append(w)  # One block, no count.
+		if id == &"ward":
+			w = Classes.tile_word(m.hero.role, StackBoard.Kind.DEFENSE).to_upper()
+		if id in SINGLE_BUFFS:
+			words.append(w)
+		elif id == &"dodge":
+			words.append("%s %d%%" % [w, n])
 		else:
-			words.append("%s %d" % [w, n] if id in [&"aegis", &"guard"] else "%s ×%d" % [w, n])
+			words.append("%s %d" % [w, n] if id in AMOUNT_BUFFS else "%s ×%d" % [w, n])
 		ids.append(id)
 	if words.is_empty():
 		return
@@ -185,6 +193,19 @@ static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 		x += widths[i] + gap
 
 
+## The roles whose glyph for tile `kind` to show for a foe's weakness: one
+## per party member, but one only when their glyphs are the same.
+static func weak_roles(party: Array[PartyMember], kind: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var seen: Array[StringName] = []
+	for m in party:
+		var glyph: StringName = Classes.glyphs(m.hero.role)[kind]
+		if not seen.has(glyph):
+			seen.append(glyph)
+			out.append(m.hero.role)
+	return out
+
+
 static func _draw_enemy(canvas: Battle, e: Enemy) -> void:
 	var ground_y := Battle.GROUND_Y
 	var a := 1.0
@@ -201,8 +222,9 @@ static func _draw_enemy(canvas: Battle, e: Enemy) -> void:
 	elif e.frost > 0.0:
 		tint = Color(0.7, 0.9, 1.4, a)
 	var party := canvas.party
-	var target := party[mini(e.target, party.size() - 1)]
-	var window := canvas.counter_window(e.target) if e.next_is_heavy() else Battle.WINDUP_TIME
+	var aim := mini(canvas.aimed_at(), party.size() - 1)
+	var target := party[aim]
+	var window := canvas.counter_window(aim) if e.next_is_heavy() else Battle.WINDUP_TIME
 	var windup := (
 		e.every - e.clock < window
 		and e.frost <= 0.0
@@ -251,9 +273,12 @@ static func _draw_card(canvas: Battle, e: Enemy, left: float, target: PartyMembe
 	elif heavy:
 		text(canvas, Vector2(left + 114, top + 28), "!", 18, Color("#ff5b5b"))
 	var wc := Vector2(left + 11, top + 50)
-	canvas.draw_circle(wc, 11, Color(0, 0, 0, 0.6))
-	TileArt.draw_glyph(canvas, e.weak, wc, 0.6, StackBoard.PALETTE[e.weak].lightened(0.2))
-	text(canvas, wc + Vector2(16, 5), "weak", SMALL_TEXT_SIZE, Color.WHITE)
+	for role in weak_roles(canvas.party, e.weak):  # Each hero's own symbol for it.
+		var glyph: StringName = Classes.glyphs(role)[e.weak]
+		canvas.draw_circle(wc, 11, Color(0, 0, 0, 0.6))
+		TileArt.draw_glyph(canvas, glyph, wc, 0.6, StackBoard.PALETTE[e.weak].lightened(0.2))
+		wc.x += 24
+	text(canvas, wc + Vector2(-8, 5), "weak", SMALL_TEXT_SIZE, Color.WHITE)
 	var status: PackedStringArray = []
 	if e.poison > 0.0:
 		var toxin := e.buffs.stacks(&"toxin")

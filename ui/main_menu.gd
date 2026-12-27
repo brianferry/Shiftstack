@@ -31,8 +31,8 @@ const TIPS: Dictionary = {
 ## Main menu blurb; the last line names the current keys.
 const MENU_HINT: String = (
 	"Swap tiles to make lines of 3+. Every cleared tile\n"
-	+ "flies down to your hero: swords strike, hearts heal,\n"
-	+ "frost and thorn cast spells, stars give EXP.\n"
+	+ "flies down to your hero: red strikes, pink heals,\n"
+	+ "blue guards, yellow is your special, stars give EXP.\n"
 	+ "Beat four areas of foes. Every 5 levels, learn a skill.\n"
 	+ "%s"
 )

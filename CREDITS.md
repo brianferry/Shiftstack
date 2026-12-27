@@ -43,27 +43,27 @@ Skill tree icons, in `skills/`:
 
 | File | Original tile | Skill |
 |---|---|---|
-| `fury.png` | tile_0107 | Fury (Knight) |
-| `onslaught.png` | tile_0118 | Onslaught (Knight) |
-| `shield_up.png` | tile_0102 | Shield Up (Knight) |
-| `riposte.png` | tile_0106 | Riposte (Knight) |
+| `rage.png` | tile_0107 | Rage (Knight) |
+| `cleave.png` | tile_0118 | Cleave (Knight) |
+| `fortify.png` | tile_0102 | Fortify (Knight) |
+| `tower.png` | tile_0106 | Tower (Knight) |
 | `chill.png` | tile_0130 | Chill (Mage) |
 | `shatter.png` | tile_0128 | Shatter (Mage) |
 | `echo.png` | tile_0129 | Echo (Mage) |
 | `overload.png` | tile_0131 | Overload (Mage) |
-| `radiance.png` | tile_0113 | Radiance (Healer) |
-| `judgment.png` | tile_0117 | Judgment (Healer) |
-| `aegis.png` | tile_0101 | Aegis (Healer) |
-| `renewal.png` | tile_0115 | Renewal (Healer) |
+| `zeal.png` | tile_0113 | Zeal (Healer) |
+| `volley.png` | tile_0117 | Volley (Healer) |
+| `overflow.png` | tile_0101 | Overflow (Healer) |
+| `reflect.png` | tile_0115 | Reflect (Healer) |
 | `haste.png` | tile_0103 | Haste (Rogue) |
 | `ambush.png` | tile_0105 | Ambush (Rogue) |
 | `toxin.png` | tile_0114 | Toxin (Rogue) |
 | `rupture.png` | tile_0126 | Rupture (Rogue) |
-| `plating.png` | tile_0074 | Plating (Mecha) |
+| `bulwark.png` | tile_0074 | Bulwark (Mecha) |
 | `reactor.png` | tile_0056 | Reactor (Mecha) |
 | `lock_on.png` | tile_0060 | Lock-on (Mecha) |
 | `barrage.png` | tile_0062 | Barrage (Mecha) |
-| `cover.png` | tile_0066 | Cover (Knight, Team) |
+| `taunt.png` | tile_0066 | Taunt (Knight, Team) |
 | `frostbind.png` | tile_0116 | Frostbind (Mage, Team) |
 | `kinship.png` | tile_0127 | Kinship (Healer, Team) |
 | `sweep.png` | tile_0119 | Sweep (Rogue, Team) |

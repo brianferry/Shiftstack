@@ -21,7 +21,7 @@ signal garbage_landed
 
 enum State { IDLE, SWAP, HANG, FALL, MATCH }
 ## Tile kinds, which are also the resources they give the hero.
-enum Kind { SWORD, HEART, FROST, LEAF, STAR }
+enum Kind { ATTACK, HEART, DEFENSE, SPECIAL, STAR }
 
 const COLS: int = 6
 const ROWS: int = 12
@@ -57,7 +57,7 @@ const PALETTE: Array[Color] = [
 	Color("#e5484d"),
 	Color("#f283b6"),
 	Color("#3fa7f5"),
-	Color("#5cc97a"),
+	Color("#f2c94c"),
 	Color("#a46ff0"),
 ]
 const BG_COLOR := Color("#14161c")
@@ -138,9 +138,11 @@ var raise_toggle: bool = false  ## Raise latches on a press instead of needing a
 var rise_mult: float = 1.0  ## Multiplies seconds per row; above 1 is slower.
 ## Game speed: puzzle timers run this many times faster; input and popups don't.
 var speed: float = 1.0
-## The coming enemy hit, pushed down by the game for the threat line over the
-## well: {active, frac, heavy, counterable, staggered, frozen}. Drawing only.
+## Pushed down by the game for drawing only: the coming enemy hit, for the
+## threat line ({active, frac, heavy, counterable, staggered, frozen}), and
+## each tile kind's symbol (TileArt names), the class's own.
 var threat: Dictionary = {}
+var glyphs: Array[StringName] = TileArt.GENERIC.duplicate()
 
 var _raise_latched: bool = false
 ## Touch: the cell of the tile under the finger, or NO_CELL; and the column
@@ -383,9 +385,8 @@ func touch_up(finger: int = 0) -> void:
 		_drop_drag()
 
 
-## A tap on cell `c`: next to the picked tile in its row, swaps the two (one
-## may be empty); otherwise picks the tile at `c` (or nothing, on an empty
-## cell or garbage). Returns true if it swapped.
+## A tap on cell `c`: beside the pick in its row, swaps the two (one may be
+## empty); else picks the tile at `c`, if any. Returns true if it swapped.
 func tap(c: Vector2i) -> bool:
 	var p := picked()
 	_picked = NO_CELL
@@ -403,8 +404,7 @@ func tap(c: Vector2i) -> bool:
 	return false
 
 
-## The cell of the tile picked by a tap (tap-to-swap), or NO_CELL. The pick
-## belongs to the tile: once it falls, clears or is swapped, it is dropped.
+## The picked tile's cell, or NO_CELL; dropped once the tile falls or moves.
 func picked() -> Vector2i:
 	if _picked != NO_CELL and grid[_picked.y][_picked.x] != _picked_tile:
 		_picked = NO_CELL
@@ -997,4 +997,4 @@ func _draw_garbage(g: Garbage) -> void:
 
 
 func _draw_face(pos: Vector2, color: Color, kind: int, glyph_alpha: float) -> void:
-	TileArt.draw_face(self, pos, CELL, color, kind, glyph_alpha)
+	TileArt.draw_face(self, pos, CELL, color, glyphs[kind], glyph_alpha)

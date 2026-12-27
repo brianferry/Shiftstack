@@ -226,8 +226,8 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.6, 0.65, 1)
 theme_override_font_sizes/font_size = 16
 text = "Swap tiles to make lines of 3+. Every cleared tile
-flies down to your hero: swords strike, hearts heal,
-frost and thorn cast spells, stars give EXP.
+flies down to your hero: red strikes, pink heals,
+blue guards, yellow is your special, stars give EXP.
 Beat four areas of foes. Every 5 levels, learn a skill.
 Up / Down choose, Space select"
 horizontal_alignment = 1

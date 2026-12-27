@@ -3,7 +3,7 @@ extends RefCounted
 ## What just happened in the fight, for the combat panel: the last few
 ## events, newest first. A clear is an entry with its tiles ({kind: count})
 ## and chain; its orbs credit their damage, healing and EXP to it as they
-## land, and the skills it set off tag it with their words ("FURY ×3"). Other
+## land, and the skills it set off tag it with their words ("RAGE ×3"). Other
 ## events (a counter, a Break) are entries with text. Pure: Battle fills it,
 ## the panel reads it.
 
@@ -78,7 +78,7 @@ func clear() -> void:
 
 
 ## The words after an event's tiles or text, skill words first so a cut row
-## keeps them: "FURY ×3 · 36 dmg · +9 HP · Chain ×2". A clear with nothing
+## keeps them: "RAGE ×3 · 36 dmg · +9 HP · Chain ×2". A clear with nothing
 ## yet says "..." while its orbs fly, then "no effect" once they all landed.
 static func describe(e: Dictionary) -> String:
 	var parts := PackedStringArray(e["words"])
