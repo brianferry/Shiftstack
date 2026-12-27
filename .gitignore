@@ -6,3 +6,6 @@ tests/drive/out/
 
 # Web export output (tools/export_web.sh).
 build/
+
+# Ideas folder
+ideas/

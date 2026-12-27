@@ -1,0 +1,115 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {
+   "frame": 5,
+   "press": "swap"
+  },
+  {
+   "frame": 6,
+   "release": "swap"
+  },
+  {
+   "frame": 9,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 40,
+   "press": "swap"
+  },
+  {
+   "frame": 41,
+   "release": "swap"
+  },
+  {
+   "frame": 45,
+   "prop": "screen",
+   "expect": 1
+  },
+  {
+   "frame": 120,
+   "screenshot": "play.png"
+  },
+  {
+   "frame": 122,
+   "press": "back"
+  },
+  {
+   "frame": 123,
+   "release": "back"
+  },
+  {
+   "frame": 126,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
+   "frame": 128,
+   "screenshot": "pause_menu.png"
+  },
+  {
+   "frame": 130,
+   "press": "back"
+  },
+  {
+   "frame": 131,
+   "release": "back"
+  },
+  {
+   "frame": 134,
+   "prop": "screen",
+   "expect": 1
+  },
+  {
+   "frame": 140,
+   "press": "back"
+  },
+  {
+   "frame": 141,
+   "release": "back"
+  },
+  {
+   "frame": 144,
+   "press": "cursor_up"
+  },
+  {
+   "frame": 145,
+   "release": "cursor_up"
+  },
+  {
+   "frame": 148,
+   "press": "swap"
+  },
+  {
+   "frame": 149,
+   "release": "swap"
+  },
+  {
+   "frame": 152,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
+   "frame": 154,
+   "screenshot": "pause_quit_confirm.png"
+  },
+  {
+   "frame": 156,
+   "press": "swap"
+  },
+  {
+   "frame": 157,
+   "release": "swap"
+  },
+  {
+   "frame": 160,
+   "prop": "screen",
+   "expect": 0
+  },
+  {
+   "frame": 162,
+   "screenshot": "menu_after_quit.png"
+  }
+ ]
+}

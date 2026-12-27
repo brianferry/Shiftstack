@@ -35,17 +35,31 @@ func after_each() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.profile_path))
 	Sound.stop_all()
 	board.reset(1)
+	Settings.last_device = Settings.Device.KEYBOARD
 	Settings.reset_to_defaults()
 	Settings.save_path = _real_settings_path
 	for p in [TEST_SAVE, TEST_RUN, TEST_SETTINGS]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
+## Sends a key press where the game would: to the pause menu while it is up.
 func press(action: StringName) -> void:
 	var ev := InputEventAction.new()
 	ev.action = action
 	ev.pressed = true
-	game._unhandled_input(ev)
+	if game.pause_menu.visible:
+		game.pause_menu._unhandled_input(ev)
+	else:
+		game._unhandled_input(ev)
+
+
+## On the pause menu: Quit to menu, confirmed.
+func quit_from_pause() -> void:
+	press(&"cursor_up")  # Up from Resume wraps to Quit.
+	assert_eq(game.pause_menu.selected(), &"quit")
+	press(&"swap")
+	assert_eq(game.screen, game.Screen.PAUSED, "the first press only asks")
+	press(&"swap")
 
 
 ## On class select: picks `role` there, as Swap would.
@@ -110,11 +124,149 @@ func test_options_open_and_close_back_to_menu() -> void:
 	assert_eq(game.menu_items()[game.menu_index], &"options", "cursor stays on Options")
 
 
-func test_escape_during_play_returns_to_menu() -> void:
+# Ideas (Dec 27): a stage is never left by one press; Esc pauses instead.
+func test_escape_during_play_pauses_and_never_leaves() -> void:
 	game.start_run()
 	press(&"back")
+	assert_eq(game.screen, game.Screen.PAUSED)
+	assert_true(game.pause_menu.visible)
+	assert_false(board.active or battle.active, "everything stops")
+	assert_eq(game.pause_menu.selected(), &"resume", "the menu opens on Resume")
+	press(&"back")
+	assert_eq(game.screen, game.Screen.PLAY, "Esc again resumes, it never quits")
+	assert_false(game.pause_menu.visible)
+	assert_true(board.active and battle.active)
+
+
+func test_quit_asks_first_then_returns_to_the_stage_start() -> void:
+	game.start_run()
+	var start_lv: int = game.hero.lv
+	battle._gain_exp(game.hero.exp_to_next() * 3)
+	game.score += 500
+	assert_gt(game.hero.lv, start_lv)
+	press(&"back")
+	quit_from_pause()
 	assert_eq(game.screen, game.Screen.MENU)
-	assert_false(board.active)
+	assert_false(game.pause_menu.visible)
+	assert_eq([game.hero.lv, game.score], [start_lv, 0], "back to the stage's start")
+	assert_eq(game.menu_items()[game.menu_index], &"continue", "the menu is on Continue")
+	assert_true(game.continue_run())
+	assert_eq([game.screen, game.stage, game.hero.lv], [game.Screen.PLAY, 1, start_lv])
+
+
+func test_quit_says_what_it_drops_and_moving_away_cancels_it() -> void:
+	game.start_run()
+	press(&"back")
+	press(&"cursor_up")
+	press(&"swap")
+	assert_eq(game.pause_menu.confirming, &"quit")
+	assert_string_contains(game.pause_menu._note.text, "Quitting restarts stage 1 at LV 1.")
+	assert_string_contains(game.pause_menu._buttons[2].text, "Quit? Choose again")
+	press(&"cursor_down")
+	assert_eq(game.pause_menu.confirming, &"", "moving away cancels")
+	assert_eq(game.screen, game.Screen.PAUSED)
+
+
+func test_retry_from_the_pause_menu_restarts_the_stage() -> void:
+	game.start_run()
+	game.hero.hp = 1
+	press(&"back")
+	press(&"cursor_down")
+	assert_eq(game.pause_menu.selected(), &"retry")
+	press(&"swap")
+	assert_eq(game.screen, game.Screen.PAUSED, "the first press only asks")
+	assert_string_contains(game.pause_menu._buttons[1].text, "Retry? Choose again")
+	assert_string_contains(game.pause_menu._note.text, "Retrying restarts stage 1 at LV 1.")
+	press(&"swap")
+	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 1])
+	assert_eq(game.hero.hp, game.hero.max_hp, "the stage's start again")
+	assert_false(game.pause_menu.visible)
+
+
+# Ideas (Dec 27): a point left unspent was saved at the stage start, so going
+# back in after quitting opened the skill tree ("the level up screen shows").
+func test_continue_goes_straight_into_the_stage_with_a_point_waiting() -> void:
+	game.start_run()
+	game.hero.skill_points = 1  # The tree was left without spending it.
+	game.save_run()
+	battle._gain_exp(game.hero.exp_to_next() * 2)  # Levels up mid-stage.
+	press(&"back")
+	quit_from_pause()
+	assert_true(game.continue_run())
+	assert_eq(game.screen, game.Screen.PLAY, "straight back into the stage")
+	assert_eq(game.hero.skill_points, 1, "the point waits for the next stage clear")
+
+
+# Review F1: with the tree skipped on Continue, a point from the clear before
+# the last stage could never be spent (Victory opens no tree).
+func test_a_point_from_the_clear_before_the_last_stage_is_offered_on_continue() -> void:
+	game.start_run()
+	game.stage = Campaign.stage_count() - 1
+	game._start_stage()
+	game.hero.skill_points = 1
+	clear_stage()
+	assert_string_contains(game.get_node("HUD/Banner").text, "Skill point ready!")
+	press(&"back")
+	assert_eq(game.screen, game.Screen.MENU)
+	assert_true(game.continue_run())
+	assert_eq(game.screen, game.Screen.SKILLS, "offered before the last stage")
+
+
+# Re-review G1: the stage-start save must not offer the tree, or the original
+# complaint comes back (quit mid-stage, Continue, the tree pops up).
+func test_the_stage_start_save_goes_straight_in_after_a_skipped_tree() -> void:
+	game.start_run()
+	game.hero.skill_points = 1
+	clear_stage()
+	game._lock = 0.0
+	press(&"swap")
+	assert_eq(game.screen, game.Screen.SKILLS)
+	game.skill_tree.close()  # Skipped: the point is left unspent.
+	assert_eq(game.screen, game.Screen.PLAY)
+	press(&"back")
+	quit_from_pause()
+	assert_true(game.continue_run())
+	assert_eq(game.screen, game.Screen.PLAY, "straight in")
+	assert_eq(game.hero.skill_points, 1)
+
+
+# Re-review G2: a save in the tree keeps offering the points still left.
+func test_quitting_the_tree_after_learning_one_offers_the_rest_on_continue() -> void:
+	game.start_run()
+	game.stage = Campaign.stage_count() - 1
+	game._start_stage()
+	game.hero.skill_points = 2
+	clear_stage()
+	game._lock = 0.0
+	press(&"swap")
+	game.skill_tree._lock = 0.0
+	assert_true(game.skill_tree.learn_selected())
+	game.skill_tree.quit.emit()
+	assert_eq(game.screen, game.Screen.MENU)
+	assert_true(game.continue_run())
+	assert_eq(game.screen, game.Screen.SKILLS, "the point left is offered")
+
+
+# Review F2: the note named the hero's level now, not the one quitting restores.
+func test_the_quit_note_names_the_level_quitting_restores() -> void:
+	game.start_run()
+	battle._gain_exp(game.hero.exp_to_next() * 3)
+	assert_gt(game.hero.lv, 1)
+	game.pause()
+	game.pause_menu.activate(&"quit")
+	assert_string_contains(game.pause_menu._note.text, "restarts stage 1 at LV 1.")
+
+
+# Review F3: the note kept the prompts of the device it opened on.
+func test_the_pause_note_follows_the_device_in_use() -> void:
+	game.start_run()
+	game.pause()
+	Settings.last_device = Settings.Device.PAD
+	Settings.device_changed.emit()
+	assert_string_contains(game.pause_menu._note.text, "A select, B resume")
+	Settings.last_device = Settings.Device.TOUCH
+	Settings.device_changed.emit()
+	assert_string_contains(game.pause_menu._note.text, "Tap a row")
 
 
 # --- Board <-> battle wiring ------------------------------------------------
@@ -427,7 +579,7 @@ func test_run_is_saved_and_continue_resumes_it() -> void:
 	game.score = 0
 	game.menu_index = 0
 	press(&"swap")
-	assert_eq(game.screen, game.Screen.SKILLS, "the waiting point is offered first")
+	assert_eq(game.screen, game.Screen.SKILLS, "a point from the clear is offered first")
 	game.skill_tree.close()
 	assert_eq([game.stage, game.screen, game.score], [2, game.Screen.PLAY, score])
 	assert_eq(game.hero.lv, lv)
@@ -574,22 +726,24 @@ func test_losing_focus_pauses_the_stage_and_swap_resumes() -> void:
 	assert_eq(game.screen, game.Screen.PAUSED)
 	assert_false(board.active, "the stack stops")
 	assert_false(battle.active, "the fight stops")
-	assert_string_contains(game.get_node("HUD/Banner").text, "PAUSED")
-	assert_string_contains(game.get_node("HUD/Banner").text, "Space  resume")
-	game._lock = 0.0
+	assert_true(game.pause_menu.visible)
+	assert_false(game.get_node("HUD/Banner").visible, "the pause menu, not the banner")
+	assert_string_contains(game.pause_menu._buttons[0].text, "Resume")
+	assert_string_contains(game.pause_menu._note.text, "Space select, Esc resume")
 	press(&"swap")
 	assert_eq(game.screen, game.Screen.PLAY)
 	assert_true(board.active and battle.active)
 	assert_false(game.get_node("HUD/Banner").visible)
 
 
-func test_pause_only_happens_during_play_and_esc_still_leaves() -> void:
+func test_pause_only_happens_during_play_and_esc_resumes() -> void:
 	game._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	assert_eq(game.screen, game.Screen.MENU, "nothing to pause on the menu")
+	assert_false(game.pause_menu.visible)
 	game.start_run()
 	game.pause()
 	press(&"back")
-	assert_eq(game.screen, game.Screen.MENU)
+	assert_eq(game.screen, game.Screen.PLAY)
 
 
 # --- Classes, modes and unlocks ---------------------------------------------

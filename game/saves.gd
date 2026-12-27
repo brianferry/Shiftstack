@@ -5,7 +5,11 @@ extends RefCounted
 ## wait). The profile saves itself (Profile.save_to). Tests point every path at
 ## user://test_* files.
 
-## The run save's format: {version, mode, stage, score, heroes: [Hero dicts]}.
+## The run save's format: {version, mode, stage, score, heroes: [Hero dicts],
+## tree}. `tree` (optional, false if missing) is true for a save made at a
+## stage clear or in the skill tree after it: Continue offers the tree first.
+## A save at a stage's start has it false, so a point left unspent there
+## waits for the next clear.
 const RUN_VERSION: int = 3
 ## Version 2 (before Dual runs) had the same shape for Normal; it still loads.
 const OLD_NORMAL_VERSION: int = 2
@@ -33,8 +37,11 @@ static func save_best(path: String, best: Dictionary) -> void:
 		f.store_var(best)
 
 
-## Saves a run of `mode` so Continue resumes at the start of `stage`.
-static func save_run(path: String, mode: String, stage: int, score: int, heroes: Array) -> void:
+## Saves a run of `mode` so Continue resumes at the start of `stage`, through
+## the skill tree first if `tree`.
+static func save_run(
+	path: String, mode: String, stage: int, score: int, heroes: Array, tree: bool = false
+) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return
@@ -50,12 +57,13 @@ static func save_run(path: String, mode: String, stage: int, score: int, heroes:
 				"stage": stage,
 				"score": score,
 				"heroes": dicts,
+				"tree": tree,
 			}
 		)
 	)
 
 
-## The saved run of `mode` as {stage, score, heroes: Array[Hero]}, or {} if
+## The saved run of `mode` as {stage, score, heroes: Array[Hero], tree}, or {} if
 ## there is none, it is damaged, or it is of another mode or an old format.
 static func load_run(path: String, mode: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -76,7 +84,8 @@ static func load_run(path: String, mode: String) -> Dictionary:
 		if not d is Dictionary:
 			return {}
 		heroes.append(Hero.from_dict(d))
-	return {"stage": at, "score": maxi(0, pts), "heroes": heroes}
+	var tree: bool = data.get("tree", false) is bool and data.get("tree", false)
+	return {"stage": at, "score": maxi(0, pts), "heroes": heroes, "tree": tree}
 
 
 static func clear_run(path: String) -> void:

@@ -1343,7 +1343,41 @@
    "release": "back"
   },
   {
+   "frame": 1394,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
    "frame": 1395,
+   "press": "cursor_up"
+  },
+  {
+   "frame": 1396,
+   "release": "cursor_up"
+  },
+  {
+   "frame": 1398,
+   "press": "swap"
+  },
+  {
+   "frame": 1399,
+   "release": "swap"
+  },
+  {
+   "frame": 1400,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
+   "frame": 1402,
+   "press": "swap"
+  },
+  {
+   "frame": 1403,
+   "release": "swap"
+  },
+  {
+   "frame": 1407,
    "prop": "screen",
    "expect": 0
   }

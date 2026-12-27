@@ -203,12 +203,46 @@
    "release": "back"
   },
   {
+   "frame": 233,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
+   "frame": 234,
+   "press": "cursor_up"
+  },
+  {
    "frame": 235,
+   "release": "cursor_up"
+  },
+  {
+   "frame": 237,
+   "press": "swap"
+  },
+  {
+   "frame": 238,
+   "release": "swap"
+  },
+  {
+   "frame": 239,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
+   "frame": 241,
+   "press": "swap"
+  },
+  {
+   "frame": 242,
+   "release": "swap"
+  },
+  {
+   "frame": 247,
    "prop": "screen",
    "expect": 0
   },
   {
-   "frame": 240,
+   "frame": 252,
    "screenshot": "menu_continue_dual.png"
   }
  ]

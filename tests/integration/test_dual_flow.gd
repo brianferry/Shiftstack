@@ -50,8 +50,12 @@ func action(name: StringName) -> InputEventAction:
 	return ev
 
 
+## Sends a key press where the game would: to the pause menu while it is up.
 func press(name: StringName) -> void:
-	game._unhandled_input(action(name))
+	if game.pause_menu.visible:
+		game.pause_menu._unhandled_input(action(name))
+	else:
+		game._unhandled_input(action(name))
 
 
 ## From the menu, with the keys: Dual Mode, then the two classes.
@@ -380,6 +384,8 @@ func test_autopilot_plays_the_idle_board_only() -> void:
 func test_leaving_a_run_brings_the_menu_back_on_its_continue_row() -> void:
 	open_dual()
 	press(&"back")
+	game.pause_menu.activate(&"quit")
+	game.pause_menu.activate(&"quit")
 	assert_eq(game.screen, game.Screen.MENU)
 	assert_eq(game.menu_items()[game.menu_index], &"continue_dual", "not on a shifted row")
 	game.menu_index = game.menu_items().find(&"new")
@@ -387,6 +393,8 @@ func test_leaving_a_run_brings_the_menu_back_on_its_continue_row() -> void:
 	game.class_select._lock = 0.0
 	game.class_select.pick()
 	press(&"back")
+	game.pause_menu.activate(&"quit")
+	game.pause_menu.activate(&"quit")
 	assert_eq(game.menu_items()[game.menu_index], &"continue")
 
 

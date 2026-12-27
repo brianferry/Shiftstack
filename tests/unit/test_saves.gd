@@ -27,6 +27,20 @@ func test_a_normal_run_round_trips() -> void:
 	assert_true(run["heroes"][0].has_skill(&"chill"))
 
 
+# A save at a stage clear offers the skill tree on Continue; one at a stage's
+# start, or an older save without the flag, goes straight in.
+func test_the_tree_flag_round_trips_and_defaults_to_off() -> void:
+	Saves.save_run(PATH, Saves.NORMAL, 2, 0, [Hero.new()], true)
+	assert_true(Saves.load_run(PATH, Saves.NORMAL)["tree"])
+	Saves.save_run(PATH, Saves.NORMAL, 2, 0, [Hero.new()])
+	assert_false(Saves.load_run(PATH, Saves.NORMAL)["tree"])
+	var h := Hero.new().to_dict()
+	write({"version": 3, "mode": "normal", "stage": 2, "score": 0, "heroes": [h]})
+	assert_false(Saves.load_run(PATH, Saves.NORMAL)["tree"], "missing: off")
+	write({"version": 3, "mode": "normal", "stage": 2, "score": 0, "heroes": [h], "tree": "yes"})
+	assert_false(Saves.load_run(PATH, Saves.NORMAL)["tree"], "damaged: off")
+
+
 func test_a_dual_run_keeps_both_heroes_in_order() -> void:
 	var a := Hero.create(Classes.HEALER)
 	var b := Hero.create(Classes.ROGUE)

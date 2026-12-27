@@ -35,8 +35,8 @@ Upload everything in `build/web/` as one folder. Then embed `index.html`:
   fit, and adds letterbox bars (`canvas_items` stretch, `keep` aspect).
 - **Phones:** players should hold the phone sideways.
 - **Focus:** the canvas takes keyboard focus when the game starts. If the
-  player clicks outside the frame, the game pauses on a PAUSED banner, and a
-  tap or Swap resumes it.
+  player clicks outside the frame, the game opens its pause menu; Resume
+  (a tap, or Swap) plays on.
 - **Sound** starts after the first press, tap or click, because browsers
   block audio until the player does something.
 - **Saves** (`user://`) go to the browser's IndexedDB for the page's origin.

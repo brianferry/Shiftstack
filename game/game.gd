@@ -18,14 +18,6 @@ const DEFAULT_RUN_PATH: String = "user://run.save"
 const DEFAULT_DUAL_RUN_PATH: String = "user://run_dual.save"
 const DEFAULT_PROFILE_PATH: String = "user://profile.save"
 const BG_COLOR := Color("#14161c")
-const TOUCH_BUTTON_NORMAL: Texture2D = preload(
-	"res://assets/ui/kenney_ui_pack/grey_button_round_depth_flat.png"
-)
-const TOUCH_BUTTON_PRESSED: Texture2D = preload(
-	"res://assets/ui/kenney_ui_pack/grey_button_round_flat.png"
-)
-## On-screen buttons are this many times the 64 px art (80 px targets).
-const TOUCH_BUTTON_SCALE: float = 1.25
 const DIM_TEXT := Color(0.6, 0.6, 0.65)
 const ACTIVE_COLOR := Color(1, 0.87, 0.23)
 ## Screens drawn over the play field: no side panel or legend under them.
@@ -41,6 +33,8 @@ const TOUCH_MENU_POS := Vector2(8, 632)
 ## Dual Mode's centre column.
 const NORMAL_BOARD_POS := Vector2(360, 28)
 const DUAL_BOARD_POS: Array[Vector2] = [Vector2(60, 40), Vector2(660, 40)]
+## The pause menu's top centre.
+const PAUSE_MENU_POS := Vector2(480, 120)
 const BOARD_NAMES: Array[String] = ["left board", "right board"]
 const LEGEND: Array[String] = ["Strike (ATK)", "Heal", "Frost: stalls foe", "Thorn: poison", "EXP"]
 ## Side-panel help after the controls line, which _refresh_prompts() writes
@@ -92,6 +86,8 @@ var profile_path: String = DEFAULT_PROFILE_PATH
 ## On-screen touch buttons, shown only while the player is using touch.
 var raise_button: TouchScreenButton
 var menu_button: TouchScreenButton
+## The pause menu over a stage (Resume, Retry, Quit to menu).
+var pause_menu: PauseMenu
 
 ## The banner's headline; its key prompts are added by _refresh_banner().
 var _banner_head: String = ""
@@ -173,8 +169,13 @@ func _ready() -> void:
 	main_menu.row_pressed.connect(_on_menu_row_pressed)
 	main_menu.row_hovered.connect(_on_menu_row_hovered)
 	main_menu.tip_label = _menu_tip_text
-	raise_button = _make_touch_button(&"raise", "RAISE", TOUCH_RAISE_POS)
-	menu_button = _make_touch_button(&"back", "MENU", TOUCH_MENU_POS)
+	raise_button = TouchButton.new(&"raise", "RAISE", TOUCH_RAISE_POS)
+	menu_button = TouchButton.new(&"back", "MENU", TOUCH_MENU_POS)
+	$HUD.add_child(raise_button)
+	$HUD.add_child(menu_button)
+	pause_menu = PauseMenu.new()
+	$HUD.add_child(pause_menu)
+	pause_menu.chosen.connect(_on_pause_chosen)
 	apply_settings()
 	_refresh_prompts()
 	show_menu()
@@ -185,7 +186,9 @@ func _process(delta: float) -> void:
 	var touch := Settings.last_device == Settings.Device.TOUCH
 	raise_button.visible = touch and screen == Screen.PLAY
 	_cards.visible = screen not in OVERLAY_SCREENS
-	menu_button.visible = touch and screen not in [Screen.MENU, Screen.OPTIONS, Screen.CLASS_SELECT]
+	menu_button.visible = (
+		touch and screen not in [Screen.MENU, Screen.OPTIONS, Screen.CLASS_SELECT, Screen.PAUSED]
+	)
 	_menu_tip.visible = screen == Screen.MENU
 	if _message_timer > 0.0:
 		_message_timer -= delta
@@ -226,7 +229,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if screen in [Screen.OPTIONS, Screen.SKILLS, Screen.CLASS_SELECT]:
+	if screen in [Screen.OPTIONS, Screen.SKILLS, Screen.CLASS_SELECT, Screen.PAUSED]:
+		return  # Each has its own menu, which takes its keys.
+	if event.is_action_pressed("back") and screen == Screen.PLAY:
+		pause()  # Leaving a stage goes through the pause menu, never one press.
 		return
 	if event.is_action_pressed("back") and screen == Screen.MENU and confirm_new:
 		Sound.play(&"menu_back")
@@ -253,7 +259,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_menu()
 			elif event.is_action_pressed("swap"):
 				activate_menu(menu_items()[menu_index])
-		Screen.STAGE_CLEAR, Screen.PAUSED:
+		Screen.STAGE_CLEAR:
 			if event.is_action_pressed("swap"):
 				_banner_action()
 		Screen.FAILED, Screen.VICTORY:
@@ -314,9 +320,9 @@ func pause() -> void:
 		return
 	screen = Screen.PAUSED
 	_set_running(false)
-	_banner_head = "PAUSED"
-	_refresh_banner()
-	_banner.visible = true
+	_banner.visible = false
+	pause_menu.open("stage %d at %s" % [stage, _levels_text(_stage_heroes)])
+	pause_menu.position = PAUSE_MENU_POS - Vector2(pause_menu.size.x / 2.0, 0)
 
 
 func resume() -> void:
@@ -324,7 +330,17 @@ func resume() -> void:
 		return
 	screen = Screen.PLAY
 	_set_running(true)
-	_banner.visible = false
+	pause_menu.close()
+
+
+## Leaves the stage for the menu: the heroes and score go back to the stage's
+## start, which is what the run save already holds.
+func quit_stage() -> void:
+	heroes = []
+	for h in _stage_heroes:
+		heroes.append(h.copy())
+	score = _stage_score
+	show_menu()
 
 
 ## Starts a run as `role`: a Normal run, or with a `partner` class a Dual
@@ -351,7 +367,10 @@ func continue_run(mode: String = Saves.NORMAL) -> bool:
 	stage = run["stage"]
 	score = run["score"]
 	heroes = run["heroes"]
-	_advance()
+	if run["tree"]:
+		_advance()  # Saved at a clear: its points are offered first.
+	else:
+		_start_stage()  # Points left unspent at the stage's start wait.
 	return true
 
 
@@ -433,6 +452,7 @@ func show_menu() -> void:
 	options_menu.visible = false
 	skill_tree.visible = false
 	class_select.visible = false
+	pause_menu.close()
 	_side.visible = false
 	_banner.visible = false
 	main_menu.visible = true
@@ -522,6 +542,7 @@ func _start_stage() -> void:
 	combat_panel.visible = not dual
 	party_panel.visible = dual
 	_banner.visible = false
+	pause_menu.close()
 	Sound.play(&"stage_start")
 	Sound.play_music(battle.stage_info()["music"])
 	_show_message("Stage %d: %s" % [stage, battle.stage_info()["name"]])
@@ -534,11 +555,9 @@ func _advance() -> void:
 		_start_stage()
 
 
-## The banner's main action: next stage, retry, new run, or resume.
+## The banner's main action: next stage, retry, or a new run.
 func _banner_action() -> void:
 	match screen:
-		Screen.PAUSED:
-			resume()
 		Screen.STAGE_CLEAR:
 			stage += 1
 			_advance()
@@ -579,7 +598,7 @@ func _end_stage(new_screen: Screen, text: String) -> void:
 			Sound.play(&"stage_fail")
 		Screen.STAGE_CLEAR:
 			Sound.play(&"stage_clear")
-			save_run(stage + 1)
+			save_run(stage + 1, true)
 		Screen.VICTORY:
 			Sound.play_music(&"victory")
 			clear_run()
@@ -667,8 +686,6 @@ func _refresh_banner() -> void:
 			lines.append("%s  retry stage" % p.call(&"restart"))
 		Screen.VICTORY:
 			lines.append("%s  new run" % p.call(&"restart"))
-		Screen.PAUSED:
-			lines.append("%s  resume" % p.call(&"swap"))
 	if Settings.last_device != Settings.Device.TOUCH:
 		lines.append("%s  menu" % p.call(&"back"))
 	_banner.text = _banner_head + "\n\n" + "\n".join(lines)
@@ -697,12 +714,12 @@ func _refresh_prompts() -> void:
 			if Settings.last_device == Settings.Device.PAD:
 				move += " or stick"
 			controls = (
-				"%s  move\n%s  swap   %s  raise   %s  menu"
+				"%s  move\n%s  swap   %s  raise   %s  pause"
 				% [move, p.call(&"swap"), p.call(&"raise"), p.call(&"back")]
 			)
 			choose = "%s choose, %s select" % [Settings.moves_prompt(true), p.call(&"swap")]
 			_dual_help = (
-				"%s  switch board   %s  menu\n%s  swap   %s  raise"
+				"%s  switch board   %s  pause\n%s  swap   %s  raise"
 				% [p.call(&"switch_board"), p.call(&"back"), p.call(&"swap"), p.call(&"raise")]
 			)
 	_help_label.text = controls + "\n" + HELP_TEXT
@@ -727,21 +744,22 @@ func _on_stage_cleared() -> void:
 		else:
 			profile.record_normal_win(hero.role)
 		profile.save_to(profile_path)
-		var text := "VICTORY!\nScore %d  ·  %s" % [score, _levels_text()]
+		var text := "VICTORY!\nScore %d  ·  %s" % [score, _levels_text(heroes)]
 		var opened := profile.newly_unlocked(before)
 		if not opened.is_empty():
 			text += "\nUnlocked: %s!" % ", ".join(opened)
 		_end_stage(Screen.VICTORY, text)
 	else:
 		_end_stage(
-			Screen.STAGE_CLEAR, "STAGE %d CLEAR!\nScore %d  ·  %s" % [stage, score, _levels_text()]
+			Screen.STAGE_CLEAR,
+			"STAGE %d CLEAR!\nScore %d  ·  %s" % [stage, score, _levels_text(heroes)]
 		)
 
 
-## "LV 7", or in Dual Mode both heroes' levels, "LV 7 / 6".
-func _levels_text() -> String:
+## "LV 7", or in Dual Mode both heroes' levels, "LV 7 / 6", of heroes `of`.
+func _levels_text(of: Array[Hero]) -> String:
 	var lvs: PackedStringArray = []
-	for h in heroes:
+	for h in of:
 		lvs.append(str(h.lv))
 	return "LV " + " / ".join(lvs)
 
@@ -785,6 +803,16 @@ func _on_orb_landed(kind: int) -> void:
 	Sound.play(ORB_SOUNDS[kind])
 
 
+func _on_pause_chosen(id: StringName) -> void:
+	match id:
+		&"resume":
+			resume()
+		&"retry":
+			retry_stage()
+		&"quit":
+			quit_stage()
+
+
 func _on_options_closed() -> void:
 	show_menu()
 	menu_index = menu_items().find(&"options")
@@ -800,7 +828,7 @@ func _on_skill_tree_closed() -> void:
 ## Saves at once, so leaving the tree for the menu keeps what was learned.
 ## `stage` is already the next stage here.
 func _on_skill_learned(_id: StringName) -> void:
-	save_run()
+	save_run(-1, true)
 
 
 func _on_countered() -> void:
@@ -868,7 +896,7 @@ func _on_banner_input(event: InputEvent) -> void:
 	if not _banner_pressed:
 		return
 	_banner_pressed = false
-	if screen in [Screen.STAGE_CLEAR, Screen.FAILED, Screen.VICTORY, Screen.PAUSED]:
+	if screen in [Screen.STAGE_CLEAR, Screen.FAILED, Screen.VICTORY]:
 		_banner_action()
 
 
@@ -918,28 +946,6 @@ func _confirm_text() -> String:
 	)
 
 
-## A multi-touch button that sends `action` like a key would (so Raise can be
-## held with one finger while the other drags tiles).
-func _make_touch_button(action: StringName, text: String, pos: Vector2) -> TouchScreenButton:
-	var b := TouchScreenButton.new()
-	b.texture_normal = TOUCH_BUTTON_NORMAL
-	b.texture_pressed = TOUCH_BUTTON_PRESSED
-	b.action = action
-	b.position = pos
-	b.scale = Vector2.ONE * TOUCH_BUTTON_SCALE
-	b.visible = false
-	var label := Label.new()
-	label.text = text
-	label.size = TOUCH_BUTTON_NORMAL.get_size()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color("#1c1f26"))
-	b.add_child(label)
-	$HUD.add_child(b)
-	return b
-
-
 # --- Saves -----------------------------------------------------------------
 
 
@@ -952,10 +958,11 @@ func save_best() -> void:
 
 
 ## Saves the run so Continue resumes at the start of `at_stage` (default: the
-## current stage) with the current heroes and score.
-func save_run(at_stage: int = -1) -> void:
+## current stage) with the current heroes and score, through the skill tree
+## first if `tree` (a save at a stage clear).
+func save_run(at_stage: int = -1, tree: bool = false) -> void:
 	var at := stage if at_stage < 0 else at_stage
-	Saves.save_run(_run_file(_mode()), _mode(), at, score, heroes)
+	Saves.save_run(_run_file(_mode()), _mode(), at, score, heroes, tree)
 
 
 ## The saved run of `mode` as {stage, score, heroes}, or {} (Saves.load_run).

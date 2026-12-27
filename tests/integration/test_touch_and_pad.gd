@@ -247,7 +247,7 @@ func test_touch_prompts_and_buttons() -> void:
 
 
 func test_touch_targets_are_at_least_44_px() -> void:
-	var size: Vector2 = game.TOUCH_BUTTON_NORMAL.get_size() * game.TOUCH_BUTTON_SCALE
+	var size: Vector2 = TouchButton.NORMAL.get_size() * TouchButton.SCALE
 	assert_gte(minf(size.x, size.y), 44.0, "Raise and Menu")
 	for path in ["HUD/Menu/Start", "HUD/Menu/Options"]:
 		assert_gte(game.get_node(path).size.y, 44.0, path)
@@ -274,7 +274,47 @@ func test_pad_a_on_the_menu_starts_and_b_returns() -> void:
 	assert_eq(game.screen, game.Screen.PLAY)
 	assert_eq(Settings.last_device, Settings.Device.PAD)
 	pad(JOY_BUTTON_B)
+	assert_eq(game.screen, game.Screen.PAUSED, "B pauses; it never leaves the stage")
+	pad(JOY_BUTTON_START)
+	assert_eq(game.screen, game.Screen.PLAY, "Start resumes")
+	pad(JOY_BUTTON_START)
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_A)
+	pad(JOY_BUTTON_A)
+	assert_eq(game.screen, game.Screen.MENU, "Quit, confirmed")
+
+
+# Ideas (Dec 27): on touch, Menu opens the pause menu, whose rows are tapped.
+func test_touch_menu_button_pauses_and_quit_takes_two_taps() -> void:
+	await tap_control(game.get_node("HUD/Menu/Start"))
+	await tap_card(Classes.KNIGHT)
+	await wait_process_frames(1)
+	assert_true(game.menu_button.visible)
+	Input.action_press(&"back")
+	var ev := InputEventAction.new()
+	ev.action = &"back"
+	ev.pressed = true
+	get_tree().root.push_input(ev, true)  # What the Menu button sends.
+	Input.action_release(&"back")
+	assert_eq(game.screen, game.Screen.PAUSED)
+	await wait_process_frames(1)
+	assert_false(game.menu_button.visible, "no Menu button over the pause menu")
+	assert_string_contains(game.pause_menu._note.text, "Tap a row")
+	var quit: Button = game.pause_menu._buttons[2]
+	for b: Button in game.pause_menu._buttons:
+		assert_gte(b.size.y, 44.0, "%s is a 44 px target" % b.text)
+	await tap_control(quit)
+	assert_eq(game.screen, game.Screen.PAUSED, "the first tap only asks")
+	assert_string_contains(game.pause_menu._note.text, "Tap Quit again to confirm")
+	await tap_control(quit)
 	assert_eq(game.screen, game.Screen.MENU)
+
+
+func test_tapping_resume_on_the_pause_menu_plays_on() -> void:
+	game.start_run()
+	game.pause()
+	await tap_control(game.pause_menu._buttons[0])
+	assert_eq(game.screen, game.Screen.PLAY)
 
 
 func test_pad_drives_the_board() -> void:
@@ -523,7 +563,7 @@ func test_a_banner_press_during_the_lock_does_nothing_on_release() -> void:
 # Review 1b F1: the touch buttons covered the combat panel's feed.
 func test_touch_buttons_cover_no_panel_the_board_or_the_fighters() -> void:
 	game.start_run()
-	var art: Vector2 = game.TOUCH_BUTTON_NORMAL.get_size() * game.TOUCH_BUTTON_SCALE
+	var art: Vector2 = TouchButton.NORMAL.get_size() * TouchButton.SCALE
 	var keep_clear: Dictionary = {
 		"combat panel": game.combat_panel.get_global_rect(),
 		"well": Rect2(board.global_position, Vector2(StackBoard.COLS, StackBoard.ROWS) * 40.0),

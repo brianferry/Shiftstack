@@ -131,7 +131,12 @@ func test_hold_raise_until_failure_then_retry_and_quit_to_menu() -> void:
 	await tap(&"restart")
 	assert_eq(game.screen, game.Screen.PLAY, "R retries")
 	await tap(&"back")
-	assert_eq(game.screen, game.Screen.MENU, "Esc returns to the menu")
+	assert_eq(game.screen, game.Screen.PAUSED, "Esc pauses")
+	await tap(&"cursor_up")
+	await tap(&"swap")
+	assert_eq(game.screen, game.Screen.PAUSED, "Quit asks first")
+	await tap(&"swap")
+	assert_eq(game.screen, game.Screen.MENU, "then returns to the menu")
 
 
 func test_options_toggle_reduce_flashing_persists_and_applies() -> void:

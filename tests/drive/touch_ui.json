@@ -125,59 +125,93 @@
    "release": "back"
   },
   {
+   "frame": 160,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
    "frame": 161,
-   "press": "cursor_down"
+   "press": "cursor_up"
   },
   {
    "frame": 162,
-   "release": "cursor_down"
-  },
-  {
-   "frame": 163,
-   "press": "swap"
+   "release": "cursor_up"
   },
   {
    "frame": 164,
+   "press": "swap"
+  },
+  {
+   "frame": 165,
    "release": "swap"
   },
   {
+   "frame": 166,
+   "prop": "screen",
+   "expect": 7
+  },
+  {
    "frame": 168,
+   "press": "swap"
+  },
+  {
+   "frame": 169,
+   "release": "swap"
+  },
+  {
+   "frame": 173,
+   "press": "cursor_down"
+  },
+  {
+   "frame": 174,
+   "release": "cursor_down"
+  },
+  {
+   "frame": 175,
+   "press": "swap"
+  },
+  {
+   "frame": 176,
+   "release": "swap"
+  },
+  {
+   "frame": 180,
    "prop": "screen",
    "expect": 8
   },
   {
-   "frame": 170,
+   "frame": 182,
    "screenshot": "class_select_touch.png"
   },
   {
-   "frame": 190,
+   "frame": 202,
    "press": "swap"
   },
   {
-   "frame": 191,
+   "frame": 203,
    "release": "swap"
   },
   {
-   "frame": 195,
+   "frame": 207,
    "prop": "screen",
    "expect": 1
   },
   {
-   "frame": 365,
+   "frame": 377,
    "screenshot": "play_touch.png"
   },
   {
-   "frame": 366,
+   "frame": 378,
    "node": "/root/Settings",
    "prop": "last_device",
    "set": 1
   },
   {
-   "frame": 370,
+   "frame": 382,
    "screenshot": "play_pad.png"
   },
   {
-   "frame": 371,
+   "frame": 383,
    "prop": "screen",
    "expect": 1
   }

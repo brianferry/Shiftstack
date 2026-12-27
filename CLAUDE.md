@@ -18,7 +18,10 @@ combos (never plain 3-matches) fill the foe's Break gauge. A full gauge
 staggers the foe: no attacks and ×1.5 damage for 3 s. The same clears during a
 heavy attack's wind-up counter it. A threat line over the well shows the next
 hit, so the player can keep their eyes on the board. If the stack tops out or
-the hero falls, the stage fails, and R retries it.
+the hero falls, the stage fails, and R retries it. Back (Esc, pad B or Start,
+the touch Menu button) never leaves a stage at once: it opens the pause
+menu (`ui/pause_menu.gd`: Resume, Retry stage, Quit to menu); Retry and Quit ask
+again, then puts the heroes and score back to the stage's start.
 
 The player picks a class first (`battle/classes.gd`): Knight (physical),
 Mage (magic bolt swing), Healer (stronger heals; a heart at full HP smites),
@@ -81,6 +84,9 @@ Each mode has its own run save (`game/saves.gd`, v3: mode, stage, score and
 the heroes; a v2 Normal save still loads), written at each stage start, at
 each stage clear and whenever a skill is learned, so the menu can offer
 Continue Normal and Continue Dual side by side (`ui/main_menu.gd`).
+A save at a stage clear (or in the skill tree after it) offers the tree
+first on Continue; a save at a stage's start goes straight in, so a point
+left unspent there waits for the next stage clear.
 
 It plays with a keyboard, a controller (D-pad or left stick, A swap, X or RB
 raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag a tile sideways to
@@ -115,6 +121,8 @@ ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
              combat_panel.gd (CombatPanel: the live fight beside the board),
              party_panel.gd (PartyPanel: the same for Dual's two heroes),
              main_menu.gd (MainMenu: the menu rows, labels and tips),
+             pause_menu.gd (PauseMenu: Resume, Retry, Quit to menu),
+             touch_button.gd (TouchButton: the on-screen Raise and Menu),
              pad_repeat.gd (stick and
              held-direction repeat), theme.tres (project theme; built by
              tools/build_theme.gd)

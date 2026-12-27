@@ -227,7 +227,7 @@ func test_menu_buttons_readable_selected_or_not() -> void:
 
 func test_touch_button_labels_readable() -> void:
 	var label: Label = game.raise_button.get_child(0)
-	var art: Image = game.TOUCH_BUTTON_NORMAL.get_image()
+	var art: Image = TouchButton.NORMAL.get_image()
 	var bg := art.get_pixel(art.get_width() / 2, art.get_height() / 2)
 	var ratio := contrast(label.get_theme_color("font_color"), bg)
 	assert_gte(ratio, MIN_TEXT_CONTRAST, "touch button: %.2f:1" % ratio)
@@ -271,6 +271,24 @@ func test_banner_text_contrast() -> void:
 	var under: Color = StackBoard.PALETTE[StackBoard.Kind.HEART]
 	var ratio := contrast(banner.get_theme_color("font_color"), box_color(box, under))
 	assert_gte(ratio, MIN_TEXT_CONTRAST, "banner: %.2f:1" % ratio)
+
+
+# Ideas (Dec 27): the pause menu sits over the board, like the banner.
+func test_pause_menu_text_contrast_and_words() -> void:
+	game.start_run()
+	game.pause()
+	var menu: PauseMenu = game.pause_menu
+	var box := menu.get_theme_stylebox("panel")
+	assert_true(box is StyleBoxTexture or box is StyleBoxFlat, "the menu has its own backdrop")
+	var bg := box_color(box, StackBoard.PALETTE[StackBoard.Kind.HEART])
+	for c: Color in [PauseMenu.TITLE_COLOR, PauseMenu.NOTE_COLOR]:
+		assert_gte(
+			contrast(c, bg), MIN_TEXT_CONTRAST, "pause text %s: %.2f:1" % [c, contrast(c, bg)]
+		)
+	assert_string_contains(menu._buttons[0].text, "»", "the selected row is marked in words")
+	menu.activate(&"quit")
+	assert_string_contains(menu._buttons[2].text, "Quit? Choose again", "the ask is in words")
+	assert_string_contains(menu._note.text, "restarts stage 1", "it says what quitting drops")
 
 
 func test_panel_text_drawn_by_the_game_contrast() -> void:
@@ -543,7 +561,7 @@ func test_dual_mode_shows_focus_in_words_and_keeps_touch_buttons_clear() -> void
 	var src := FileAccess.get_file_as_string("res://ui/party_panel.gd")
 	assert_string_contains(src, '"ACTIVE"', "the focused board is named in text, not color alone")
 	assert_true(game.party_panel.visible)
-	var art: Vector2 = game.TOUCH_BUTTON_NORMAL.get_size() * game.TOUCH_BUTTON_SCALE
+	var art: Vector2 = TouchButton.NORMAL.get_size() * TouchButton.SCALE
 	assert_gte(art.x, 44.0, "touch targets")
 	var panel := Rect2(game.party_panel.position, game.party_panel.size)
 	for button: TouchScreenButton in [game.raise_button, game.menu_button]:
