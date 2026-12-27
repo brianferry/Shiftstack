@@ -156,3 +156,18 @@ func test_a_drag_off_the_edge_or_from_an_empty_cell_is_never_a_tap() -> void:
 	board.touch_drag(center(4, 11) + Vector2(0, StackBoard.CELL))
 	board.touch_up()
 	assert_eq(swaps, 0, "nor a drag straight down")
+
+
+# Re-review round 2: nothing held the deadzone, so any drag event at all could
+# cancel a tap. A finger that jitters a few px still taps.
+func test_a_small_jitter_is_still_a_tap() -> void:
+	B.setup(board, ["......", "0123.."])
+	var nudge := Vector2(1, 1).normalized() * (StackBoard.CELL * StackBoard.DRAG_DEADZONE - 2.0)
+	board.touch_down(center(1, 11))
+	board.touch_drag(center(1, 11) + nudge)
+	board.touch_up()
+	assert_eq(board.picked(), Vector2i(1, 11), "a jittery tap picks")
+	board.touch_down(center(2, 11))
+	board.touch_drag(center(2, 11) - nudge)
+	board.touch_up()
+	assert_eq(swaps, 1, "and a jittery tap beside the pick swaps")
