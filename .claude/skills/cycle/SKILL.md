@@ -81,5 +81,7 @@ End with a table and a short summary:
 - **Outcome:** fixed (name the test), rejected (one-line reason), or needs
   user.
 - Include the final test and check results.
+- Log each NEEDS-USER answer and each design call in `docs/decisions.md`
+  (newest first, dated, with the why and what was rejected).
 - **Commit only if the user has approved commits for this work.** Otherwise
   offer.

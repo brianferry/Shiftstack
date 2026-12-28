@@ -95,4 +95,5 @@ most 2 rounds.
 
    Include the counts before and after, the bench before and after, and the
    final golden and test results.
-4. **Commit only if the user approves.**
+4. Log each NEEDS-USER answer and each design call in `docs/decisions.md`.
+5. **Commit only if the user approves.**

@@ -1,0 +1,193 @@
+# Decision log
+
+What was decided about Shiftstack, when, and why. It is newest first.
+Before reopening a question, check whether it is settled here. Add an entry
+whenever the user makes a design or process call (in chat, or through a
+question Claude asks), or when Claude makes a call the user should know
+about. To change a decision, add a new entry, then set the old one's Status
+to "superseded by D-x". Don't rewrite it.
+
+Each entry has:
+- **Decision:** what was chosen.
+- **Why:** the reason given, or the trade-off that settled it.
+- **Rejected:** the alternatives that were weighed.
+- **Status:** active, open (decided for now but worth revisiting), or
+  superseded.
+
+The entries up to D-013 were backfilled on 2026-12-28 from commits and the
+conversations behind them. Each one names its source.
+
+---
+
+## D-018 · 2026-12-28 · Mecha stays out of Dual Mode
+- **Decision:** the Mecha stays Normal-only (`Classes.NORMAL_ONLY`) for the
+  Dual rework. It gets no Dual role or trees.
+- **Why:** its kit, charge and cannon with no swings of its own, doesn't map
+  onto tank, healer or DPS without a redesign. Four classes already give six
+  pairs.
+- **Rejected:** making it a fifth Dual class, as a DPS.
+- **Status:** open. Revisit once the Dual roles have been played.
+
+## D-017 · 2026-12-28 · Dual synergies are always on, by tile kind and class pair
+- **Decision:** when the two heroes clear the same kind of tile within 5 s,
+  a Resonance fires for that kind, for every pair. Each of the 6 class pairs
+  also has one named combo on top (Knight + Healer: Holy Bulwark). No points
+  are needed.
+- **Why:** the user wants "classic" pair combos, like the Knight + Healer,
+  that reward the two boards working together.
+- **Rejected:** synergies as learned talents; both free and learned.
+- **Status:** active.
+
+## D-016 · 2026-12-28 · The foe targets by threat (aggro)
+- **Decision:** each Dual hero builds threat from damage, healing and their
+  role's moves, and the foe hits whoever has the most. Tanks build more and
+  taunt to take it back. The panel shows threat in words.
+- **Why:** the strict turn order left the tank no job. Threat makes "the
+  tank holds the foe, and DPS don't pull it" a real thing to play.
+- **Rejected:** keeping the alternating turns, with Taunt only.
+- **Status:** active.
+
+## D-015 · 2026-12-28 · Dual has its own talent trees, built on the holy trinity
+- **Decision:** in Dual, each class's two Normal trees are replaced by two
+  Dual-only trees for its role:
+  - Knight: Tank (protect the party, taunt, be the shield).
+  - Healer: Healer (buff and sustain the party).
+  - Mage: DPS, control (stalls, freezes, cancelling heavies).
+  - Rogue: DPS, debuff (poison, exposure, weakening hits).
+
+  The Team column goes away. Normal Mode is unchanged. Taunt and Frostbind
+  are kept and reworked, Kinship's idea moves into Renew and Triage, and
+  Sweep is dropped.
+- **Why:** the user wants Dual's talents to be their own thing. Dual runs
+  already have their own save, so the two sets never clash. The role mapping
+  was Claude's call.
+- **Rejected:** keeping the Normal trees and adding a bigger role tree.
+- **Status:** active.
+
+## D-014 · 2026-12-28 · An AI plays the board you're not on
+- **Decision:** in Dual, a partner AI (`PartnerAI`, the balance bot moved
+  into the game, seeded) plays whichever board the player isn't on. The
+  player can still switch to take over either board. The Autopilot skill is
+  removed.
+- **Why:** juggling two rising boards alone was the main pain of Dual. A
+  partner turns it into co-op.
+- **Rejected:** fixed boards (always the left one); a weak AI that talents
+  improve.
+- **Status:** active.
+
+## D-013 · 2026-12-28 · Keep a decision log
+- **Decision:** decisions go here, in `docs/decisions.md`, dated, with the
+  why and what was rejected. CLAUDE.md points here, and the /cycle and
+  /quality reports log any decision made.
+- **Why:** the user wants one central place to see when and why something
+  was decided, for the long run. Conversations get summarized away, and
+  commit messages say what changed, not why.
+- **Rejected:** keeping decisions in Claude's memory (private to one
+  machine); a shared online doc (away from the code).
+- **Status:** active.
+
+## D-012 · 2026-12-27 · Split game.gd by its text builders only
+- **Decision:** game.gd's banner, prompt, best-progress and menu-row text
+  moved to `HudView` and `MainMenu.row_texts`. The menu's state stayed in
+  Game.
+- **Why:** this was enough to get it well under the 1000-line cap without
+  repointing about 30 test references.
+- **Rejected:** moving the menu's state to MainMenu too.
+- **Source:** ee81493. **Status:** active.
+
+## D-011 · 2026-12-27 · Quality passes must replay bit for bit, gated in CI
+- **Decision:**
+  - The code-quality pipeline (`tools/quality.sh`, the agents and
+    `/quality`) runs only after the class rework landed.
+  - A refactor must replay bit-identically: `tools/golden.sh` checks the
+    seeded sims, the state hashes and the stable screenshots.
+  - CI fails when a gated count grows past `tools/quality/baseline.json`,
+    the ratchet.
+- **Why:** refactors should never move balance. A ratchet stops quality
+  from slipping, without demanding zero at once.
+- **Rejected:** running it before phase 3; "same results" without hashes;
+  reporting only, with no CI gate.
+- **Source:** ed66a60. **Status:** active.
+
+## D-010 · 2026-12-27 · Rage makes strikes and swings hit harder
+- **Decision:** each Rage stack makes strikes and swings 50% harder, as well
+  as 10% faster.
+- **Why:** the user picked "Rage hits harder" from the options offered.
+- **Source:** c200c1a. **Status:** active.
+
+## D-009 · 2026-12-27 · Each class has its own guard and signature
+- **Decision:** the Defense and Special tiles do each class's own thing:
+  - Knight: Shield, Bash
+  - Healer: Bubble, Smite
+  - Rogue: Evade, Poison
+  - Mage: Potion, Freeze
+  - Mecha: Plating, Charge
+
+  Each class draws them in its own glyphs. Chance rolls on a seeded `Dice`.
+- **Why:** it gives the classes their own identity and keeps the sims
+  repeatable.
+- **Source:** c200c1a. **Status:** active.
+
+## D-008 · 2026-12-27 · Portrait layout for phones
+- **Decision:** a window taller than wide gets a 720×1280 layout
+  (`game/layout.gd`). Touch can tap two tiles to swap them. The web build
+  adds a gesture guard, fullscreen and a PWA install.
+- **Why:** the web build is played on phones held upright.
+- **Source:** f8ca009. **Status:** active.
+
+## D-007 · 2026-12-27 · Back never leaves a stage at once
+- **Decision:** Back opens a pause menu (Resume, Retry stage, Quit to menu).
+  Retry and Quit ask again.
+- **Why:** a stray Esc or B press was throwing runs away.
+- **Source:** 5716f10. **Status:** active.
+
+## D-006 · 2026-12-26 · Dual Mode: two boards, two heroes, one foe
+- **Decision:** a second mode, unlocked by the first Normal win and shown
+  as "? Mode (locked)" until then. It plays the same four stages on two
+  boards, each feeding its own hero, with foes scaled by `Campaign.DUAL`.
+- **Source:** 39a2926. **Status:** active (reworked by D-014 to D-017).
+
+## D-005 · 2026-12-26 · The board and battle run at 125%
+- **Decision:** `Campaign.GAME_SPEED` 1.25 speeds up the board and battle.
+  The cursor, menus, text, buff timers and the hero's own swing are not
+  sped up.
+- **Why:** not recorded. Keeping inputs and reading at normal speed keeps
+  them accessible.
+- **Source:** 8fecb81. **Status:** active.
+
+## D-004 · 2026-12-26 · Classes unlock through play; the Mecha is Normal-only
+- **Decision:**
+  - The Knight is open from the start.
+  - The Mage opens on a Normal win.
+  - The Healer opens on playing Dual, or on two Normal wins.
+  - The Rogue opens on a Dual win, or on Normal wins with the Knight, Mage
+    and Healer.
+  - The Mecha opens with all of them, and plays Normal only.
+  - The unlocks are saved apart from runs (`Profile`).
+- **Source:** 8fecb81. **Status:** active.
+
+## D-003 · 2026-12-26 · Skills trigger on any match of their tile
+- **Decision:** most skills fire on any match of their tile
+  (`Skills.BIG_CLEAR` 3) or on a chain, adding timed stacks. Break and
+  Counter still need a chain or a clear of 4 or more.
+- **Why:** the player can aim for a skill, rather than wait for rare big
+  clears.
+- **Source:** 8fecb81. **Status:** active.
+
+## D-002 · 2026-12-26 · Four stages of about five minutes
+- **Decision:** the campaign is 4 stages, one area each, each ending in a
+  boss, about 5 minutes in all. Retune with the `--slow` balance sim.
+- **Why:** it's a quick game.
+- **Source:** 8fecb81. **Status:** active.
+
+## D-001 · 2026-12-26 · How work is done here
+- **Decision:**
+  - Claude writes the code (hands-on).
+  - Every change goes through `/cycle` or `/quality`, on a branch.
+  - The user approves each commit.
+  - Merges go to `main` locally. Push only when asked, since `main`
+    deploys to Pages.
+  - Assets are CC0 only. Genre mechanics are fine; copying another game's
+    names, characters, art or music is not.
+  - Accessibility must not regress (`docs/accessibility.md`).
+- **Source:** CLAUDE.md, 8fecb81. **Status:** active.

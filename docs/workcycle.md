@@ -34,7 +34,8 @@ reviewer is `.claude/agents/game-reviewer.md`.
    and the full suite stays green.
 5. **Re-review.** The reviewer looks at the fix diff only, at most twice.
 6. **Report.** A findings table with verdicts and outcomes, plus final test
-   results. Commits only with the user's approval.
+   results. Every NEEDS-USER answer and every design call is logged in
+   `docs/decisions.md`. Commits only with the user's approval.
 
 ## Why this shape
 

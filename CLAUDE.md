@@ -165,7 +165,8 @@ tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
              golden.sh (the behavior oracle for refactors),
              build_icons.py (the web app icons),
              build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
-docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md
+docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md,
+             decisions.md (the decision log: what was decided, when, why)
 export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded)
 .claude/     agents/: game-reviewer, quality-auditor, perf-auditor,
              refactor-reviewer; skills/: cycle, quality
@@ -230,6 +231,9 @@ These are summarized here; the full standard and its sources are in
   See `docs/accessibility.md`.
 - **Assets:** CC0 only. Each pack's license file goes beside its files, with
   a `CREDITS.md` row for each file used. Commit only files the game uses.
+- **Decisions:** record each design or process decision the user makes in
+  `docs/decisions.md` (dated, with the why and what was rejected). Read it
+  before reopening a settled question.
 - **Originality:** genre mechanics are fine. Don't copy existing games'
   names, characters, art or music.
 
