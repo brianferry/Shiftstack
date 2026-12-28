@@ -110,6 +110,27 @@ func on_clear(slot: int, kinds: Dictionary) -> Array[int]:
 	return out
 
 
+## A clear by the member in `slot` of `kinds`, in `party`, against `foe` (or
+## null), the foe's next hit aimed at `aimed`: every resonance it makes and
+## the pair's combo, once. The first effect, if any, is {feed: the line for
+## the combat feed}; then each resonance's effects in turn.
+func clear(
+	slot: int, kinds: Dictionary, party: Array[PartyMember], foe: Enemy, aimed: int
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var resonant := on_clear(slot, kinds)
+	if resonant.is_empty():
+		return out
+	var names := resonant.map(func(k: int) -> String: return RESONANCE[k])
+	out.append({"feed": "%s! both matched" % " + ".join(names)})
+	var fired := false  # A pair's combo fires once a clear.
+	for kind in resonant:
+		var effects := resonate(party, kind, foe, aimed, not fired)
+		fired = fired or effects.any(func(fx: Dictionary) -> bool: return fx.has("shout"))
+		out.append_array(effects)
+	return out
+
+
 ## The combo of a pair of classes, or {} for none (the same class twice).
 static func combo(a: StringName, b: StringName) -> Dictionary:
 	var names := [String(a), String(b)]

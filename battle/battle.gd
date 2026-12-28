@@ -733,23 +733,16 @@ func _heal_hero(amount: int, slot: int = 0) -> int:
 ## Both heroes cleared the same kinds within Synergy.WINDOW: each kind's
 ## resonance, and the pair's combo on top, against `foe` (or null).
 func _resonate(slot: int, kinds: Dictionary, foe: Enemy) -> void:
-	var resonant := synergy.on_clear(slot, kinds)
-	if resonant.is_empty():
-		return
-	var names := resonant.map(func(k: int) -> String: return Synergy.RESONANCE[k])
-	events.add("%s! both matched" % " + ".join(names))
-	var fired := false  # A pair's combo fires once a clear.
-	for kind in resonant:
-		var effects := Synergy.resonate(party, kind, foe, aimed_at(), not fired)
-		for fx in effects:
-			fired = fired or fx.has("shout")
-			if fx.has("shout"):
-				_shout(fx["shout"], Color("#ffe066"))
-				events.add(fx["shout"])
-			elif fx.has("heal"):
-				_heal_hero(fx["heal"], fx["slot"])
-			else:
-				_apply_effects([fx], fx["slot"])
+	for fx in synergy.clear(slot, kinds, party, foe, aimed_at()):
+		if fx.has("feed"):
+			events.add(fx["feed"])
+		elif fx.has("shout"):
+			_shout(fx["shout"], Color("#ffe066"))
+			events.add(fx["shout"])
+		elif fx.has("heal"):
+			_heal_hero(fx["heal"], fx["slot"])
+		else:
+			_apply_effects([fx], fx["slot"])
 
 
 ## Skill buffs on the party and the foe.

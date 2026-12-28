@@ -200,3 +200,14 @@ func test_a_combo_fires_once_and_holy_uses_the_shield_cap() -> void:
 	Synergy.resonate(p, KIND.HEART, foe(), 0)
 	assert_gt(k.buffs.stacks(&"ward"), thirty, "past 30%: the Shield's 40% cap")
 	assert_lte(k.buffs.stacks(&"ward"), roundi(k.hero.max_hp * Kit.SHIELD_CAP))
+
+
+func test_a_clear_gives_one_feed_line_then_each_resonance_and_one_combo() -> void:
+	var s := Synergy.new()
+	var p := pair(Classes.HEALER, Classes.KNIGHT)
+	var kinds := {KIND.HEART: 3, KIND.DEFENSE: 3}
+	assert_eq(s.clear(0, kinds, p, foe(), 0), [] as Array[Dictionary], "alone so far")
+	var out := s.clear(1, kinds, p, foe(), 0)
+	assert_eq(out[0], {"feed": "MEND + GUARD! both matched"})
+	assert_eq(shouts(out), ["HOLY BULWARK!"], "once")
+	assert_eq(with_key(out, "heal").size(), 2, "MEND on both")

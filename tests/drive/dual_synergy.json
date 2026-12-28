@@ -1,0 +1,27 @@
+{
+ "scene": "res://tests/drive/scenes/dual_combat_preview.tscn",
+ "steps": [
+  {
+   "frame": 200,
+   "prop": "step",
+   "set": 1
+  },
+  {
+   "frame": 210,
+   "screenshot": "synergy_shout.png"
+  },
+  {
+   "frame": 250,
+   "screenshot": "synergy_panel.png"
+  },
+  {
+   "frame": 252,
+   "prop": "portrait",
+   "set": true
+  },
+  {
+   "frame": 256,
+   "screenshot": "synergy_portrait.png"
+  }
+ ]
+}

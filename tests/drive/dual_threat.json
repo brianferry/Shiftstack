@@ -1,0 +1,32 @@
+{
+ "scene": "res://tests/drive/scenes/dual_combat_preview.tscn",
+ "steps": [
+  {
+   "frame": 200,
+   "prop": "step",
+   "set": 2
+  },
+  {
+   "frame": 210,
+   "screenshot": "aggro_healer.png"
+  },
+  {
+   "frame": 212,
+   "prop": "step",
+   "set": 3
+  },
+  {
+   "frame": 222,
+   "screenshot": "aggro_taunt.png"
+  },
+  {
+   "frame": 224,
+   "prop": "portrait",
+   "set": true
+  },
+  {
+   "frame": 228,
+   "screenshot": "aggro_portrait.png"
+  }
+ ]
+}

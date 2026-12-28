@@ -62,8 +62,9 @@ Either stack topping out or either hero falling fails the stage. Switch board is
 Tab, LB or a tap on the other board; the focused board is framed and named
 ACTIVE in the panel. A partner AI (`board/partner_ai.gd`, seeded by the
 stage) plays the board the player isn't on, and takes over whichever one
-the player leaves. Foes and rising are scaled by `Campaign.DUAL`, tuned by
-`tests/slow/test_dual_slow.gd`. A Dual win counts in `Profile.dual_wins`.
+the player leaves. Foes and rising are scaled by `Campaign.DUAL` (foe HP
+×2.6, damage ×1.7), tuned by `tests/slow/test_dual_slow.gd`: a median run of
+about 3.3 min, and in Knight pairs the foe on the Knight most of the fight. A Dual win counts in `Profile.dual_wins`.
 
 In Dual each class has two Dual trees in place of its Normal ones
 (`Skills.DUAL_TREES`, branches 2 and 3, named by `Classes.info(role)
@@ -218,7 +219,7 @@ export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded
 |---|---|
 | `tools/test.sh` | unit, integration, accessibility and e2e (about 10 s) |
 | `tools/test.sh --fast` | unit and accessibility (what the pre-commit hook runs) |
-| `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each), and the Dual campaign as three pairs (10 seeds each). Its tables print only in GUT's own log |
+| `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each), and the Dual campaign as three pairs (10 seeds each, with the share of the fight the foe spends on the Knight). Its tables print only in GUT's own log |
 | `tools/test.sh --all` | everything |
 | `tools/drive.sh [name]` | visual scenarios; screenshots go to `tests/drive/out/` |
 | `tools/quality.sh [--bench]` | the quality report, `build/quality/report.md`: lint, complexity, Godot's analyzer, dead code, purity, duplication, sizes (about 2 min) |

@@ -19,16 +19,25 @@ const DT: float = 1.0 / 60.0
 const STAGE_TIME_LIMIT: float = 300.0
 const MAX_TRIES: int = 3
 const SEEDS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+## The Healer + Knight pair puts the Knight on the right: a foe starts on the
+## left hero, and the bot starts on the left board, so only there does its
+## share of the foe's aim show the Tank's rules (MIN_TANK_SHARE).
 const PAIRS: Array = [
 	[Classes.KNIGHT, Classes.MAGE],
 	[Classes.HEALER, Classes.ROGUE],
-	[Classes.KNIGHT, Classes.HEALER],
+	[Classes.HEALER, Classes.KNIGHT],
 ]
 const MIN_WINS: int = 27  ## Of PAIRS.size() * SEEDS.size().
 const MIN_PAIR_WINS: int = 8
-## Tuned at Campaign.DUAL hp 1.9, dmg 1.5: median 208 s, low HP in 16 of 30.
+## Tuned at Campaign.DUAL hp 2.6, dmg 1.7 with the partner AI, aggro, the
+## Dual trees and synergies: median 197 s, low HP in 18 of 30, the foe on the
+## right-hand Knight 71% of the fight (median).
 const MEDIAN_SECONDS_MIN: float = 180.0
 const MEDIAN_SECONDS_MAX: float = 260.0
+## With the Knight on the right, the foe aims at the Knight for at least this
+## much of the fight (the median run): the Tank holds aggro. Measured: 71%
+## with the Tank rules, 59% with them switched off (Aggro.TANKS empty).
+const MIN_TANK_SHARE: float = 0.65
 ## A hero's lowest HP fraction is at most this in at least half the runs.
 const LOW_HP: float = 0.5
 ## With the player idle, the partner alone must lose stage 1 in at least this
@@ -37,6 +46,9 @@ const MIN_PARTNER_ALONE_LOSSES: int = 6
 
 var game: Node2D
 var bot: Node
+## Fight time, and the part of it the foe aimed at the Knight, over a run.
+var _fight_secs: float = 0.0
+var _tank_secs: float = 0.0
 var _real_settings_path: String
 
 
@@ -93,6 +105,7 @@ func play_stage(switching: bool, playing: bool = true) -> Array:
 		game._process(DT)
 		for h: Hero in game.heroes:
 			low = minf(low, float(h.hp) / h.max_hp)
+		_count_aim()
 	var how := "won"
 	if game.screen == game.Screen.FAILED:
 		var text: String = (game.get_node("HUD/Banner") as Label).text
@@ -100,6 +113,16 @@ func play_stage(switching: bool, playing: bool = true) -> Array:
 	elif game.screen == game.Screen.PLAY:
 		how = "timeout"
 	return [game.screen, t, low, how]
+
+
+## Counts a frame of fight, and whether the foe's next hit is the Knight's.
+func _count_aim() -> void:
+	var b: Battle = game.battle
+	if b.phase != Battle.Phase.FIGHT or b.enemy == null:
+		return
+	_fight_secs += DT
+	if b.party[b.aimed_at()].hero.role == Classes.KNIGHT:
+		_tank_secs += DT
 
 
 ## Spends each hero's points on the first skill it can learn (first tiers,
@@ -121,10 +144,13 @@ func spend_points() -> void:
 		game.skill_tree.close()
 
 
-## Plays a whole Dual run. Returns [won, seconds, lowest HP fraction, line].
+## Plays a whole Dual run. Returns [won, seconds, lowest HP fraction, line,
+## the share of the fight the foe aimed at the Knight].
 func play_run(pair: Array, run_seed: int) -> Array:
 	seed(run_seed)
 	game.start_run(pair[0], pair[1])
+	_fight_secs = 0.0
+	_tank_secs = 0.0
 	var seconds := 0.0
 	var low := 1.0
 	var tries := 0
@@ -149,11 +175,12 @@ func play_run(pair: Array, run_seed: int) -> Array:
 	if won:
 		log.append("%d" % tries)
 	var lvs := "/".join(game.heroes.map(func(h: Hero) -> String: return str(h.lv)))
+	var tank := _tank_secs / maxf(_fight_secs, DT)
 	var line := (
-		"%4d  %6s  %5.0f  %5.2f  LV %s  tries %s"
-		% [run_seed, "won" if won else "lost", seconds, low, lvs, " ".join(log)]
+		"%4d  %6s  %5.0f  %5.2f  LV %s  on Knight %3.0f%%  tries %s"
+		% [run_seed, "won" if won else "lost", seconds, low, lvs, tank * 100, " ".join(log)]
 	)
-	return [won, seconds, low, line]
+	return [won, seconds, low, line, tank]
 
 
 func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
@@ -162,6 +189,7 @@ func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
 	var low_runs := 0
 	var rows: Array[String] = []
 	var pair_wins: Array[int] = []
+	var tank_shares: Array[float] = []  ## The foe's aim on a right-hand Knight.
 	for pair: Array in PAIRS:
 		rows.append("%s + %s" % [pair[0], pair[1]])
 		rows.append("seed  result  secs  lowHP  levels  tries per stage")
@@ -172,15 +200,20 @@ func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
 			times.append(r[1])
 			low_runs += 1 if r[2] <= LOW_HP else 0
 			rows.append(r[3])
+			if pair[1] == Classes.KNIGHT:
+				tank_shares.append(r[4])
 		pair_wins.append(won_here)
 		wins += won_here
 	times.sort()
 	var n := times.size()
 	var median := (times[n / 2 - 1] + times[n / 2]) / 2.0
+	tank_shares.sort()
+	var k := tank_shares.size()
+	var tank_median := (tank_shares[(k - 1) / 2] + tank_shares[k / 2]) / 2.0
 	rows.append(
 		(
-			"wins %d/%d %s, median %.0f s, low HP in %d runs"
-			% [wins, n, str(pair_wins), median, low_runs]
+			"wins %d/%d %s, median %.0f s, low HP in %d runs, right-hand Knight targeted %.0f%%"
+			% [wins, n, str(pair_wins), median, low_runs, tank_median * 100]
 		)
 	)
 	gut.p("\n".join(rows))
@@ -189,6 +222,7 @@ func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
 		assert_gte(pair_wins[i], MIN_PAIR_WINS, "%s wins most seeds" % str(PAIRS[i]))
 	assert_between(median, MEDIAN_SECONDS_MIN, MEDIAN_SECONDS_MAX, "a bit longer than Normal")
 	assert_gte(low_runs * 2, n, "a hero dips to %.0f%% HP" % (LOW_HP * 100))
+	assert_gte(tank_median, MIN_TANK_SHARE, "the Knight holds the foe")
 
 
 func test_the_partner_alone_loses() -> void:

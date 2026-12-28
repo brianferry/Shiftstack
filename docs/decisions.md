@@ -19,6 +19,29 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-022 · 2026-12-28 · Dual retuned for the partner AI, aggro, trees and synergies
+- **Decision:** `Campaign.DUAL` foe HP ×1.9 → ×2.6 and damage ×1.5 → ×1.7
+  (`every` and `rise_mult` unchanged). Measured by `test_dual_slow`
+  (Knight + Mage, Healer + Rogue, Healer + Knight, 10 seeds each):
+  - 30 of 30 wins, median 197 s, a hero under 50% HP in 18 of 30 runs.
+  - With the Knight on the right, the foe aims at the Knight 71% of the
+    fight (median; runs 61-78%). The left hero gets a head start (the foe
+    and the bot both start there): a left Knight reads 81%, but a left hero
+    with no Tank rules already reads 64%, so the gate (`MIN_TANK_SHARE` 0.65)
+    measures the right-hand Knight only: 71% with the Tank rules, 59% with
+    them switched off (`Aggro.TANKS` empty), which fails it.
+  - The partner AI alone (player idle) loses stage 1 in 10 of 10 seeds.
+
+  The aggro (D-019), skill (D-020) and synergy (D-021) numbers stay at their
+  first values: the sims show no need to change them.
+- **Why:** with the partner AI playing the other board, runs had dropped to a
+  median of about 150 s, under the 180-260 s target, and fewer runs got
+  dangerous.
+- **Rejected:** a lower `rise_mult` (the boards weren't the problem: few
+  runs topped out); halving the Healer's smite aggro (the Knight already
+  holds the foe 71% of the time from the right).
+- **Status:** active.
+
 ## D-021 · 2026-12-28 · The synergy numbers and names
 - **Decision:** D-017's resonances, named by kind:
   - SURGE (Attack): +25% damage on both for 5 s.
@@ -42,7 +65,7 @@ conversations behind them. Each one names its source.
   first pick; the party panel shows "COMBO: <name>".
 - **Why:** each resonance boosts what its tile already does, so it reads at
   a glance. The Knight's combos reward the Tank holding the foe (D-016). The
-  numbers are first guesses for the phase 5 retune.
+  numbers were first guesses; D-022 kept them.
 - **Rejected:** a resonance by chain step; combos that need a learned skill.
 - **Status:** active.
 
@@ -66,7 +89,7 @@ conversations behind them. Each one names its source.
   user's OK.
 - **Rejected:** keeping Kinship as a third tree; a Taunt that only moved
   one hit (the foe turned back at once under the aggro rule, D-019).
-- **Status:** active. The numbers are first guesses for the phase 5 retune.
+- **Status:** active; the numbers were first guesses, kept by D-022.
 
 ## D-019 · 2026-12-28 · The threat meter is called "Aggro"
 - **Decision:** D-016's meter is named Aggro in the code (`Aggro`) and on
@@ -86,7 +109,7 @@ conversations behind them. Each one names its source.
   "threat line" (`Battle.threat`, `ThreatLine`). Two different "threats"
   would confuse players and code.
 - **Rejected:** "Threat" (the clash above); "Hate".
-- **Status:** active. The numbers get tuned with the Dual sims.
+- **Status:** active; the numbers were first guesses, kept by D-022.
 
 ## D-018 · 2026-12-28 · Mecha stays out of Dual Mode
 - **Decision:** the Mecha stays Normal-only (`Classes.NORMAL_ONLY`) for the

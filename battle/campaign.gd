@@ -257,8 +257,8 @@ const STAGES: Array[Dictionary] = [
 ## about twice the damage, so foes need the extra HP; tuned by
 ## tests/slow/test_dual_slow.gd.
 const DUAL: Dictionary = {
-	"hp": 1.9,
-	"dmg": 1.5,
+	"hp": 2.6,
+	"dmg": 1.7,
 	"every": 1.0,
 	"rise_mult": 1.5,
 }
