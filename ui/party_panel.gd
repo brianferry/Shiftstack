@@ -5,14 +5,17 @@ extends CombatPanel
 ## foe (HP, its next attack and whom it hits, the Break gauge) and the last
 ## clears, each marked L or R for the board it came from. On a portrait phone
 ## (`wide`) it is a bar over both boards: the heroes side by side, the foe
-## under them, no feed. Every state is in words; the game pushes `battle`,
-## `fighting`, `focused`, `switch_prompt` and `wide`.
+## under them, no feed. Each hero's row shows their aggro, brighter for the
+## hero the foe's next hit is aimed at (which the foe's line names). Every state is in
+## words; the game pushes `battle`, `fighting`, `focused`, `switch_prompt` and
+## `wide`.
 
 const MEMBER_H: float = 100.0
 const FOE_H: float = 112.0
 const MEMBER_BUFF_ROWS: int = 2
 const FEED_ROWS: int = 3
 const SIDE_TAGS: Array[String] = ["L", "R"]
+const AGGRO_W: float = 96.0  ## Room for "AGGRO 999" at the HP row's end.
 
 ## The board (and hero) the player controls: 0 left, 1 right.
 var focused: int = 0
@@ -60,6 +63,7 @@ static func party_attack_text(t: Dictionary, e: Enemy, speed: float, who: String
 func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> void:
 	var m := battle.party[i]
 	var h := m.hero
+	var top := battle.enemy != null and battle.aimed_at() == i
 	var bw := size.x if block_w < 0.0 else block_w
 	var left := x0 + PAD
 	var right := x0 + bw - PAD
@@ -76,10 +80,11 @@ func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> v
 	var low := h.is_low()
 	_bar(
 		Vector2(left + 120, y + 30),
-		w - 120,
+		w - 120 - AGGRO_W,
 		float(h.hp) / h.max_hp,
 		Battle.HP_LOW if low else Battle.HP_GOOD
 	)
+	_text_right(Vector2(right, y + 40), aggro_text(battle, i), 15, "level" if top else "dim")
 	var row := y + 50
 	var lines := buff_lines(m)
 	for line: Dictionary in lines:
@@ -89,6 +94,11 @@ func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> v
 		row += 22
 	if lines.is_empty():
 		_text(Vector2(left, row + 15), _fit(_hint(m), 15, w), 15, "dim")
+
+
+## The member in `slot`'s aggro, for their row ("AGGRO 64").
+static func aggro_text(b: Battle, slot: int) -> String:
+	return "AGGRO %d" % b.aggro.shown(slot)
 
 
 ## Member `m`'s buff rows, {text, left, fraction} each: one per buff, but

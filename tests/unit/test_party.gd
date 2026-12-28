@@ -1,8 +1,9 @@
 # gdlint: disable=max-public-methods
 extends GutTest
 ## Battle with a party (Dual Mode) and the game-speed setting: the dual
-## layout, turn-taking attacks (heavy hits too), per-member threat lines and
-## counters, garbage routing, foe scaling, and which clocks the speed changes.
+## layout, the foe's aim by aggro (and where each source of aggro goes),
+## per-member threat lines and counters, garbage routing, foe scaling, and
+## which clocks the speed changes.
 
 const KIND := StackBoard.Kind
 
@@ -73,58 +74,94 @@ func test_foe_mult_scales_the_stages_foes() -> void:
 	assert_almost_eq(battle.enemy.every, every0 * 0.5, 0.001)
 
 
-# --- Turns and garbage --------------------------------------------------------
+# --- Aggro, aim and garbage ---------------------------------------------------
 
 
-func test_attacks_alternate_between_members() -> void:
+# D-016: the foe hits whoever has the most aggro, not each member in turn.
+func test_the_foe_keeps_hitting_its_target_until_aggro_moves() -> void:
 	enter_fight()
-	var k0 := knight.hp
+	battle.enemy.garbage_every = 100  # Plain hits only.
 	var m0 := mage.hp
 	next_attack()
-	assert_lt(knight.hp, k0, "first hit: the Knight")
-	assert_eq(mage.hp, m0)
 	next_attack()
-	assert_lt(mage.hp, m0, "second hit: the Mage")
+	assert_eq(mage.hp, m0, "both hits on the Knight, who holds it on a tie")
+	battle.aggro.points[1] = 50.0
+	battle.step(1.0 / 60.0)  # Before the wind-up, the foe turns.
+	var k0 := knight.hp
+	next_attack()
+	assert_lt(mage.hp, m0, "then the Mage, who has more aggro")
+	assert_eq(knight.hp, k0)
 
 
-func test_heavy_hits_reach_both_boards() -> void:
-	enter_fight()
-	battle.enemy.garbage_every = 3
-	watch_signals(battle)
-	var slots := {}
-	for i in battle.enemy.garbage_every * 2:  # Two heavy hits.
-		knight.hp = knight.max_hp  # Keep everyone standing.
-		mage.hp = mage.max_hp
-		next_attack()
-	for params: Array in get_signal_parameters_all(battle, "garbage_attack"):
-		slots[params[1]] = true
-	assert_eq(slots.keys().size(), 2, "garbage went to both members' boards")
-
-
-# With an even garbage_every, plain turns would aim every heavy hit at the
-# same member, so heavy hits take turns as well.
-func test_heavy_hits_alternate_boards_with_an_even_count() -> void:
+func test_heavy_hits_and_their_garbage_go_to_the_target() -> void:
 	enter_fight()
 	battle.enemy.garbage_every = 2
+	battle.aggro.points[1] = 50.0
+	battle.enemy.target = 1
 	watch_signals(battle)
-	for i in 6:  # Three heavy hits.
+	for i in 4:  # Two heavy hits.
 		knight.hp = knight.max_hp
 		mage.hp = mage.max_hp
 		next_attack()
 	var slots := []
 	for params: Array in get_signal_parameters_all(battle, "garbage_attack"):
 		slots.append(params[1])
-	assert_eq(slots, [1, 0, 1], "heavy hits take turns")
+	assert_eq(slots, [1, 1], "no turns: the Mage holds the foe")
 
 
-func test_the_threat_line_knows_a_heavy_hit_keeps_the_turn() -> void:
+func test_a_member_who_pulls_aggro_becomes_the_target() -> void:
+	enter_fight()
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 1)  # The Mage strikes.
+	step(1.0)
+	assert_gt(battle.aggro.points[1], 0.0, "damage built the Mage's aggro")
+	assert_eq(battle.enemy.target, 1, "the foe turned to the Mage")
+
+
+func test_the_target_locks_once_the_hit_winds_up() -> void:
+	enter_fight()
+	battle.enemy.garbage_every = 100  # Plain hits only.
+	battle.enemy.clock = battle.enemy.every - Battle.COUNTER_WINDOW + 0.1
+	battle.aggro.points[1] = 50.0
+	battle.step(1.0 / 60.0)
+	assert_eq(battle.enemy.target, 0, "the wind-up keeps its aim: the threat line stays true")
+	next_attack()
+	assert_eq(battle.enemy.target, 1, "the next one turns")
+
+
+# Phase 2 review F3: a heavy hit (and its garbage) could change boards a
+# second before it landed.
+func test_a_heavy_hits_aim_locks_from_the_last_hit() -> void:
+	enter_fight()
+	battle.enemy.garbage_every = 2
+	battle.enemy.attacks = 1  # The next hit is heavy.
+	battle.enemy.clock = 0.0
+	battle.aggro.points[1] = 50.0
+	battle.step(1.0 / 60.0)
+	assert_eq(battle.enemy.target, 0, "decided when the last hit landed")
+	next_attack()
+	assert_eq(battle.enemy.target, 1, "the next hit turns")
+
+
+# Phase 2 review F5: a close race flipped the target on nearly every orb.
+func test_taking_the_foe_needs_a_clear_lead() -> void:
+	enter_fight()
+	battle.enemy.garbage_every = 100
+	battle.aggro.points = [100.0, 110.0] as Array[float]
+	battle.step(1.0 / 60.0)
+	assert_eq(battle.enemy.target, 0, "10% more isn't enough")
+	battle.aggro.points[1] = 111.0
+	battle.step(1.0 / 60.0)
+	assert_eq(battle.enemy.target, 1, "more than 10% takes it")
+
+
+func test_only_the_target_is_due_even_for_a_heavy_hit() -> void:
 	enter_fight()
 	battle.enemy.garbage_every = 2
 	battle.enemy.attacks = 1  # The next hit, at the Knight, is heavy.
 	assert_eq(battle.attacks_until(0), 1)
-	assert_eq(battle.attacks_until(1), 3, "after the heavy hit the Knight is hit again")
-	next_attack()
-	assert_eq(battle.enemy.target, 0, "the turn came back to the Knight")
+	assert_eq(battle.attacks_until(1), FoeAim.NOT_DUE)
+	assert_true(battle.threat(0)["heavy"])
+	assert_false(battle.threat(1)["heavy"], "no HEAVY on a line the foe isn't after")
 
 
 ## GUT has no "all parameters" helper; collect them by emission index.
@@ -164,10 +201,12 @@ func test_threat_lines_show_each_members_turn() -> void:
 	var b := battle.threat(1)
 	assert_true(a["targeted"])
 	assert_false(b["targeted"])
-	assert_almost_eq(a["frac"], 0.75, 0.001, "half a turn left of two")
-	assert_almost_eq(b["frac"], 0.25, 0.001, "a turn and a half left of two")
+	assert_almost_eq(a["frac"], 0.5, 0.001, "halfway to its hit")
+	assert_almost_eq(b["frac"], 0.0, 0.001, "the foe isn't after the Mage")
 	assert_eq(ThreatLine.label_for(a), "NEXT")
 	assert_eq(ThreatLine.label_for(b), "")
+	battle.enemy.clock = 0.0
+	assert_almost_eq(battle.threat(0)["frac"], 0.0, 0.001, "empty right after a hit")
 
 
 func test_single_hero_threat_is_the_attack_clock() -> void:
@@ -185,12 +224,11 @@ func test_single_hero_threat_is_the_attack_clock() -> void:
 	assert_eq(ThreatLine.label_for(t), "" if not t["heavy"] else "! HEAVY", "no NEXT alone")
 
 
-func test_heavy_flag_follows_whose_turn_it_is() -> void:
+func test_a_taunt_makes_the_partner_due_next() -> void:
 	enter_fight()
-	battle.enemy.garbage_every = 3
-	battle.enemy.attacks = battle.enemy.garbage_every - 2  # The hit after next is heavy.
-	assert_false(battle.threat(0)["heavy"], "the Knight's coming hit is plain")
-	assert_true(battle.threat(1)["heavy"], "the Mage's hit after it is heavy")
+	battle.party[1].buffs.add(&"taunt", 1, Skills.LONG_TIME)
+	assert_eq(battle.attacks_until(1), 1, "the taunter takes the next hit")
+	assert_eq(battle.attacks_until(0), 2, "the target the one after")
 
 
 func test_only_the_targeted_board_can_counter() -> void:
@@ -205,7 +243,7 @@ func test_only_the_targeted_board_can_counter() -> void:
 	assert_signal_not_emitted(battle, "countered")
 	battle.on_clear(4, 1, 0)  # The Knight's board does.
 	assert_signal_emitted(battle, "countered")
-	assert_eq(battle.enemy.target, 1, "the spent hit passes the turn on")
+	assert_eq(battle.enemy.target, 0, "with no more aggro elsewhere, the Knight keeps it")
 
 
 func test_both_boards_fill_the_shared_break_gauge() -> void:
@@ -307,9 +345,9 @@ func test_taunt_on_the_knights_own_turn_waits() -> void:
 	assert_true(battle.party[0].buffs.has(&"taunt"), "kept for a hit aimed at the partner")
 
 
-# Re-review R1 F1: a Taunt held on the Knight's own turn waits, then draws
-# the next hit too, so the Mage's line must not show that one (or its HEAVY).
-func test_a_taunt_held_on_the_knights_turn_counts_in_the_lookahead() -> void:
+# Re-review R1 F1: a Taunt held on the Knight's own turn waits, so the Mage's
+# line must not show a hit coming (or its HEAVY).
+func test_a_taunt_held_by_the_target_leaves_the_partner_not_due() -> void:
 	for every in [2, 3]:
 		enter_fight()
 		knight.max_hp = 100000
@@ -321,20 +359,14 @@ func test_a_taunt_held_on_the_knights_turn_counts_in_the_lookahead() -> void:
 		battle.enemy.attacks = 0
 		battle.enemy.target = 0
 		battle.party[0].buffs.add(&"taunt", 1, Skills.LONG_TIME)
-		var predicted := battle.attacks_until(1)
-		var heavy_for_mage: bool = battle.threat(1)["heavy"]
-		var order: Array[int] = []
-		var heavies: Array[bool] = []
+		assert_eq(battle.attacks_until(1), FoeAim.NOT_DUE)
+		assert_false(battle.threat(1)["heavy"], "every %d" % every)
+		var before := mage.hp
 		for i in 4:
-			var before := mage.hp
-			heavies.append(battle.enemy.next_is_heavy())
 			next_attack()
-			order.append(1 if mage.hp < before else 0)
 			for m: PartyMember in battle.party:
 				m.buffs.remove(&"ward")
-		var first := order.find(1)
-		assert_eq(predicted, first + 1, "every %d: hits %s" % [every, order])
-		assert_eq(heavy_for_mage, heavies[first], "every %d: HEAVY on the Mage's line" % every)
+		assert_eq(mage.hp, before, "every %d: the Mage was never hit" % every)
 
 
 func test_frostbind_stalls_longer_while_the_partner_is_next() -> void:
@@ -364,6 +396,125 @@ func test_kinship_hearts_heal_the_partner_for_half() -> void:
 	var healed := healer.hp - 10
 	assert_gt(healed, 0)
 	assert_eq(knight.hp - 10, roundi(healed * Skills.KINSHIP_SHARE / 2.0) * 2, "half, per orb")
+
+
+# Phase 2 review F6: each source of aggro goes to the member who made it.
+func test_a_heal_builds_the_healers_aggro_and_kinships_too() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	healer.skills[&"kinship"] = true
+	battle.start_stage(3, healer, knight)
+	enter_fight()
+	healer.hp = 10
+	knight.hp = 10
+	battle.feed(tiles(KIND.HEART, 1), 1, 0)
+	step(0.7)
+	var healed := (healer.hp - 10) + (knight.hp - 10)
+	assert_almost_eq(battle.aggro.points[0], healed * Aggro.PER_HEAL, 0.001, "both heals")
+	assert_eq(battle.aggro.points[1], 0.0, "none for the one healed")
+
+
+func test_a_knights_shield_orbs_build_tank_aggro() -> void:
+	enter_fight()
+	battle.feed(tiles(KIND.DEFENSE, 2), 1, 0)
+	battle.feed(tiles(KIND.DEFENSE, 2), 1, 1)
+	step(0.7)
+	assert_eq(battle.aggro.points[0], 2 * Aggro.PER_GUARD)
+	assert_eq(battle.aggro.points[1], 0.0, "a Mage's Potion isn't a tank's guard")
+
+
+func test_poison_ticks_build_the_poisoners_aggro() -> void:
+	var rogue := Hero.at_level(6, Classes.ROGUE)
+	battle.start_stage(3, knight, rogue)
+	enter_fight()
+	battle.feed(tiles(KIND.SPECIAL, 1), 1, 1)
+	step(0.7)
+	assert_gt(battle.enemy.poison, 0.0)
+	var after_orb := battle.aggro.points[1]
+	step(3.0)
+	assert_gt(battle.aggro.points[1], after_orb, "the ticks build the Rogue's aggro")
+	assert_eq(battle.aggro.points[0], 0.0)
+
+
+# Phase 2 re-review F2: swings, smites, bursts and crits, each to its maker.
+func test_a_swing_builds_the_swingers_aggro() -> void:
+	enter_fight()
+	battle.party[1].auto_t = 0.01
+	step(0.1)
+	assert_gt(battle.aggro.points[1], 0.0, "the Mage's swing")
+	assert_eq(battle.aggro.points[0], 0.0)
+
+
+func test_a_smite_builds_the_healers_aggro() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	battle.start_stage(3, knight, healer)
+	enter_fight()
+	healer.hp = healer.max_hp  # At full HP a heart smites.
+	battle.feed(tiles(KIND.HEART, 1), 1, 1)
+	step(0.7)
+	assert_gt(battle.aggro.points[1], 0.0, "the Healer's smite")
+	assert_eq(battle.aggro.points[0], 0.0)
+
+
+func test_a_burst_builds_its_makers_aggro() -> void:
+	enter_fight()
+	battle._apply_effects([{"burst": 20, "kind": KIND.SPECIAL}] as Array[Dictionary], 1)
+	assert_eq(battle.aggro.points[1], 20.0, "the Mage's burst")
+	assert_eq(battle.aggro.points[0], 0.0)
+
+
+func test_a_crit_builds_the_strikers_aggro() -> void:
+	enter_fight()
+	var dice := FixedDice.new()
+	dice.value = 0.0  # Every roll crits.
+	battle.dice = dice
+	knight.skills[&"cleave"] = true
+	battle.party[0].buffs.add(&"rage", 1, Skills.LONG_TIME)
+	battle.feed(tiles(KIND.ATTACK, 1), 1, 0)
+	step(0.7)
+	assert_gt(battle.aggro.points[0], 0.0, "the Knight's crit")
+	assert_eq(battle.aggro.points[1], 0.0)
+
+
+func test_a_hit_sent_back_builds_the_hurt_heros_aggro() -> void:
+	enter_fight()
+	battle.enemy.garbage_every = 100
+	knight.skills[&"fortify"] = true
+	battle.party[0].buffs.add(&"fortify", Skills.FORTIFY_CAP, Skills.LONG_TIME)
+	next_attack()
+	assert_gt(battle.aggro.points[0], 0.0, "Fortify's sendback")
+
+
+func test_each_foe_starts_with_no_aggro() -> void:
+	enter_fight()
+	battle.aggro.points = [40.0, 80.0] as Array[float]
+	battle.enemy.hp = 1
+	battle.on_clear(3, 1, 0)
+	battle.feed(tiles(KIND.ATTACK, 1), 1, 0)
+	step(Battle.WALK_TIME + 2.0)
+	assert_eq(battle.foe_index, 1, "the next foe")
+	assert_eq(battle.aggro.points[1], 0.0, "starts over")
+
+
+func test_alone_aggro_is_never_used() -> void:
+	var solo := Battle.new()
+	add_child_autofree(solo)
+	solo.set_process(false)
+	solo.start_stage(1, Hero.at_level(6, Classes.KNIGHT))
+	solo.active = true
+	for i in 600:
+		solo.step(1.0 / 60.0)
+	solo.feed(tiles(KIND.ATTACK, 2), 1, 0)
+	for i in 60:
+		solo.step(1.0 / 60.0)
+	assert_eq(solo.aggro.points, [0.0] as Array[float])
+	assert_eq(solo.enemy.target, 0)
+
+
+func test_the_panel_names_each_heros_aggro() -> void:
+	enter_fight()
+	battle.aggro.points = [63.6, 0.0] as Array[float]
+	assert_eq(PartyPanel.aggro_text(battle, 0), "AGGRO 64")
+	assert_eq(PartyPanel.aggro_text(battle, 1), "AGGRO 0")
 
 
 func test_sweep_signals_the_partners_board_on_a_chain() -> void:

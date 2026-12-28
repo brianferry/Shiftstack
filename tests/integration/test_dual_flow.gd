@@ -371,6 +371,8 @@ func test_sweep_breaks_the_partners_garbage() -> void:
 ## Steps only the partner AI, in `dt` steps for up to `seconds`, until row
 ## `y` of board `b` changes. Returns the bottom row's colors.
 func run_partner(b: StackBoard, seconds: float, step_fn: Callable) -> Array:
+	for p: PartnerAI in game._partners:
+		p.difficulty = PartnerAI.Difficulty.HARD  # No blunders: the test needs its match.
 	var before := bottom_colors(b)
 	var t := 0.0
 	while t < seconds and bottom_colors(b) == before:

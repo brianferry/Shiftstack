@@ -140,6 +140,8 @@ var width: float = WIDTH
 var foe_mult: Dictionary = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
 ## Floating numbers and words (Floats), which BattleView draws.
 var floats := Floats.new()
+## Who the foe wants to hit, in a party (Aggro); unused with one hero.
+var aggro := Aggro.new()
 
 # BattleView, Battle's drawing half, reads these underscored fields.
 var _phase_t: float = 0.0
@@ -329,78 +331,20 @@ func counter_window(_slot: int = 0) -> float:
 	return COUNTER_WINDOW
 
 
-## The foe's next hit on the member in `slot`, for that board's threat line:
-## active (a foe is fighting), frac (0..1 toward the hit), heavy, counterable
-## (in the window now), staggered (stunned by a Break or a counter), broken (a
-## Break), frozen, targeted (this member is hit next), party (its size) and
-## in (wall-time seconds to that hit, not counting stagger or frost).
-## With a party of one, frac is simply the attack clock's fill.
+## The foe's next hit on the member in `slot`, for that board's threat line
+## (FoeAim.threat says what is in it).
 func threat(slot: int = 0) -> Dictionary:
-	var t := {
-		"active": false,
-		"frac": 0.0,
-		"heavy": false,
-		"counterable": false,
-		"staggered": false,
-		"broken": false,
-		"frozen": false,
-		"targeted": false,
-		"party": party.size(),
-		"in": 0.0,
-	}
-	if enemy == null or phase != Phase.FIGHT:
-		return t
-	var e := enemy
-	var n := party.size()
-	var k := attacks_until(slot)
-	var wait := (e.every - e.clock) + (k - 1) * e.every
-	t["active"] = true
-	t["frac"] = clampf(1.0 - wait / (n * e.every), 0.0, 1.0)
-	t["in"] = wait / speed
-	t["heavy"] = (e.attacks + k) % e.garbage_every == 0
-	t["targeted"] = k == 1
-	t["staggered"] = e.stagger > 0.0
-	t["broken"] = e.broken
-	t["frozen"] = e.frost > 0.0
-	t["counterable"] = (
-		k == 1 and t["heavy"] and not t["staggered"] and e.every - e.clock <= counter_window(slot)
-	)
-	return t
+	return FoeAim.threat(self, slot)
 
 
-## How many attacks until the one that hits the member in `slot` (1: the
-## next). In a party, heavy hits take turns too (see _advance_target), and a
-## Taunt takes the first hit aimed at the partner, as _update_fight does: one
-## held on the taunter's own turn waits for the partner's.
+## How many attacks until the one that hits the member in `slot` (1: the next).
 func attacks_until(slot: int) -> int:
-	var e := enemy
-	var n := party.size()
-	var target := e.target
-	var taunt: Array[bool] = []
-	for m: PartyMember in party:
-		taunt.append(m.buffs.has(&"taunt"))
-	for k in range(1, 2 * n + 2):
-		var hit := target
-		if n > 1 and taunt[1 - target]:
-			hit = 1 - target
-			taunt[hit] = false
-		target = (target + 1) % n
-		if _skips_after(e, e.attacks + k):
-			target = (target + 1) % n
-		if hit == slot:
-			return k
-	return 2 * n + 1
+	return FoeAim.attacks_until(self, slot)
 
 
-## The slot the foe's next hit lands on: its target, unless the partner has
-## a Taunt up, which takes that hit (and its garbage) instead.
+## The slot the foe's next hit lands on (FoeAim.aimed_at).
 func aimed_at() -> int:
-	var e := enemy
-	if e == null:
-		return 0
-	if party.size() > 1 and party[1 - e.target].buffs.has(&"taunt"):
-		return 1 - e.target
-	return e.target
+	return FoeAim.aimed_at(self)
 
 
 ## How far the strip is shaking right now, in pixels (0 with reduce motion).
@@ -498,6 +442,7 @@ func _spawn_enemy() -> void:
 		e.sprite = info["boss_sprite"]
 		e.tint = info.get("boss_tint", Color.WHITE)
 	enemy = e
+	aggro.reset(party.size())
 	phase = Phase.WALK
 	_phase_t = 0.0
 
@@ -523,7 +468,7 @@ func _swing_party(real: float) -> bool:
 			if m.auto_t <= 0.0:
 				m.auto_t += m.swing_time()
 				m.lunge = LUNGE_TIME
-				_hit_enemy(Kit.swing(m, enemy, dice), Color.WHITE)
+				_aggro(i, _hit_enemy(Kit.swing(m, enemy, dice), Color.WHITE))
 		if phase != Phase.FIGHT:
 			return false
 	return true
@@ -538,8 +483,9 @@ func _tick_poison(delta: float) -> bool:
 	e.poison_tick -= delta
 	if e.poison_tick <= 0.0:
 		e.poison_tick += Kit.POISON_TICK
-		var caster := party[mini(e.poison_slot, party.size() - 1)].hero
-		_hit_enemy(Kit.poison_tick(caster.mag, e.buffs.stacks(&"toxin")), Color("#9be36b"), false)
+		var by := mini(e.poison_slot, party.size() - 1)
+		var tick := Kit.poison_tick(party[by].hero.mag, e.buffs.stacks(&"toxin"))
+		_aggro(by, _hit_enemy(tick, Color("#9be36b"), false))
 		if phase != Phase.FIGHT:
 			return false
 	if e.poison <= 0.0:
@@ -550,6 +496,10 @@ func _tick_poison(delta: float) -> bool:
 ## A stagger, then a stall, hold the foe's attack clock; else it runs.
 func _tick_foe_clock(delta: float) -> void:
 	var e := enemy
+	# A plain hit's aim locks once it winds up; a heavy hit's (it drops
+	# garbage) as soon as the last hit lands, so its board knows a turn ahead.
+	if party.size() > 1 and not e.next_is_heavy() and e.every - e.clock > counter_window():
+		e.target = aggro.top(e.target)
 	if e.stagger > 0.0:
 		e.stagger = maxf(0.0, e.stagger - delta)
 		e.broken = e.broken and e.stagger > 0.0
@@ -578,21 +528,22 @@ func _foe_attack() -> void:
 		garbage_attack.emit(e.garbage_w, slot)
 
 
-## Passes the foe's turn to the next member after attack number e.attacks.
-## Heavy hits take turns as well: with an even garbage_every, plain turns
-## would send every heavy hit (and its garbage) to the same board, so the
-## turn after a heavy hit skips once.
+## After an attack, the foe turns to whoever has the most aggro (a party of
+## one: its only member).
 func _advance_target(e: Enemy) -> void:
-	var n := party.size()
-	e.target = (e.target + 1) % n
-	if _skips_after(e, e.attacks):
-		e.target = (e.target + 1) % n
+	e.target = aggro.top(e.target) if party.size() > 1 else 0
 
 
-## True if attack number `nth` (from 1) is a heavy hit after which the turn
-## skips a member (a party of two, even garbage_every).
-func _skips_after(e: Enemy, nth: int) -> bool:
-	return party.size() == 2 and e.garbage_every % 2 == 0 and nth % e.garbage_every == 0
+## Adds `amount` (damage dealt, or HP restored with `per` PER_HEAL) to the
+## aggro of the member in `slot`, in a party. Returns `amount`.
+func _aggro(slot: int, amount: int, per: float = Aggro.PER_DAMAGE) -> int:
+	if party.size() > 1 and amount > 0:
+		var role := party[slot].hero.role
+		if per == Aggro.PER_HEAL:
+			aggro.on_heal(slot, role, amount)
+		else:
+			aggro.on_damage(slot, role, amount)
+	return amount
 
 
 func _update_orbs(delta: float) -> void:
@@ -641,6 +592,8 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 			if kind == StackBoard.Kind.SPECIAL and not _enemy_targetable():
 				return
 			var next := enemy != null and party.size() > 1 and aimed_at() != slot
+			if kind == StackBoard.Kind.DEFENSE and party.size() > 1:
+				aggro.on_guard(slot, m.hero.role, mult)
 			_apply_effects(Kit.on_orb(m, kind, chain, mult, next), slot, entry)
 		StackBoard.Kind.STAR:
 			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage))
@@ -689,10 +642,11 @@ func _apply_heart(m: PartyMember, chain: int, slot: int, entry: int = 0) -> void
 	var h := m.hero
 	var healer := h.role == Classes.HEALER
 	if healer and h.hp >= h.max_hp and _enemy_targetable():
-		events.credit(entry, "dmg", _hit_enemy(h.mag * chain, col))
+		events.credit(entry, "dmg", _aggro(slot, _hit_enemy(h.mag * chain, col)))
 	var heal := HEAL_PER_TILE * chain * (Classes.HEALER_HEAL_MULT if healer else 1.0)
 	var healed := _heal_hero(roundi(heal), slot)
 	events.credit(entry, "heal", healed)
+	_aggro(slot, healed, Aggro.PER_HEAL)
 	if healed > 0:
 		Kit.on_heal(m)  # Tower: a heal that restores HP restarts Fortify.
 	_fx.append({"pos": _hero_center(slot), "t": 0.3, "color": col, "r": 30.0})
@@ -700,6 +654,7 @@ func _apply_heart(m: PartyMember, chain: int, slot: int, entry: int = 0) -> void
 	if share > 0 and party.size() > 1 and party[1 - slot].hero.hp > 0:
 		var got := _heal_hero(share, 1 - slot)
 		events.credit(entry, "heal", got)
+		_aggro(slot, got, Aggro.PER_HEAL)
 		if got > 0:
 			Kit.on_heal(party[1 - slot])
 
@@ -716,12 +671,12 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 			events.tag(entry, fx["say"])
 		if fx.has("burst"):
 			var col: Color = StackBoard.PALETTE[fx["kind"]].lightened(0.3)
-			events.credit(entry, "dmg", _hit_enemy(fx["burst"], col))
+			events.credit(entry, "dmg", _aggro(slot, _hit_enemy(fx["burst"], col)))
 		if fx.has("hit") and _enemy_targetable():
 			var kind: int = fx["kind"]
 			var spell := party[slot].spell_mult(enemy.buffs)
 			var dmg := roundi(fx["hit"] * _weakness(kind) * spell)
-			events.credit(entry, "dmg", _hit_enemy(dmg, StackBoard.PALETTE[kind]))
+			events.credit(entry, "dmg", _aggro(slot, _hit_enemy(dmg, StackBoard.PALETTE[kind])))
 		if fx.has("stall") and _enemy_targetable():
 			enemy.frost = minf(Kit.FROST_MAX, enemy.frost + fx["stall"])
 		if fx.has("poison") and _enemy_targetable():
@@ -746,8 +701,8 @@ func _strike(amount: int, color: Color, slot: int = 0) -> int:
 	amount = roundi(amount * Kit.rage_mult(party[slot]))
 	var mult := Kit.crit_mult(party[slot], dice)
 	if mult <= 1.0:
-		return _hit_enemy(amount, color)
-	return _hit_enemy(roundi(amount * mult), color, true, "%d CRIT", "crit")
+		return _aggro(slot, _hit_enemy(amount, color))
+	return _aggro(slot, _hit_enemy(roundi(amount * mult), color, true, "%d CRIT", "crit"))
 
 
 ## Heals the member in `slot`. Returns the HP actually restored.
@@ -815,7 +770,7 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var back := Kit.reflected(m, hit)
 	var dealt := Kit.absorb(m, hit)
 	if back > 0:
-		_hit_enemy(back, Color("#9fd8ff"))
+		_aggro(slot, _hit_enemy(back, Color("#9fd8ff")))
 	if dealt <= 0:
 		_say("BLOCKED", slot)
 		events.add("Hit BLOCKED", {}, 1, 0, slot)

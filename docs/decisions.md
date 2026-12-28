@@ -19,6 +19,26 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-019 · 2026-12-28 · The threat meter is called "Aggro"
+- **Decision:** D-016's meter is named Aggro in the code (`Aggro`) and on
+  screen ("AGGRO 64"). First numbers:
+  - 1 per point of damage dealt, 0.5 per point healed.
+  - The Tank (Knight) builds ×2, plus 10 per Shield orb.
+  - Taking the foe needs over 10% more aggro than its target
+    (`STEAL_MARGIN`, as MMOs pull at 110%), so a close race can't flip it
+    back and forth.
+  - A plain hit's aim locks for the last `COUNTER_WINDOW` (1.2 s); a heavy
+    hit's when the hit before it lands, so its garbage's board knows a turn
+    ahead.
+
+  Taunt keeps drawing the next hit as before; its rework (a jump to the top
+  of aggro) comes with the Dual trees (D-015).
+- **Why:** the game already calls the next-hit warning over each board the
+  "threat line" (`Battle.threat`, `ThreatLine`). Two different "threats"
+  would confuse players and code.
+- **Rejected:** "Threat" (the clash above); "Hate".
+- **Status:** active. The numbers get tuned with the Dual sims.
+
 ## D-018 · 2026-12-28 · Mecha stays out of Dual Mode
 - **Decision:** the Mecha stays Normal-only (`Classes.NORMAL_ONLY`) for the
   Dual rework. It gets no Dual role or trees.

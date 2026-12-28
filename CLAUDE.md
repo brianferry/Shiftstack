@@ -51,9 +51,14 @@ stages with two boards at once, each feeding its own hero. Pair select
 different one for the right; the Mecha's card says "Normal Mode only". The
 boards sit either side of a shared party panel (`ui/party_panel.gd`), the
 heroes at either end of the strip with the foe between them. The foe hits
-them in turn (with an even `garbage_every`, the turn skips once after a heavy
-hit so both boards get garbage), the idle board keeps rising, and either
-stack topping out or either hero falling fails the stage. Switch board is
+whoever has the most aggro (`battle/aggro.gd`: damage dealt, half of
+healing, a Tank's at double and also from each Shield orb; it starts over
+with each foe, and taking the foe needs over 10% more than its target,
+`Aggro.STEAL_MARGIN`), and its heavy hits drop garbage on that hero's
+board. A plain hit's aim locks once it winds up, a heavy hit's when the hit
+before it lands, so the threat line stays true (`battle/foe_aim.gd`); the
+party panel shows each hero's AGGRO.
+Either stack topping out or either hero falling fails the stage. Switch board is
 Tab, LB or a tap on the other board; the focused board is framed and named
 ACTIVE in the panel. A partner AI (`board/partner_ai.gd`, seeded by the
 stage) plays the board the player isn't on, and takes over whichever one
@@ -142,6 +147,8 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              kit.gd (Kit: what each skill does on a clear; pure)
              battle_view.gd (BattleView: draws the strip)
              floats.gd (Floats: the strip's floating numbers and words)
+             aggro.gd (Aggro: who the foe wants to hit in Dual; pure)
+             foe_aim.gd (FoeAim: whom the next hits go to; the threat line)
              combat_feed.gd (CombatFeed: the last events; pure)
              campaign.gd (Campaign: enemies, areas, stages, scaling; data)
              skills.gd (Skills: the skill trees' rules; pure)
