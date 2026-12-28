@@ -158,7 +158,6 @@ func _ready() -> void:
 	battle.orb_landed.connect(_on_orb_landed)
 	battle.countered.connect(_on_countered)
 	battle.broke.connect(_on_broke)
-	battle.swept.connect(_on_swept)
 	options_menu.closed.connect(_on_options_closed)
 	skill_tree.closed.connect(_on_skill_tree_closed)
 	skill_tree.quit.connect(show_menu)
@@ -751,13 +750,6 @@ func _on_garbage_attack(width: int, slot: int) -> void:
 	boards[slot].receive_garbage(widths)
 	Sound.play(&"garbage_warn")
 	_show_message("Garbage for the %s!" % _who(slot) if dual else "Incoming garbage!")
-
-
-## A Sweep breaks garbage on the board of the hero in `slot`.
-func _on_swept(slot: int) -> void:
-	if screen == Screen.PLAY and boards[slot].break_garbage():
-		battle.events.add("SWEEP! garbage broken", {}, 1, 0, 1 - slot)
-		_show_message("Sweep broke the %s's garbage!" % _who(slot))
 
 
 func _on_leveled_up(lv: int, points: int) -> void:

@@ -33,9 +33,10 @@ func reset(n: int) -> void:
 	points.fill(0.0)
 
 
-## The member in `slot` (class `role`) dealt `dealt` damage.
-func on_damage(slot: int, role: StringName, dealt: int) -> void:
-	points[slot] += dealt * PER_DAMAGE * mult(role)
+## The member in `slot` (class `role`) dealt `dealt` damage; `scale` is their
+## own multiplier on it (DualKit.aggro_mult: Provoke, Focus).
+func on_damage(slot: int, role: StringName, dealt: int, scale: float = 1.0) -> void:
+	points[slot] += dealt * PER_DAMAGE * mult(role) * scale
 
 
 ## The member in `slot` (class `role`) restored `healed` HP, to anyone.

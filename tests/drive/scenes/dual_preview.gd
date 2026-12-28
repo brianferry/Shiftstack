@@ -24,9 +24,8 @@ func _ready() -> void:
 	_game.start_run(Classes.HEALER, Classes.ROGUE)
 	for h: Hero in _game.heroes:
 		h.add_exp(Hero._total_for(6))
-	_game.heroes[0].skills[&"zeal"] = true
-	_game.heroes[1].skills[&"haste"] = true
-	_game.heroes[1].skills[&"sweep"] = true
+	_game.heroes[0].skills[&"renew"] = true
+	_game.heroes[1].skills[&"vanish"] = true
 
 
 func _process(_delta: float) -> void:

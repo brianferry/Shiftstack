@@ -119,6 +119,8 @@ static func buff_text(id: StringName, n: int, m: PartyMember) -> String:
 			now = "swings +%d%%" % roundi(n * Skills.HASTE_PER_STACK * 100)
 		&"lock":
 			now = "cannon ×%s" % str(1.0 + n * Skills.LOCK_PER_STACK)
+		_:
+			now = DualKit.buff_now(id, n)
 	return head if now == "" else "%s  ·  %s" % [head, now]
 
 

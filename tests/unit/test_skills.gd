@@ -82,17 +82,44 @@ func test_each_class_has_two_branches_of_two_tiers() -> void:
 	var dual_classes := Classes.PLAYABLE.filter(
 		func(r: StringName) -> bool: return r not in Classes.NORMAL_ONLY
 	)
-	var team := dual_classes.size()  # A tier 1 each.
-	assert_eq(Skills.SKILLS.size(), Classes.PLAYABLE.size() * 2 * Skills.TIERS + team)
+	var dual := dual_classes.size() * 2 * Skills.TIERS  # Two Dual trees each.
+	assert_eq(Skills.SKILLS.size(), Classes.PLAYABLE.size() * 2 * Skills.TIERS + dual)
 
 
-func test_a_team_tree_with_one_tier_is_not_offered() -> void:
+func test_dual_mode_offers_each_class_its_two_dual_trees_instead() -> void:
 	for role in Classes.PLAYABLE:
-		assert_eq(Skills.branches(role, true), [0, 1] as Array[int], role)
-		if role not in Classes.NORMAL_ONLY:
-			assert_ne(Skills.at(role, Skills.TEAM, 1), &"", "%s has its own team skill" % role)
-	assert_eq(Skills.branch_name(Classes.KNIGHT, Skills.TEAM), "Team")
-	assert_false(Skills.belongs(Classes.KNIGHT, &"kinship"), "another class's team skill")
+		if role in Classes.NORMAL_ONLY:
+			assert_eq(Skills.branches(role, true), [0, 1] as Array[int], role)
+			assert_false(Skills.has_dual(role))
+			continue
+		assert_true(Classes.DUAL_ROLE.has(role), "%s has a party role" % role)
+		assert_eq(Skills.branches(role, true), Skills.DUAL_TREES, role)
+		assert_eq(Skills.branches(role, false), [0, 1] as Array[int], "Normal keeps its own")
+		for b in Skills.DUAL_TREES:
+			assert_ne(Skills.branch_name(role, b), "")
+			assert_false(Skills.branch_name(role, b) in Classes.info(role)["trees"], "new names")
+			for t in range(1, Skills.TIERS + 1):
+				var id := Skills.at(role, b, t)
+				assert_ne(id, &"", "%s Dual branch %d tier %d" % [role, b, t])
+				assert_true(Skills.is_dual(id))
+	assert_eq(Skills.branch_name(Classes.KNIGHT, 2), "Bulwark")
+	assert_false(Skills.is_dual(&"rage"))
+	assert_false(Skills.belongs(Classes.KNIGHT, &"renew"), "another class's Dual skill")
+
+
+func test_old_team_skills_and_other_mode_skills_refund_their_points() -> void:
+	var old := {"role": "healer", "skill_points": 0, "skills": ["kinship", "zeal", "renew"]}
+	var dual := Hero.from_dict(old, true)
+	assert_eq(dual.skills.keys(), [&"renew"], "Kinship is gone; Zeal is Normal's")
+	assert_eq(dual.skill_points, 2)
+	var normal := Hero.from_dict(old, false)
+	assert_eq(normal.skills.keys(), [&"zeal"])
+	assert_eq(normal.skill_points, 2)
+	var other := Hero.from_dict({"role": "knight", "skills": ["zeal", "renew"]}, true)
+	assert_eq(other.skill_points, 0, "another class's skills are dropped, not refunded")
+	var copy := Hero.from_dict(old)
+	assert_eq(copy.skills.size(), 2, "a copy keeps both modes'")
+	assert_eq(copy.skill_points, 1)
 
 
 func test_a_save_with_the_old_autopilot_gets_its_point_back() -> void:
@@ -106,12 +133,7 @@ func test_a_save_with_the_old_autopilot_gets_its_point_back() -> void:
 func test_every_skill_has_an_icon_and_text() -> void:
 	for id: StringName in Skills.SKILLS:
 		var s: Dictionary = Skills.SKILLS[id]
-		assert_true(
-			ResourceLoader.exists(
-				"res://assets/sprites/kenney_tiny_dungeon/skills/%s.png" % s["icon"]
-			),
-			"%s icon" % id
-		)
+		assert_true(ResourceLoader.exists(Skills.icon_path(id)), "%s icon" % id)
 		assert_gt(String(s["text"]).length(), 10)
 
 
@@ -462,9 +484,6 @@ func test_buffs_last_real_seconds_at_the_game_speed() -> void:
 func test_every_skill_icon_is_a_different_picture() -> void:
 	var seen := {}
 	for id: StringName in Skills.SKILLS:
-		var path := (
-			"res://assets/sprites/kenney_tiny_dungeon/skills/%s.png" % Skills.SKILLS[id]["icon"]
-		)
-		var sum := FileAccess.get_md5(path)
+		var sum := FileAccess.get_md5(Skills.icon_path(id))
 		assert_false(seen.has(sum), "%s looks like %s" % [id, seen.get(sum, "")])
 		seen[sum] = id

@@ -6,7 +6,7 @@ extends GutTest
 ## score fold into a running hash, printed once per stage:
 ##   TRACE <class> seed <n> stage <n> screen <n> frames <n> hash <hex>
 ## Two trees that print the same lines played the same game, frame by frame.
-## A Dual pair plays too, with its Team skills learned (Taunt, Frostbind).
+## A Dual pair plays too, with Dual skills learned (Taunt, Frostbind).
 ## It drives the game as the balance sim does, so it runs on older commits too.
 
 const MAIN := preload("res://game/main.tscn")

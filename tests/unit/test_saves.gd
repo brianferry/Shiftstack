@@ -45,11 +45,13 @@ func test_a_dual_run_keeps_both_heroes_in_order() -> void:
 	var a := Hero.create(Classes.HEALER)
 	var b := Hero.create(Classes.ROGUE)
 	b.skills[&"haste"] = true
-	b.skills[&"sweep"] = true
+	b.skills[&"vanish"] = true
 	Saves.save_run(PATH, Saves.DUAL, 2, 50, [a, b])
 	var run := Saves.load_run(PATH, Saves.DUAL)
 	assert_eq([run["heroes"][0].role, run["heroes"][1].role], [Classes.HEALER, Classes.ROGUE])
-	assert_true(run["heroes"][1].has_skill(&"sweep"), "Team skills are kept")
+	assert_true(run["heroes"][1].has_skill(&"vanish"), "Dual skills are kept")
+	assert_false(run["heroes"][1].has_skill(&"haste"), "Normal's are refunded")
+	assert_eq(run["heroes"][1].skill_points, 1)
 
 
 func test_a_run_of_the_other_mode_is_not_read() -> void:

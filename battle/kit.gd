@@ -71,9 +71,6 @@ static func _knight_clear(
 		_stack(out, b, &"rage", "RAGE", Skills.LONG_TIME)
 	if m.has(&"fortify") and guards >= big:
 		_stack(out, b, &"fortify", "FORTIFY", Skills.LONG_TIME)
-	if m.has(&"taunt") and guards >= big:
-		b.add(&"taunt", 1, Skills.LONG_TIME)
-		out.append({"say": "TAUNT"})
 
 
 static func _mage_clear(
@@ -274,17 +271,6 @@ static func spend_taunt(m: PartyMember) -> bool:
 		return false
 	m.buffs.remove(&"taunt")
 	return true
-
-
-## What member `m`'s heal of `amount` also gives the partner (Kinship).
-static func kinship_heal(m: PartyMember, amount: int) -> int:
-	return roundi(amount * Skills.KINSHIP_SHARE) if m.has(&"kinship") else 0
-
-
-## Whether a clear of chain step `chain` by member `m` breaks a garbage slab
-## on the partner's board (Sweep).
-static func sweeps(m: PartyMember, chain: int) -> bool:
-	return m.has(&"sweep") and chain >= 2
 
 
 ## Whether a clear by member `m` fires its cannon once its orbs land: any

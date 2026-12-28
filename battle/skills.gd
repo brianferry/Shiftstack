@@ -50,16 +50,37 @@ const BULWARK_TIME: float = 8.0
 const LOCK_PER_STACK: float = 0.5  ## The cannon ×(1 + this × Lock stacks).
 const BARRAGE_CHAIN: int = 3
 const BARRAGE_MULT: float = 0.5  ## The second shot, of the first.
-## The Team tree (Dual Mode only): branch TEAM, a tier 1 skill of the class's
-## own. A skill for any class would say "class": ANY_CLASS.
-const TEAM: int = 2
-const ANY_CLASS: StringName = &""
+## Dual Mode's trees (D-015): branches DUAL_TREES, named by the class's
+## "dual_trees", built on its party role (Classes.DUAL_ROLE). Their rules are
+## in DualKit.
+const DUAL_TREES: Array[int] = [2, 3]
 const FROSTBIND_MULT: float = 1.5  ## Stalls last this much longer, the partner next.
-const KINSHIP_SHARE: float = 0.5  ## Of a heart's heal, also given to the partner.
+const TAUNT_LEAD: float = 0.2  ## Taunt: aggro this far over the partner's.
+const PROVOKE_CAP: int = 3
+const PROVOKE_AGGRO: float = 0.5  ## More aggro from damage, a Provoke stack.
+const PROVOKE_SOFTEN: float = 0.05  ## The foe's hits this much weaker, a stack.
+const RETALIATE_SHARE: float = 0.2  ## Of each hit taken, sent back.
+const RENEW_PER_STACK: float = 0.01  ## Of max HP healed a second, a stack.
+const TRIAGE_MULT: float = 1.5  ## On a hero under Hero.LOW_HP_SHARE.
+const INSPIRE_PER_STACK: float = 0.2  ## The partner's damage, a stack.
+const GLACIER_WINDOW: float = 2.4  ## Seconds before a heavy hit that it can be cancelled.
+const FOCUS_MULT: float = 0.5  ## Aggro from damage.
+const IGNITE_MULT: float = 1.5  ## Spells while the foe is after the partner.
+const BACKSTAB_CHANCE: float = 0.5
+const EXPOSE_MULT: float = 1.2  ## Damage to a poisoned foe, from anyone.
+const CRIPPLE_MULT: float = 0.75  ## A poisoned foe's hits.
 
-## id -> {name, class (Classes id, or ANY_CLASS), branch (0 or 1: the class's
-## trees; TEAM: the Dual Mode tree), tier (1-2), cap (most stacks; optional),
-## text, icon, hint (how to set it off, for the combat panel)}
+## Where a skill's icon is: a Tiny Dungeon tile, or with "art": "original"
+## one drawn for the game (tools/build_skill_icons.py).
+const ICON_DIRS: Dictionary = {
+	"": "res://assets/sprites/kenney_tiny_dungeon/skills/%s.png",
+	"original": "res://assets/sprites/original/skills/%s.png",
+}
+
+## id -> {name, class (Classes id), branch (0 or 1: the class's Normal trees;
+## DUAL_TREES: its Dual ones), tier (1-2), cap (most stacks; optional), text,
+## icon, art (where the icon is; optional), hint (how to set it off, for the
+## combat panel)}
 const SKILLS: Dictionary = {
 	&"rage":
 	{
@@ -276,85 +297,242 @@ const SKILLS: Dictionary = {
 	{
 		"name": "Taunt",
 		"class": Classes.KNIGHT,
-		"branch": TEAM,
+		"branch": 2,
 		"tier": 1,
 		"text":
-		"A shield match taunts the foe: its next hit (and garbage) comes to you, not your partner.",
+		(
+			"A shield match taunts the foe: your aggro leaps 20% past your partner's, and its"
+			+ " next hit (and garbage) comes to you."
+		),
 		"icon": "taunt",
 		"hint": "Taunt: match shields",
+	},
+	&"intervene":
+	{
+		"name": "Intervene",
+		"class": Classes.KNIGHT,
+		"branch": 2,
+		"tier": 2,
+		"text": "Your Shield also soaks the hits your partner takes.",
+		"icon": "intervene",
+		"art": "original",
+		"hint": "Intervene: keep a Shield up",
+	},
+	&"provoke":
+	{
+		"name": "Provoke",
+		"class": Classes.KNIGHT,
+		"branch": 3,
+		"tier": 1,
+		"cap": PROVOKE_CAP,
+		"text":
+		(
+			"Each attack match adds Provoke (up to 3, 10 s): a stack makes your damage build"
+			+ " 50% more aggro and the foe's hits 5% weaker."
+		),
+		"icon": "provoke",
+		"art": "original",
+		"hint": "Provoke: match attacks",
+	},
+	&"retaliate":
+	{
+		"name": "Retaliate",
+		"class": Classes.KNIGHT,
+		"branch": 3,
+		"tier": 2,
+		"text": "Each hit you take sends 20% back to the foe.",
+		"icon": "retaliate",
+		"hint": "Retaliate: take the hits",
+	},
+	&"renew":
+	{
+		"name": "Renew",
+		"class": Classes.HEALER,
+		"branch": 2,
+		"tier": 1,
+		"text":
+		(
+			"Each heart match adds Renew to you and your partner (up to 3, 5 s): a stack heals"
+			+ " 1% of max HP a second."
+		),
+		"icon": "renew",
+		"hint": "Renew: match hearts",
+	},
+	&"triage":
+	{
+		"name": "Triage",
+		"class": Classes.HEALER,
+		"branch": 2,
+		"tier": 2,
+		"text": "Hearts heal whichever of you is lower on HP (by share), 50% more under 30%.",
+		"icon": "triage",
+		"art": "original",
+		"hint": "Triage: hearts go where they're needed",
+	},
+	&"inspire":
+	{
+		"name": "Inspire",
+		"class": Classes.HEALER,
+		"branch": 3,
+		"tier": 1,
+		"text":
+		(
+			"Each smite match inspires your partner (up to 3, 5 s): a stack makes their"
+			+ " damage 20% higher."
+		),
+		"icon": "inspire",
+		"art": "original",
+		"hint": "Inspire: match smites",
+	},
+	&"sanctuary":
+	{
+		"name": "Sanctuary",
+		"class": Classes.HEALER,
+		"branch": 3,
+		"tier": 2,
+		"text": "Your Bubble orbs give your partner a Bubble too.",
+		"icon": "sanctuary",
+		"art": "original",
+		"hint": "Sanctuary: match bubbles",
 	},
 	&"frostbind":
 	{
 		"name": "Frostbind",
 		"class": Classes.MAGE,
-		"branch": TEAM,
+		"branch": 2,
 		"tier": 1,
 		"text": "Your stalls last 50% longer while the foe's next hit is aimed at your partner.",
 		"icon": "frostbind",
 		"hint": "Frostbind: potions while your partner is next",
 	},
-	&"kinship":
+	&"glacier":
 	{
-		"name": "Kinship",
-		"class": Classes.HEALER,
-		"branch": TEAM,
-		"tier": 1,
-		"text": "Heart orbs also heal your partner, for half as much.",
-		"icon": "kinship",
-		"hint": "Kinship: match hearts",
+		"name": "Glacier",
+		"class": Classes.MAGE,
+		"branch": 2,
+		"tier": 2,
+		"text":
+		(
+			"A chain with a freeze match while a heavy hit winds up (its last 2.4 s) cancels"
+			+ " it: no hit, no garbage."
+		),
+		"icon": "glacier",
+		"art": "original",
+		"hint": "Glacier: chain freeze before a HEAVY",
 	},
-	&"sweep":
+	&"focus":
 	{
-		"name": "Sweep",
-		"class": Classes.ROGUE,
-		"branch": TEAM,
+		"name": "Focus",
+		"class": Classes.MAGE,
+		"branch": 3,
 		"tier": 1,
-		"text": "Each chain breaks the lowest garbage slab on your partner's board.",
-		"icon": "sweep",
-		"hint": "Sweep: chain to clear your partner's garbage",
+		"text": "Your damage builds half the aggro, so the foe stays on your partner.",
+		"icon": "focus",
+		"art": "original",
+		"hint": "Focus: always on",
+	},
+	&"ignite":
+	{
+		"name": "Ignite",
+		"class": Classes.MAGE,
+		"branch": 3,
+		"tier": 2,
+		"text": "Your spells hit 50% harder while the foe's next hit is aimed at your partner.",
+		"icon": "ignite",
+		"art": "original",
+		"hint": "Ignite: cast while your partner is next",
+	},
+	&"vanish":
+	{
+		"name": "Vanish",
+		"class": Classes.ROGUE,
+		"branch": 2,
+		"tier": 1,
+		"text": "An evade match halves your aggro.",
+		"icon": "vanish",
+		"art": "original",
+		"hint": "Vanish: match evades",
+	},
+	&"backstab":
+	{
+		"name": "Backstab",
+		"class": Classes.ROGUE,
+		"branch": 2,
+		"tier": 2,
+		"text":
+		"While the foe's next hit is aimed at your partner, strikes have a 50% crit chance.",
+		"icon": "backstab",
+		"art": "original",
+		"hint": "Backstab: strike while your partner is next",
+	},
+	&"expose":
+	{
+		"name": "Expose",
+		"class": Classes.ROGUE,
+		"branch": 3,
+		"tier": 1,
+		"text": "A poisoned foe takes 20% more damage from both of you.",
+		"icon": "expose",
+		"art": "original",
+		"hint": "Expose: keep the foe poisoned",
+	},
+	&"cripple":
+	{
+		"name": "Cripple",
+		"class": Classes.ROGUE,
+		"branch": 3,
+		"tier": 2,
+		"text": "A poisoned foe's hits are 25% weaker.",
+		"icon": "cripple",
+		"art": "original",
+		"hint": "Cripple: keep the foe poisoned",
 	},
 }
 
 
-## The branches `role` has: its two trees, plus Team in Dual Mode (for the
-## classes Dual Mode allows).
+## The branches `role` has: its two Normal trees, or in Dual Mode its two
+## Dual trees (a class that plays Normal only keeps its Normal ones).
 static func branches(role: StringName, dual: bool = false) -> Array[int]:
-	if dual and has_team(role):
-		return [0, 1, TEAM]
+	if dual and has_dual(role):
+		return DUAL_TREES.duplicate()
 	return [0, 1]
 
 
-## True if `role` has a whole Team tree: a skill at every tier, as the skill
-## tree's grid needs. A first tier alone is learnable only by code.
-static func has_team(role: StringName) -> bool:
-	return at(role, TEAM, TIERS) != &""
+## True if `role` has Dual trees (every class that can play Dual Mode).
+static func has_dual(role: StringName) -> bool:
+	return at(role, DUAL_TREES[0], 1) != &""
 
 
-## The name of `role`'s branch `b`, e.g. "Attack", or "Team".
+## The name of `role`'s branch `b`, e.g. "Attack", or a Dual tree's.
 static func branch_name(role: StringName, b: int) -> String:
-	return "Team" if b == TEAM else Classes.info(role)["trees"][b]
+	var info := Classes.info(role)
+	return info["dual_trees"][b - DUAL_TREES[0]] if b in DUAL_TREES else info["trees"][b]
 
 
-## `role`'s skill at a branch and tier, or &"" if there is none. A shared
-## skill (ANY_CLASS) counts only where the class has the tier before it.
+## The path of skill `id`'s icon.
+static func icon_path(id: StringName) -> String:
+	var s: Dictionary = SKILLS[id]
+	return ICON_DIRS[s.get("art", "")] % s["icon"]
+
+
+## True if skill `id` is one of the Dual trees'.
+static func is_dual(id: StringName) -> bool:
+	return SKILLS.has(id) and SKILLS[id]["branch"] in DUAL_TREES
+
+
+## `role`'s skill at a branch and tier, or &"" if there is none.
 static func at(role: StringName, branch: int, tier: int) -> StringName:
 	for id: StringName in SKILLS:
 		var s: Dictionary = SKILLS[id]
 		if s["class"] == role and s["branch"] == branch and s["tier"] == tier:
 			return id
-	for id: StringName in SKILLS:
-		var s: Dictionary = SKILLS[id]
-		if s["class"] == ANY_CLASS and s["branch"] == branch and s["tier"] == tier:
-			return id if at(role, branch, tier - 1) != &"" else &""
 	return &""
 
 
-## The skill a hero of class `role` must learn before `id`, or &"" for a
-## first tier.
-static func prerequisite(id: StringName, role: StringName = ANY_CLASS) -> StringName:
+## The skill a hero must learn before `id`, or &"" for a first tier.
+static func prerequisite(id: StringName) -> StringName:
 	var s: Dictionary = SKILLS[id]
-	var who: StringName = s["class"] if s["class"] != ANY_CLASS else role
-	return at(who, s["branch"], s["tier"] - 1) if s["tier"] > 1 else &""
+	return at(s["class"], s["branch"], s["tier"] - 1) if s["tier"] > 1 else &""
 
 
 ## True if `id` is a skill that a hero of class `role` can have.
@@ -386,7 +564,7 @@ static func locked_reason(hero: Hero, id: StringName) -> String:
 		return "Another class's skill"
 	if hero.has_skill(id):
 		return "Already learned"
-	var pre := prerequisite(id, hero.role)
+	var pre := prerequisite(id)
 	if pre != &"" and not hero.has_skill(pre):
 		return "Learn %s first" % SKILLS[pre]["name"]
 	if hero.skill_points <= 0:

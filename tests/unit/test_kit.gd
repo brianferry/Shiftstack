@@ -205,14 +205,6 @@ func test_tower_restarts_fortify_on_a_heal() -> void:
 	assert_almost_eq(plain.buffs.left(&"fortify"), 2.0, 0.01, "no Tower, no refresh")
 
 
-func test_taunt_is_set_by_a_shield_match_and_spent_once() -> void:
-	var m := member(Classes.KNIGHT, [&"taunt"])
-	assert_false(Kit.spend_taunt(m))
-	assert_has(says(Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())), "TAUNT")
-	assert_true(Kit.spend_taunt(m))
-	assert_false(Kit.spend_taunt(m), "spent")
-
-
 func test_no_foe_still_stacks_self_buffs() -> void:
 	var m := member(Classes.KNIGHT, [&"rage"])
 	Kit.on_clear(m, {KIND.ATTACK: 4}, 1, null)

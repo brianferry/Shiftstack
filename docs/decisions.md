@@ -19,6 +19,28 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-020 · 2026-12-28 · The Dual skill set
+- **Decision:** D-015's trees, 16 skills, 2 trees × 2 tiers a class (the table
+  is in CLAUDE.md). Taunt now also lifts the Knight's aggro 20% past the
+  partner's, so the foe stays after the hit it drew. Kinship's partner heal
+  became Renew (both) and Triage (the lower one). Sweep and
+  `StackBoard.break_garbage` are gone. A save's skill from the other
+  mode's trees is refunded. The 12 icons Tiny Dungeon has no tile for are
+  original art in its palette (`tools/build_skill_icons.py`). The two freed
+  tiles went to Renew (the red potion) and Retaliate (the axe). With
+  Triage, a Healer's heart smites only when its heal has nowhere to go
+  (both heroes full), so one orb never both heals and hits. Glacier spends
+  the heavy hit as a counter does, Taunt included, in wall seconds.
+- **Why:** each tree gives a role one job. Tanks hold and soak, Healers
+  sustain and buff, DPS hit hard or weaken while the Tank is targeted (Ignite,
+  Backstab), which rewards letting the Tank hold aggro. Sweep cleaned the
+  partner's board, which the partner AI now plays (D-014). New icons were
+  drawn instead of downloading the whole pack, since a download needs the
+  user's OK.
+- **Rejected:** keeping Kinship as a third tree; a Taunt that only moved
+  one hit (the foe turned back at once under the aggro rule, D-019).
+- **Status:** active. The numbers are first guesses for the phase 5 retune.
+
 ## D-019 · 2026-12-28 · The threat meter is called "Aggro"
 - **Decision:** D-016's meter is named Aggro in the code (`Aggro`) and on
   screen ("AGGRO 64"). First numbers:
@@ -32,7 +54,7 @@ conversations behind them. Each one names its source.
     ahead.
 
   Taunt keeps drawing the next hit as before; its rework (a jump to the top
-  of aggro) comes with the Dual trees (D-015).
+  of aggro) came with the Dual trees (D-020).
 - **Why:** the game already calls the next-hit warning over each board the
   "threat line" (`Battle.threat`, `ThreatLine`). Two different "threats"
   would confuse players and code.

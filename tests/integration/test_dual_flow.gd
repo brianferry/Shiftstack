@@ -3,7 +3,7 @@ extends GutTest
 ## Dual Mode inside the real game: pair select from the menu, the two-board
 ## stage (switching by key and touch, garbage routing, the idle board rising),
 ## failing and retrying, the skill trees in turn, the Dual save and Continue,
-## the win that unlocks the Rogue, and the Team skills that reach across.
+## the win that unlocks the Rogue, and the partner AI on the idle board.
 
 const MAIN := preload("res://game/main.tscn")
 const DUO_BOT := preload("res://tests/helpers/duo_bot.gd")
@@ -354,20 +354,6 @@ func test_winning_dual_records_it_and_unlocks_the_rogue() -> void:
 	assert_true(game.load_run(Saves.DUAL).is_empty(), "the finished run's save is gone")
 
 
-# --- Team skills across boards ----------------------------------------------
-
-
-func test_sweep_breaks_the_partners_garbage() -> void:
-	game.profile.dual_wins = 1  # The Rogue unlocks.
-	open_dual(Classes.ROGUE, Classes.KNIGHT)
-	step(Battle.WALK_TIME + 0.05)
-	game.heroes[0].skills[&"sweep"] = true
-	game.boards[1].receive_garbage([3] as Array[int])
-	battle.on_clear(3, 2, 0)
-	assert_eq(game.boards[1].pending.size(), 0, "the slab on its way is gone")
-	assert_string_contains(battle.events.entries()[0]["text"], "SWEEP")
-
-
 ## Steps only the partner AI, in `dt` steps for up to `seconds`, until row
 ## `y` of board `b` changes. Returns the bottom row's colors.
 func run_partner(b: StackBoard, seconds: float, step_fn: Callable) -> Array:
@@ -414,19 +400,6 @@ func test_leaving_a_run_brings_the_menu_back_on_its_continue_row() -> void:
 	game.pause_menu.activate(&"quit")
 	game.pause_menu.activate(&"quit")
 	assert_eq(game.menu_items()[game.menu_index], &"continue")
-
-
-# Review F2: on_clear returned outside FIGHT before the Sweep check, so a
-# chain while a foe walked in or died broke nothing, though Sweep acts on the
-# partner's board, not the foe ("Each chain breaks...").
-func test_sweep_works_while_a_foe_walks_in() -> void:
-	game.profile.dual_wins = 1
-	open_dual(Classes.ROGUE, Classes.KNIGHT)
-	game.heroes[0].skills[&"sweep"] = true
-	assert_eq(battle.phase, Battle.Phase.WALK)
-	game.boards[1].receive_garbage([3] as Array[int])
-	battle.on_clear(3, 2, 0)
-	assert_eq(game.boards[1].pending.size(), 0, "the partner's slab is broken")
 
 
 # Review F4: pair select kept the last focus, so after looking at the Mecha in

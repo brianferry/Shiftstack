@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://facsq51spe7a"
-path="res://.godot/imported/sweep.png-05b89e5589e91a42860fb104b47505f5.ctex"
+uid="uid://dk5cyw8omdevp"
+path="res://.godot/imported/inspire.png-2ff6d16cecce122ea4e75564ca053968.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/sweep.png"
-dest_files=["res://.godot/imported/sweep.png-05b89e5589e91a42860fb104b47505f5.ctex"]
+source_file="res://assets/sprites/original/skills/inspire.png"
+dest_files=["res://.godot/imported/inspire.png-2ff6d16cecce122ea4e75564ca053968.ctex"]
 
 [params]
 

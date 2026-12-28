@@ -63,10 +63,10 @@ Skill tree icons, in `skills/`:
 | `reactor.png` | tile_0056 | Reactor (Mecha) |
 | `lock_on.png` | tile_0060 | Lock-on (Mecha) |
 | `barrage.png` | tile_0062 | Barrage (Mecha) |
-| `taunt.png` | tile_0066 | Taunt (Knight, Team) |
-| `frostbind.png` | tile_0116 | Frostbind (Mage, Team) |
-| `kinship.png` | tile_0127 | Kinship (Healer, Team) |
-| `sweep.png` | tile_0119 | Sweep (Rogue, Team) |
+| `taunt.png` | tile_0066 | Taunt (Knight, Dual) |
+| `frostbind.png` | tile_0116 | Frostbind (Mage, Dual) |
+| `renew.png` | tile_0127 | Renew (Healer, Dual) |
+| `retaliate.png` | tile_0119 | Retaliate (Knight, Dual) |
 
 ## Sprites: original
 
@@ -77,6 +77,7 @@ Made for this game, in Tiny Dungeon's palette. License: CC0 1.0. See
 |---|---|
 | `mecha.png` | The Mecha class |
 | `web_icon_144.png`, `web_icon_180.png`, `web_icon_512.png` | The web app's icons, drawn by `tools/build_icons.py` |
+| `skills/intervene.png`, `provoke.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `focus.png`, `ignite.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png` | The Dual skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
 
 ## Sound effects
 

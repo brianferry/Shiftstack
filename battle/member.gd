@@ -20,6 +20,9 @@ const BUFF_WORDS: Dictionary = {
 	&"echo": "ECHO ×%d",
 	&"haste": "HASTE ×%d",
 	&"lock": "LOCK ×%d",
+	&"provoke": "PROVOKE ×%d",
+	&"renew": "RENEW ×%d",
+	&"inspire": "INSPIRE ×%d",
 }
 
 var hero: Hero
@@ -36,6 +39,7 @@ var buffs := Buffs.new()
 var swings: int = 0  ## Swings this stage, for Ambush's every-3rd.
 var charge: int = 0  ## The Mecha's stored cannon damage.
 var charge_acc: float = 0.0  ## Idle Charge not yet a whole point.
+var renew_acc: float = 0.0  ## Renew's healing not yet a whole point.
 
 
 ## A member that looks like its hero's class.
@@ -92,8 +96,10 @@ func swing_time() -> float:
 ## "SHIELD 12", "EVADE 30%", "ZEAL". An id with no words reads "ID n".
 static func buff_label(id: StringName, n: int, role: StringName) -> String:
 	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
-	if id == &"ward":
-		return head % [Classes.tile_word(role, StackBoard.Kind.DEFENSE).to_upper(), n]
+	if id == &"ward":  # A class with no ward of its own has a Healer's (Sanctuary).
+		var own := role in [Classes.KNIGHT, Classes.HEALER]
+		var word := Classes.tile_word(role if own else Classes.HEALER, StackBoard.Kind.DEFENSE)
+		return head % [word.to_upper(), n]
 	return head % n if head.contains("%d") else head
 
 
@@ -119,4 +125,5 @@ func reset_for_stage() -> void:
 	swings = 0
 	charge = 0
 	charge_acc = 0.0
+	renew_acc = 0.0
 	buffs.clear()

@@ -416,20 +416,6 @@ func cancel_pending(n: int) -> int:
 	return removed
 
 
-## Breaks the lowest settled garbage slab, as a match touching it would (it
-## flashes, then turns into tiles); with none settled, cancels the oldest
-## slab still on its way. Returns true if it broke or cancelled one.
-func break_garbage() -> bool:
-	var lowest: Garbage = null
-	for g in garbages:
-		if g.state == State.IDLE and (lowest == null or g.y > lowest.y):
-			lowest = g
-	if lowest == null:
-		return cancel_pending(1) > 0
-	_start_garbage_clear(lowest, lowest.w)
-	return true
-
-
 ## The board as numbers for the CPU: -1 empty, -2 blocked (garbage or busy), else color.
 func snapshot() -> Array[PackedInt32Array]:
 	var rows: Array[PackedInt32Array] = []

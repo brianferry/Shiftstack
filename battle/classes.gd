@@ -15,6 +15,14 @@ const MECHA := &"mecha"
 const ROSTER: Array[StringName] = [KNIGHT, MAGE, HEALER, ROGUE, MECHA]
 const PLAYABLE: Array[StringName] = [KNIGHT, MAGE, HEALER, ROGUE, MECHA]
 const NORMAL_ONLY: Array[StringName] = [MECHA]
+## Each Dual class's party role (D-015): the Tank holds the foe (Aggro), the
+## Healer keeps the party up, the DPS deal damage and control or weaken it.
+const DUAL_ROLE: Dictionary = {
+	KNIGHT: "Tank",
+	HEALER: "Healer",
+	MAGE: "DPS · control",
+	ROGUE: "DPS · debuffs",
+}
 
 ## id -> {glyphs (each tile kind's TileArt symbol, in StackBoard.Kind order),
 ## words (each kind's effect in a word), legend (in a few), name, role (one
@@ -22,8 +30,9 @@ const NORMAL_ONLY: Array[StringName] = [MECHA]
 ## yet), tint, weapon (sprite key drawn in hand, or ""), hp/atk/mag
 ## (multipliers on Hero's base stats and per-level gains), swing (seconds
 ## between the hero's own attacks; 0 for none), bolt (that attack uses MAG),
-## trees (the names of its two skill branches), cannon (sword orbs also charge
-## a cannon; optional)}
+## trees (the names of its two skill branches), dual_trees (the names of its
+## two Dual Mode branches; none for a Normal-only class), cannon (sword orbs
+## also charge a cannon; optional)}
 const DATA: Dictionary = {
 	KNIGHT:
 	{
@@ -42,6 +51,7 @@ const DATA: Dictionary = {
 		"swing": 2.5,
 		"bolt": false,
 		"trees": ["Attack", "Defense"],
+		"dual_trees": ["Bulwark", "Vanguard"],
 	},
 	MAGE:
 	{
@@ -60,6 +70,7 @@ const DATA: Dictionary = {
 		"swing": 2.5,
 		"bolt": true,
 		"trees": ["Frost", "Storm"],
+		"dual_trees": ["Ice", "Arcane"],
 	},
 	HEALER:
 	{
@@ -78,6 +89,7 @@ const DATA: Dictionary = {
 		"swing": 2.5,
 		"bolt": false,
 		"trees": ["Light", "Grace"],
+		"dual_trees": ["Mending", "Blessing"],
 	},
 	ROGUE:
 	{
@@ -96,6 +108,7 @@ const DATA: Dictionary = {
 		"swing": 1.8,
 		"bolt": false,
 		"trees": ["Shadow", "Venom"],
+		"dual_trees": ["Stealth", "Affliction"],
 	},
 	MECHA:
 	{

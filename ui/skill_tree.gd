@@ -38,11 +38,10 @@ const PORTRAIT_RECTS: Dictionary = {
 }
 ## A skill's state line wraps at this width or wider.
 const STATE_MIN_WIDTH: float = 140.0
-const ICON_DIR: String = "res://assets/sprites/kenney_tiny_dungeon/skills/%s.png"
 
 ## The hero being upgraded; set by open(). Learning changes it directly.
 var hero: Hero = Hero.new()
-## True in the dual mode (adds the teamwork branch).
+## True in the dual mode (its own two trees in place of the Normal ones).
 var dual: bool = false
 ## Column index into the hero's branches (Skills.branches).
 var branch: int = 0
@@ -203,12 +202,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _make_cell(b: int, id: StringName) -> Control:
-	var s: Dictionary = Skills.SKILLS[id]
 	var cell := HBoxContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.add_theme_constant_override("separation", 10)
 	var icon := TextureRect.new()
-	icon.texture = load(ICON_DIR % s["icon"])
+	icon.texture = load(Skills.icon_path(id))
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

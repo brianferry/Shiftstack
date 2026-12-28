@@ -1,0 +1,201 @@
+class_name DualKit
+extends RefCounted
+## The Dual trees' rules (D-015): what each class's party-role skills do. The
+## Knight tanks (Taunt, Intervene, Provoke, Retaliate), the Healer sustains
+## and buffs (Renew, Triage, Inspire, Sanctuary), the Mage controls (Frostbind
+## is in Kit.on_orb; Glacier, Focus, Ignite) and the Rogue weakens the foe
+## (Vanish, Backstab, Expose, Cripple). Like Kit: pure, it changes buffs, the
+## foe and Aggro and returns effects or numbers for Battle. With a party of
+## one every rule is a no-op (1.0, the slot itself, no effects), so Normal
+## Mode plays as before. Tests: tests/unit/test_dual_kit.gd.
+
+
+## A clear by the member in `slot`: `kinds` is {tile kind: tiles of it}. Sets
+## off Taunt, Provoke, Renew, Inspire, Glacier and Vanish. `foe` may be null;
+## `speed` is the game speed its clock runs at. Glacier's {spend_heavy} is
+## carried out by Battle, as a counter is.
+static func on_clear(
+	party: Array[PartyMember],
+	slot: int,
+	kinds: Dictionary,
+	chain: int,
+	foe: Enemy,
+	aggro: Aggro,
+	speed: float = 1.0
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if party.size() < 2:
+		return out
+	var m := party[slot]
+	var partner := party[1 - slot]
+	var big := Skills.BIG_CLEAR
+	var attacks: int = kinds.get(StackBoard.Kind.ATTACK, 0)
+	var hearts: int = kinds.get(StackBoard.Kind.HEART, 0)
+	var guards: int = kinds.get(StackBoard.Kind.DEFENSE, 0)
+	var specials: int = kinds.get(StackBoard.Kind.SPECIAL, 0)
+	if m.has(&"taunt") and guards >= big:
+		m.buffs.add(&"taunt", 1, Skills.LONG_TIME)
+		var lead := aggro.points[1 - slot] * (1.0 + Skills.TAUNT_LEAD)
+		aggro.points[slot] = maxf(aggro.points[slot], lead)
+		out.append({"say": "TAUNT"})
+	if m.has(&"provoke") and attacks >= big:
+		var n := m.buffs.add(&"provoke", Skills.PROVOKE_CAP, Skills.LONG_TIME)
+		out.append({"say": "PROVOKE ×%d" % n})
+	if m.has(&"renew") and hearts >= big:
+		m.buffs.add(&"renew", Skills.MAX_STACKS, Skills.BUFF_TIME)
+		var n := partner.buffs.add(&"renew", Skills.MAX_STACKS, Skills.BUFF_TIME)
+		out.append({"say": "RENEW ×%d" % n})
+	if m.has(&"inspire") and specials >= big:
+		var n := partner.buffs.add(&"inspire", Skills.MAX_STACKS, Skills.BUFF_TIME)
+		out.append({"say": "INSPIRE ×%d" % n})
+	if m.has(&"vanish") and guards >= big:
+		aggro.points[slot] *= 0.5
+		out.append({"say": "VANISH"})
+	if m.has(&"glacier") and chain >= 2 and specials >= big and glacier_can_cancel(foe, speed):
+		out.append({"spend_heavy": true, "say": "GLACIER!"})
+	return out
+
+
+## Whether `foe`'s coming hit is a heavy one, not stalled by a stagger, in
+## its last GLACIER_WINDOW seconds of wall time (as the panels count them:
+## the foe's clock runs at `speed`).
+static func glacier_can_cancel(foe: Enemy, speed: float) -> bool:
+	return (
+		foe != null
+		and foe.next_is_heavy()
+		and foe.stagger <= 0.0
+		and (foe.every - foe.clock) / speed <= Skills.GLACIER_WINDOW
+	)
+
+
+## The multiplier on damage from the member in `slot` (a strike, swing or,
+## with `spell`, a spell): Inspire, Ignite while the foe is after the
+## partner (`partner_next`), and Expose on a poisoned foe.
+static func damage_mult(
+	party: Array[PartyMember], slot: int, foe: Enemy, partner_next: bool, spell: bool
+) -> float:
+	if party.size() < 2:
+		return 1.0
+	var m := party[slot]
+	var mult := 1.0 + Skills.INSPIRE_PER_STACK * m.buffs.stacks(&"inspire")
+	if spell and partner_next and m.has(&"ignite"):
+		mult *= Skills.IGNITE_MULT
+	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"expose"):
+		mult *= Skills.EXPOSE_MULT
+	return mult
+
+
+## Whether a strike by member `m` crits by Backstab (while the foe is after
+## the partner). Rolls `dice` only when Backstab applies.
+static func backstabs(m: PartyMember, partner_next: bool, dice: Dice) -> bool:
+	return (
+		m.has(&"backstab")
+		and partner_next
+		and dice != null
+		and dice.roll() < Skills.BACKSTAB_CHANCE
+	)
+
+
+## The multiplier on the aggro member `m`'s damage builds: Focus halves it,
+## each Provoke stack adds half.
+static func aggro_mult(m: PartyMember) -> float:
+	var mult := 1.0 + Skills.PROVOKE_AGGRO * m.buffs.stacks(&"provoke")
+	return mult * (Skills.FOCUS_MULT if m.has(&"focus") else 1.0)
+
+
+## The multiplier on the foe's hits on the party: Provoke softens them, and
+## Cripple, on a poisoned foe.
+static func hit_mult(party: Array[PartyMember], foe: Enemy) -> float:
+	if party.size() < 2:
+		return 1.0
+	var mult := 1.0
+	for m in party:
+		mult -= Skills.PROVOKE_SOFTEN * m.buffs.stacks(&"provoke")
+	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"cripple"):
+		mult *= Skills.CRIPPLE_MULT
+	return mult
+
+
+## A hit of `amount` is landing on the member in `slot`: with Intervene, the
+## partner's Shield soaks it first. Returns what is left of it.
+static func intervene(party: Array[PartyMember], slot: int, amount: int) -> int:
+	if party.size() < 2 or not party[1 - slot].has(&"intervene"):
+		return amount
+	return amount - party[1 - slot].buffs.consume(&"ward", amount)
+
+
+## How much of a hit of `amount` on member `m` goes back to the foe by
+## Retaliate.
+static func retaliated(m: PartyMember, amount: int) -> int:
+	return roundi(amount * Skills.RETALIATE_SHARE) if m.has(&"retaliate") else 0
+
+
+## Whom the heart orbs of the member in `slot` heal: with Triage, whichever
+## living member has the smaller share of HP; else themselves.
+static func heal_target(party: Array[PartyMember], slot: int) -> int:
+	if party.size() < 2 or not party[slot].has(&"triage"):
+		return slot
+	var other := party[1 - slot].hero
+	var me := party[slot].hero
+	if other.hp > 0 and float(other.hp) / other.max_hp < float(me.hp) / me.max_hp:
+		return 1 - slot
+	return slot
+
+
+## The multiplier on a heal by member `m` of a hero `to`: Triage's, under
+## Hero.LOW_HP_SHARE.
+static func heal_mult(m: PartyMember, to: Hero) -> float:
+	return Skills.TRIAGE_MULT if m.has(&"triage") and to.is_low() else 1.0
+
+
+## A Defense orb of the member in `slot`, `orbs` orbs' worth: with Sanctuary,
+## the Healer's Bubble goes on the partner too. Returns the partner's words.
+static func on_guard_orb(party: Array[PartyMember], slot: int, orbs: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if party.size() < 2 or not party[slot].has(&"sanctuary"):
+		return out
+	var p := party[1 - slot]
+	# Only ever adds: a Knight's Shield may already be over the Bubble's cap.
+	var cap := maxi(roundi(p.hero.max_hp * Kit.BUBBLE_CAP), p.buffs.stacks(&"ward"))
+	var add := maxi(1, roundi(p.hero.max_hp * Kit.BUBBLE_PER_ORB * orbs))
+	var now := p.buffs.add(&"ward", cap, Kit.WARD_TIME, add)
+	out.append({"say": "SANCTUARY %d" % now})
+	return out
+
+
+## Member `m`'s Renew over `secs`: the HP it heals now (whole points; the
+## rest carries over).
+static func renew_tick(m: PartyMember, secs: float) -> int:
+	var n := m.buffs.stacks(&"renew")
+	if n <= 0:
+		m.renew_acc = 0.0
+		return 0
+	m.renew_acc += m.hero.max_hp * Skills.RENEW_PER_STACK * n * secs
+	var whole := floori(m.renew_acc)
+	m.renew_acc -= whole
+	return whole
+
+
+## What the Dual buff `id` at `n` stacks does now, in words for the panels,
+## or "" for another buff.
+static func buff_now(id: StringName, n: int) -> String:
+	match id:
+		&"provoke":
+			return "more aggro, foe hits -%d%%" % roundi(n * Skills.PROVOKE_SOFTEN * 100)
+		&"renew":
+			return "heals %d%% HP/s" % roundi(n * Skills.RENEW_PER_STACK * 100)
+		&"inspire":
+			return "damage +%d%%" % roundi(n * Skills.INSPIRE_PER_STACK * 100)
+	return ""
+
+
+## The slot of the member who has skill `id`, or -1.
+static func slot_with(party: Array[PartyMember], id: StringName) -> int:
+	for i in party.size():
+		if party[i].has(id):
+			return i
+	return -1
+
+
+static func _anyone_has(party: Array[PartyMember], id: StringName) -> bool:
+	return slot_with(party, id) >= 0

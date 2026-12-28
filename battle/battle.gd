@@ -24,9 +24,6 @@ signal orb_landed(kind: int)
 signal countered
 ## A foe's Break gauge filled: it is staggered.
 signal broke
-## A Sweep (Team skill) breaks the lowest garbage slab on the board of the
-## member in `slot`.
-signal swept(slot: int)
 
 enum Phase { WALK, FIGHT, DYING, DONE }
 
@@ -251,7 +248,9 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 		kinds[t["color"]] = kinds.get(t["color"], 0) + 1
 	var foe := enemy if _enemy_targetable() else null
 	var id := events.add("", kinds, chain, tiles.size(), slot)
-	var casts := _apply_effects(Kit.on_clear(party[slot], kinds, chain, foe, dice), slot, id)
+	var effects := Kit.on_clear(party[slot], kinds, chain, foe, dice)
+	effects.append_array(DualKit.on_clear(party, slot, kinds, chain, foe, aggro, speed))
+	var casts := _apply_effects(effects, slot, id)
 	if Kit.fires_cannon(party[slot], chain):
 		_volleys[id] = {"left": tiles.size(), "slot": slot, "chain": chain}
 	var target := _hero_center(slot)
@@ -281,9 +280,6 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 ## later). Chains and 4+ combos fill the foe's Break gauge, and stop a heavy
 ## hit in its wind-up if that hit is aimed at this member.
 func on_clear(size: int, chain: int, slot: int = 0) -> void:
-	# Sweep acts on the partner's board, not the foe: it works between foes too.
-	if phase != Phase.DONE and party.size() > 1 and Kit.sweeps(party[slot], chain):
-		swept.emit(1 - slot)
 	if phase != Phase.FIGHT:
 		return
 	if chain >= 3:
@@ -293,11 +289,7 @@ func on_clear(size: int, chain: int, slot: int = 0) -> void:
 		return
 	var e := enemy
 	if threat(slot)["counterable"]:
-		if slot != e.target:
-			Kit.spend_taunt(party[slot])  # Countered the hit it taunted: the Taunt is spent.
-		e.clock = 0.0
-		e.attacks += 1  # The heavy hit is spent.
-		_advance_target(e)
+		_spend_heavy(e)
 		e.stagger = maxf(e.stagger, COUNTER_STAGGER)
 		e.knock = KNOCKBACK
 		_impact(HITSTOP_SMALL, SHAKE_SMALL)
@@ -305,6 +297,17 @@ func on_clear(size: int, chain: int, slot: int = 0) -> void:
 		countered.emit()
 		events.add("COUNTER!", {}, 1, 0, slot)
 	_fill_break(pts)
+
+
+## The foe's coming heavy hit is spent (a counter, or Glacier): it doesn't
+## land, nor its garbage, and a Taunt that drew it is spent too.
+func _spend_heavy(e: Enemy) -> void:
+	var drawn := aimed_at()
+	if drawn != e.target:
+		Kit.spend_taunt(party[drawn])
+	e.clock = 0.0
+	e.attacks += 1
+	_advance_target(e)
 
 
 ## Adds points to the foe's Break gauge; a full gauge staggers it.
@@ -468,7 +471,9 @@ func _swing_party(real: float) -> bool:
 			if m.auto_t <= 0.0:
 				m.auto_t += m.swing_time()
 				m.lunge = LUNGE_TIME
-				_aggro(i, _hit_enemy(Kit.swing(m, enemy, dice), Color.WHITE))
+				var dmg := Kit.swing(m, enemy, dice)
+				dmg = roundi(dmg * DualKit.damage_mult(party, i, enemy, _partner_next(i), false))
+				_aggro(i, _hit_enemy(dmg, Color.WHITE))
 		if phase != Phase.FIGHT:
 			return false
 	return true
@@ -534,6 +539,12 @@ func _advance_target(e: Enemy) -> void:
 	e.target = aggro.top(e.target) if party.size() > 1 else 0
 
 
+## True if the foe's next hit is aimed at the partner of the member in
+## `slot` (Ignite, Backstab, Frostbind).
+func _partner_next(slot: int) -> bool:
+	return enemy != null and party.size() > 1 and aimed_at() != slot
+
+
 ## Adds `amount` (damage dealt, or HP restored with `per` PER_HEAL) to the
 ## aggro of the member in `slot`, in a party. Returns `amount`.
 func _aggro(slot: int, amount: int, per: float = Aggro.PER_DAMAGE) -> int:
@@ -542,7 +553,7 @@ func _aggro(slot: int, amount: int, per: float = Aggro.PER_DAMAGE) -> int:
 		if per == Aggro.PER_HEAL:
 			aggro.on_heal(slot, role, amount)
 		else:
-			aggro.on_damage(slot, role, amount)
+			aggro.on_damage(slot, role, amount, DualKit.aggro_mult(party[slot]))
 	return amount
 
 
@@ -591,9 +602,10 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 		StackBoard.Kind.DEFENSE, StackBoard.Kind.SPECIAL:
 			if kind == StackBoard.Kind.SPECIAL and not _enemy_targetable():
 				return
-			var next := enemy != null and party.size() > 1 and aimed_at() != slot
+			var next := _partner_next(slot)
 			if kind == StackBoard.Kind.DEFENSE and party.size() > 1:
 				aggro.on_guard(slot, m.hero.role, mult)
+				_apply_effects(DualKit.on_guard_orb(party, slot, chain * mult), 1 - slot, entry)
 			_apply_effects(Kit.on_orb(m, kind, chain, mult, next), slot, entry)
 		StackBoard.Kind.STAR:
 			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage))
@@ -641,22 +653,16 @@ func _apply_heart(m: PartyMember, chain: int, slot: int, entry: int = 0) -> void
 	var col: Color = StackBoard.PALETTE[StackBoard.Kind.HEART]
 	var h := m.hero
 	var healer := h.role == Classes.HEALER
-	if healer and h.hp >= h.max_hp and _enemy_targetable():
+	var to := DualKit.heal_target(party, slot)  # Triage may send it to the partner.
+	if healer and to == slot and h.hp >= h.max_hp and _enemy_targetable():
 		events.credit(entry, "dmg", _aggro(slot, _hit_enemy(h.mag * chain, col)))
 	var heal := HEAL_PER_TILE * chain * (Classes.HEALER_HEAL_MULT if healer else 1.0)
-	var healed := _heal_hero(roundi(heal), slot)
+	var healed := _heal_hero(roundi(heal * DualKit.heal_mult(m, party[to].hero)), to)
 	events.credit(entry, "heal", healed)
 	_aggro(slot, healed, Aggro.PER_HEAL)
 	if healed > 0:
-		Kit.on_heal(m)  # Tower: a heal that restores HP restarts Fortify.
-	_fx.append({"pos": _hero_center(slot), "t": 0.3, "color": col, "r": 30.0})
-	var share := Kit.kinship_heal(m, roundi(heal))
-	if share > 0 and party.size() > 1 and party[1 - slot].hero.hp > 0:
-		var got := _heal_hero(share, 1 - slot)
-		events.credit(entry, "heal", got)
-		_aggro(slot, got, Aggro.PER_HEAL)
-		if got > 0:
-			Kit.on_heal(party[1 - slot])
+		Kit.on_heal(party[to])  # Tower: a heal that restores HP restarts Fortify.
+	_fx.append({"pos": _hero_center(to), "t": 0.3, "color": col, "r": 30.0})
 
 
 ## Carries out Kit effects for the member in `slot`, noting them on event
@@ -675,6 +681,7 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 		if fx.has("hit") and _enemy_targetable():
 			var kind: int = fx["kind"]
 			var spell := party[slot].spell_mult(enemy.buffs)
+			spell *= DualKit.damage_mult(party, slot, enemy, _partner_next(slot), true)
 			var dmg := roundi(fx["hit"] * _weakness(kind) * spell)
 			events.credit(entry, "dmg", _aggro(slot, _hit_enemy(dmg, StackBoard.PALETTE[kind])))
 		if fx.has("stall") and _enemy_targetable():
@@ -688,6 +695,8 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 			events.credit(entry, "charge", party[slot].add_charge(fx["charge"]))
 		if fx.has("break_fill"):
 			_fill_break(fx["break_fill"])
+		if fx.has("spend_heavy") and _enemy_targetable():
+			_spend_heavy(enemy)
 		if fx.has("cast"):
 			casts[fx["cast"]] = fx["mult"]
 	if not words.is_empty():
@@ -699,7 +708,11 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 ## number then says so ("36 CRIT"). Returns the damage dealt.
 func _strike(amount: int, color: Color, slot: int = 0) -> int:
 	amount = roundi(amount * Kit.rage_mult(party[slot]))
+	var next := _partner_next(slot)
+	amount = roundi(amount * DualKit.damage_mult(party, slot, enemy, next, false))
 	var mult := Kit.crit_mult(party[slot], dice)
+	if mult <= 1.0 and DualKit.backstabs(party[slot], next, dice):
+		mult = Skills.CRIT_MULT
 	if mult <= 1.0:
 		return _aggro(slot, _hit_enemy(amount, color))
 	return _aggro(slot, _hit_enemy(roundi(amount * mult), color, true, "%d CRIT", "crit"))
@@ -715,8 +728,11 @@ func _heal_hero(amount: int, slot: int = 0) -> int:
 
 ## Skill buffs on the party and the foe.
 func _step_buffs(delta: float) -> void:
-	for m in party:
-		m.buffs.step(delta)
+	for i in party.size():
+		var hp := DualKit.renew_tick(party[i], delta)  # Before its stacks run down.
+		if hp > 0 and party[i].hero.hp > 0:
+			_aggro(DualKit.slot_with(party, &"renew"), _heal_hero(hp, i), Aggro.PER_HEAL)
+		party[i].buffs.step(delta)
 	if enemy != null:
 		enemy.buffs.step(delta)
 
@@ -762,13 +778,13 @@ func _hit_enemy(
 func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var m := party[slot]
 	var h := m.hero
-	var hit := maxi(1, roundi(amount * damage_mult))
+	var hit := maxi(1, roundi(amount * damage_mult * DualKit.hit_mult(party, enemy)))
 	if Kit.dodges(m, dice):
 		_say("EVADED", slot)
 		events.add("Hit EVADED", {}, 1, 0, slot)
 		return
-	var back := Kit.reflected(m, hit)
-	var dealt := Kit.absorb(m, hit)
+	var back := Kit.reflected(m, hit) + DualKit.retaliated(m, hit)
+	var dealt := Kit.absorb(m, DualKit.intervene(party, slot, hit))
 	if back > 0:
 		_aggro(slot, _hit_enemy(back, Color("#9fd8ff")))
 	if dealt <= 0:

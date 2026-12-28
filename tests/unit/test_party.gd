@@ -296,15 +296,14 @@ func test_speed_leaves_the_heroes_own_swings_alone() -> void:
 	assert_almost_eq(battle.party[0].auto_t, 0.1, 0.02, "the swing timer runs on wall time")
 
 
-# --- Team skills (Dual Mode) ----------------------------------------------------
+# --- Dual skills -----------------------------------------------------------------
 
 
 func test_taunt_takes_the_hit_and_its_garbage_off_the_partner() -> void:
 	enter_fight()
 	battle.enemy.garbage_every = 3
 	knight.skills[&"taunt"] = true
-	battle.party[0].hero = knight
-	Kit.on_clear(battle.party[0], {KIND.DEFENSE: 3}, 1, battle.enemy)
+	battle.feed(tiles(KIND.DEFENSE, 3), 1, 0)
 	assert_true(battle.party[0].buffs.has(&"taunt"), "a shield match taunted")
 	battle.party[0].buffs.remove(&"ward")  # Let the hit land in full.
 	watch_signals(battle)
@@ -383,33 +382,34 @@ func test_frostbind_stalls_longer_while_the_partner_is_next() -> void:
 	assert_gt(bound, battle.enemy.frost + 0.05, "a longer stall while the partner is next")
 
 
-func test_kinship_hearts_heal_the_partner_for_half() -> void:
-	enter_fight()
+func test_triage_hearts_heal_the_partner_lower_on_hp() -> void:
 	var healer := Hero.at_level(6, Classes.HEALER)
-	healer.skills[&"kinship"] = true
+	healer.skills[&"triage"] = true
 	battle.start_stage(3, healer, knight)
 	enter_fight()
-	healer.hp = 10
-	knight.hp = 10
-	battle.feed(tiles(KIND.HEART, 2), 1, 0)
+	healer.hp = healer.max_hp - 5
+	knight.hp = roundi(knight.max_hp * 0.5)
+	var before := knight.hp
+	battle.feed(tiles(KIND.HEART, 1), 1, 0)
 	step(0.7)
-	var healed := healer.hp - 10
-	assert_gt(healed, 0)
-	assert_eq(knight.hp - 10, roundi(healed * Skills.KINSHIP_SHARE / 2.0) * 2, "half, per orb")
+	assert_eq(healer.hp, healer.max_hp - 5, "not the Healer, who has more")
+	var plain := roundi(Battle.HEAL_PER_TILE * Classes.HEALER_HEAL_MULT)
+	assert_eq(knight.hp - before, plain, "the Knight, not low yet: no bonus")
 
 
 # Phase 2 review F6: each source of aggro goes to the member who made it.
-func test_a_heal_builds_the_healers_aggro_and_kinships_too() -> void:
+func test_a_heal_on_the_partner_builds_the_healers_aggro() -> void:
 	var healer := Hero.at_level(6, Classes.HEALER)
-	healer.skills[&"kinship"] = true
+	healer.skills[&"triage"] = true
 	battle.start_stage(3, healer, knight)
 	enter_fight()
-	healer.hp = 10
+	healer.hp = healer.max_hp - 1  # Not full, so the heart heals and doesn't smite.
 	knight.hp = 10
 	battle.feed(tiles(KIND.HEART, 1), 1, 0)
 	step(0.7)
-	var healed := (healer.hp - 10) + (knight.hp - 10)
-	assert_almost_eq(battle.aggro.points[0], healed * Aggro.PER_HEAL, 0.001, "both heals")
+	var healed := knight.hp - 10
+	assert_gt(healed, 0)
+	assert_almost_eq(battle.aggro.points[0], healed * Aggro.PER_HEAL, 0.001, "the Healer's")
 	assert_eq(battle.aggro.points[1], 0.0, "none for the one healed")
 
 
@@ -517,21 +517,11 @@ func test_the_panel_names_each_heros_aggro() -> void:
 	assert_eq(PartyPanel.aggro_text(battle, 1), "AGGRO 0")
 
 
-func test_sweep_signals_the_partners_board_on_a_chain() -> void:
-	enter_fight()
-	knight.skills[&"sweep"] = true  # Any member with it; the Rogue's in play.
-	watch_signals(battle)
-	battle.on_clear(3, 1, 0)
-	assert_signal_not_emitted(battle, "swept", "a plain clear doesn't sweep")
-	battle.on_clear(3, 2, 0)
-	assert_signal_emitted_with_parameters(battle, "swept", [1])
-
-
-# Phase 3 review F5: a Kinship heal from the Healer didn't count for the
-# Knight's Tower, and a heart at full HP did.
-func test_tower_counts_every_heal_that_restores_hp_even_kinships() -> void:
+# Phase 3 review F5: a heal from the Healer didn't count for the Knight's
+# Tower, and a heart at full HP did.
+func test_tower_counts_every_heal_that_restores_hp_even_the_healers() -> void:
 	var healer := Hero.at_level(6, Classes.HEALER)
-	healer.skills[&"kinship"] = true
+	healer.skills[&"triage"] = true
 	knight.skills[&"fortify"] = true
 	knight.skills[&"tower"] = true
 	battle.start_stage(3, knight, healer)
@@ -539,7 +529,7 @@ func test_tower_counts_every_heal_that_restores_hp_even_kinships() -> void:
 	var k := battle.party[0]
 	k.buffs.add(&"fortify", Skills.FORTIFY_CAP, 2.0, 2)
 	knight.hp = knight.max_hp - 50
-	battle.feed(tiles(KIND.HEART, 1), 1, 1)  # The Healer's heart; Kinship shares it.
+	battle.feed(tiles(KIND.HEART, 1), 1, 1)  # The Healer's heart; Triage sends it on.
 	step(0.7)
 	assert_lt(knight.hp, knight.max_hp)
 	assert_gt(k.buffs.left(&"fortify"), 2.0, "Tower restarted Fortify")
@@ -549,3 +539,208 @@ func test_tower_counts_every_heal_that_restores_hp_even_kinships() -> void:
 	battle.feed(tiles(KIND.HEART, 1), 1, 0)  # The Knight's own heart, at full HP.
 	step(0.7)
 	assert_lt(k.buffs.left(&"fortify"), left, "a heal of 0 HP restarts nothing")
+
+
+# --- Dual skills in a fight (the rules are in test_dual_kit.gd) -------------
+
+
+func test_intervene_soaks_a_hit_on_the_partner_with_the_knights_shield() -> void:
+	enter_fight()
+	knight.skills[&"intervene"] = true
+	battle.party[0].buffs.add(&"ward", 1000, Kit.WARD_TIME, 1000)
+	battle.enemy.target = 1
+	var before := mage.hp
+	next_attack()
+	assert_eq(mage.hp, before, "the Knight's Shield took it")
+	assert_lt(battle.party[0].buffs.stacks(&"ward"), 1000)
+
+
+func test_retaliate_sends_back_part_of_each_hit_as_the_knights_aggro() -> void:
+	enter_fight()
+	knight.skills[&"retaliate"] = true
+	battle.enemy.target = 0
+	var foe_hp := battle.enemy.hp
+	next_attack()
+	var back := foe_hp - battle.enemy.hp
+	assert_gt(back, 0)
+	assert_almost_eq(battle.aggro.points[0], back * Aggro.TANK_MULT, 0.001)
+
+
+func test_provoke_softens_the_foes_hits() -> void:
+	enter_fight()
+	battle.enemy.target = 0
+	var hp := knight.hp
+	next_attack()
+	var plain := hp - knight.hp
+	battle.party[0].buffs.add(&"provoke", Skills.PROVOKE_CAP, 10.0, Skills.PROVOKE_CAP)
+	hp = knight.hp
+	next_attack()
+	assert_lt(hp - knight.hp, plain)
+
+
+func test_renew_heals_both_heroes_over_time_as_the_healers_aggro() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	healer.skills[&"renew"] = true
+	battle.start_stage(3, knight, healer)
+	enter_fight()
+	knight.hp = 10
+	healer.hp = 10
+	battle.feed(tiles(KIND.HEART, 3), 1, 1)
+	step(0.7)  # The hearts land.
+	var k0 := knight.hp
+	var h0 := healer.hp
+	step(1.0)
+	assert_gt(knight.hp, k0, "the Knight renewed")
+	assert_gt(healer.hp, h0, "and the Healer")
+	assert_eq(battle.aggro.points[0], 0.0, "all of it the Healer's aggro")
+
+
+func test_sanctuary_bubbles_the_partner_when_the_healers_orbs_land() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	healer.skills[&"sanctuary"] = true
+	battle.start_stage(3, knight, healer)
+	enter_fight()
+	battle.feed(tiles(KIND.DEFENSE, 1), 1, 1)
+	step(0.7)
+	assert_true(battle.party[0].buffs.has(&"ward"), "the Knight got a Bubble")
+
+
+func test_glacier_cancels_the_heavy_hit_and_its_garbage() -> void:
+	enter_fight()
+	mage.skills[&"glacier"] = true
+	battle.enemy.garbage_every = 3
+	battle.enemy.attacks = 2
+	battle.enemy.target = 0
+	battle.enemy.clock = battle.enemy.every - 1.0
+	watch_signals(battle)
+	battle.feed(tiles(KIND.SPECIAL, 3), 2, 1)
+	assert_eq(battle.enemy.attacks, 3)
+	assert_false(battle.threat(0)["heavy"], "the line shows a plain hit next")
+	step(1.2)  # Past when the heavy hit was due.
+	assert_signal_not_emitted(battle, "garbage_attack")
+
+
+# Phase 3 review F4: the window is in wall seconds, as the panel counts.
+func test_glacier_works_in_the_last_seconds_the_panel_shows() -> void:
+	enter_fight()
+	mage.skills[&"glacier"] = true
+	battle.speed = Campaign.GAME_SPEED
+	battle.enemy.garbage_every = 3
+	battle.enemy.attacks = 2
+	battle.enemy.clock = battle.enemy.every - 2.2 * battle.speed
+	assert_almost_eq(battle.threat(0)["in"], 2.2, 0.01)
+	battle.feed(tiles(KIND.SPECIAL, 3), 2, 1)
+	assert_eq(battle.enemy.attacks, 3, "cancelled at 2.2 s on the panel")
+
+
+# Phase 3 review F5: Glacier spends a heavy hit as a counter does.
+func test_glacier_spends_the_taunt_that_drew_the_hit_and_skips_a_staggered_foe() -> void:
+	enter_fight()
+	mage.skills[&"glacier"] = true
+	battle.enemy.garbage_every = 3
+	battle.enemy.attacks = 2
+	battle.enemy.target = 1
+	battle.party[0].buffs.add(&"taunt", 1, Skills.LONG_TIME)
+	battle.enemy.clock = battle.enemy.every - 1.0
+	battle.feed(tiles(KIND.SPECIAL, 3), 2, 1)
+	assert_eq(battle.enemy.attacks, 3)
+	assert_false(battle.party[0].buffs.has(&"taunt"), "the Taunt went with the hit")
+	battle.enemy.attacks = 5
+	battle.enemy.stagger = 3.0
+	battle.enemy.clock = battle.enemy.every - 1.0
+	battle.feed(tiles(KIND.SPECIAL, 3), 2, 1)
+	assert_eq(battle.enemy.attacks, 5, "a staggered foe has no hit to cancel")
+
+
+# Phase 3 review F1: Sanctuary only ever adds to a ward.
+func test_sanctuary_never_shrinks_a_knights_bigger_shield() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	healer.skills[&"sanctuary"] = true
+	battle.start_stage(3, knight, healer)
+	enter_fight()
+	var full := roundi(knight.max_hp * Kit.SHIELD_CAP)
+	battle.party[0].buffs.add(&"ward", full, Kit.WARD_TIME, full)
+	battle.feed(tiles(KIND.DEFENSE, 1), 1, 1)
+	step(0.7)
+	assert_eq(battle.party[0].buffs.stacks(&"ward"), full)
+
+
+# Phase 3 review F3: a heart smites only when its heal has nowhere to go.
+func test_a_triage_heart_heals_the_partner_instead_of_smiting() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	healer.skills[&"triage"] = true
+	battle.start_stage(3, healer, knight)
+	enter_fight()
+	knight.hp = knight.max_hp / 2
+	var foe_hp := battle.enemy.hp
+	battle.feed(tiles(KIND.HEART, 1), 1, 0)
+	step(0.7)
+	assert_gt(knight.hp, knight.max_hp / 2, "healed")
+	assert_eq(battle.enemy.hp, foe_hp, "no smite")
+	knight.hp = knight.max_hp
+	battle.feed(tiles(KIND.HEART, 1), 1, 0)
+	step(0.7)
+	assert_lt(battle.enemy.hp, foe_hp, "both full: it smites")
+
+
+# Phase 3 review F7: Provoke and Focus change the aggro a hit builds.
+func test_provoke_and_focus_scale_the_aggro_from_damage() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	mage.skills[&"focus"] = true
+	battle.party[0].buffs.add(&"provoke", Skills.PROVOKE_CAP, 10.0, 2)
+	battle._apply_effects([{"burst": 20, "kind": KIND.SPECIAL}], 0)
+	battle._apply_effects([{"burst": 20, "kind": KIND.SPECIAL}], 1)
+	var provoked := 20 * Aggro.TANK_MULT * (1.0 + 2 * Skills.PROVOKE_AGGRO)
+	assert_almost_eq(battle.aggro.points[0], provoked, 0.001)
+	assert_almost_eq(battle.aggro.points[1], 20 * Skills.FOCUS_MULT, 0.001)
+
+
+func test_inspire_and_expose_raise_the_partners_strikes() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	battle.enemy.target = 0
+	var foe_hp := battle.enemy.hp
+	battle._strike(100, Color.WHITE, 1)
+	assert_eq(foe_hp - battle.enemy.hp, 100, "plain")
+	battle.party[1].buffs.add(&"inspire", Skills.MAX_STACKS, 5.0, 1)
+	knight.skills[&"expose"] = true  # Any member's; a Rogue's in play.
+	battle.enemy.poison = 2.0
+	foe_hp = battle.enemy.hp
+	battle._strike(100, Color.WHITE, 1)
+	var want := roundi(100 * (1.0 + Skills.INSPIRE_PER_STACK) * Skills.EXPOSE_MULT)
+	assert_eq(foe_hp - battle.enemy.hp, want)
+
+
+func test_backstab_crits_while_the_partner_is_targeted() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	mage.skills[&"backstab"] = true
+	var dice := FixedDice.new()
+	battle.dice = dice
+	battle.enemy.target = 1
+	var foe_hp := battle.enemy.hp
+	battle._strike(100, Color.WHITE, 1)
+	assert_eq(foe_hp - battle.enemy.hp, 100, "the Mage is the target: no Backstab")
+	battle.enemy.target = 0
+	foe_hp = battle.enemy.hp
+	battle._strike(100, Color.WHITE, 1)
+	assert_eq(foe_hp - battle.enemy.hp, roundi(100 * Skills.CRIT_MULT))
+
+
+func test_ignite_powers_the_mages_spells_while_the_knight_is_targeted() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	mage.skills[&"ignite"] = true
+	battle.enemy.target = 1
+	var foe_hp := battle.enemy.hp
+	battle._apply_effects([{"hit": 100, "kind": KIND.SPECIAL}], 1)
+	var plain := foe_hp - battle.enemy.hp
+	battle.enemy.target = 0
+	foe_hp = battle.enemy.hp
+	battle._apply_effects([{"hit": 100, "kind": KIND.SPECIAL}], 1)
+	assert_eq(foe_hp - battle.enemy.hp, roundi(plain * Skills.IGNITE_MULT))
