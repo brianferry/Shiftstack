@@ -21,7 +21,7 @@ from pathlib import Path
 PURE = [
     "battle/buffs.gd", "battle/campaign.gd", "battle/classes.gd", "battle/combat_feed.gd",
     "battle/enemy.gd", "battle/hero.gd", "battle/kit.gd", "battle/skills.gd",
-    "board/autopilot.gd", "game/profile.gd", "game/saves.gd", "game/scoring.gd",
+    "game/profile.gd", "game/saves.gd", "game/scoring.gd",
 ]
 FILE_IO_OK = {"game/profile.gd", "game/saves.gd"}
 FORBIDDEN = [

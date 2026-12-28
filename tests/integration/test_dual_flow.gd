@@ -6,6 +6,7 @@ extends GutTest
 ## the win that unlocks the Rogue, and the Team skills that reach across.
 
 const MAIN := preload("res://game/main.tscn")
+const DUO_BOT := preload("res://tests/helpers/duo_bot.gd")
 const TEST_RUN := "user://test_dual_run.save"
 const TEST_DUAL_RUN := "user://test_dual_run_dual.save"
 const TEST_SAVE := "user://test_dual_quest.save"
@@ -291,7 +292,9 @@ func test_stage_clear_opens_each_heros_tree_in_turn() -> void:
 	assert_eq(game.screen, game.Screen.SKILLS)
 	assert_eq(tree.hero, game.heroes[0], "the left board's hero first")
 	assert_string_contains(tree.get_node("Title").text, "LEFT BOARD")
-	assert_eq(tree._grid.columns, 3, "with the Team tree")
+	assert_eq(
+		tree._grid.columns, Skills.branches(game.heroes[0].role, true).size(), "its Dual trees"
+	)
 	tree.close()
 	assert_eq(game.screen, game.Screen.SKILLS)
 	assert_eq(tree.hero, game.heroes[1], "then the right board's")
@@ -365,20 +368,33 @@ func test_sweep_breaks_the_partners_garbage() -> void:
 	assert_string_contains(battle.events.entries()[0]["text"], "SWEEP")
 
 
-func test_autopilot_plays_the_idle_board_only() -> void:
+## Steps only the partner AI, in `dt` steps for up to `seconds`, until row
+## `y` of board `b` changes. Returns the bottom row's colors.
+func run_partner(b: StackBoard, seconds: float, step_fn: Callable) -> Array:
+	var before := bottom_colors(b)
+	var t := 0.0
+	while t < seconds and bottom_colors(b) == before:
+		step_fn.call(0.05)
+		t += 0.05
+	return bottom_colors(b)
+
+
+func bottom_colors(b: StackBoard) -> Array:
+	var row: Array = b.grid[StackBoard.ROWS - 1]
+	return row.map(func(t: StackBoard.Tile) -> int: return -1 if t == null else t.color)
+
+
+func test_the_partner_plays_the_idle_board_only() -> void:
 	open_dual()
-	game.heroes[1].skills[&"frostbind"] = true
-	game.heroes[1].skills[&"autopilot"] = true
 	var b: StackBoard = game.boards[1]
 	BoardBuilder.setup(b, ["001023"])
-	game._step_autopilot(Skills.AUTOPILOT_EVERY + 0.01)
-	var row: Array = b.grid[StackBoard.ROWS - 1]
-	assert_eq([row[2].color, row[3].color], [0, 1], "the idle board made the match itself")
+	var row := run_partner(b, 5.0, game._step_partner)
+	assert_eq([row[2], row[3]], [0, 1], "the idle board made the match itself")
+	assert_false(b.player_controlled)
 	game.set_focus(1)
 	BoardBuilder.setup(b, ["001023"])
-	game._step_autopilot(Skills.AUTOPILOT_EVERY + 0.01)
-	row = b.grid[StackBoard.ROWS - 1]
-	assert_eq([row[2].color, row[3].color], [1, 0], "never on the board in play")
+	row = run_partner(b, 5.0, game._step_partner)
+	assert_eq([row[2], row[3]], [1, 0], "never on the board in play")
 
 
 func test_leaving_a_run_brings_the_menu_back_on_its_continue_row() -> void:
@@ -426,23 +442,62 @@ func test_pair_select_never_opens_on_a_card_it_cant_pick() -> void:
 	select.visible = false
 
 
-# Review F6: the Autopilot test above calls _step_autopilot itself, past the
-# guards in _process (PLAY only) and in _step_autopilot (an active board).
-func test_autopilot_rests_off_the_play_screen_or_failed() -> void:
+# The partner test above calls _step_partner itself, past the guards in
+# _process (PLAY only) and in PartnerAI.step (an active board).
+func test_the_partner_rests_off_the_play_screen_or_failed() -> void:
 	open_dual()
-	game.heroes[1].skills[&"frostbind"] = true
-	game.heroes[1].skills[&"autopilot"] = true
 	var b: StackBoard = game.boards[1]
 	BoardBuilder.setup(b, ["001023"])
 	# Off the PLAY screen with the board left running, so only the PLAY guard
 	# in _process stands in the way (pausing would also stop the board).
 	game.screen = game.Screen.STAGE_CLEAR
 	assert_true(b.active)
-	game._process(Skills.AUTOPILOT_EVERY + 0.01)
-	var row: Array = b.grid[StackBoard.ROWS - 1]
-	assert_eq([row[2].color, row[3].color], [1, 0], "only on the PLAY screen")
+	var row := run_partner(b, 3.0, game._process)
+	assert_eq([row[2], row[3]], [1, 0], "only on the PLAY screen")
 	game.screen = game.Screen.PLAY
 	game.boards[0].topped_out.emit()
 	assert_eq(game.screen, game.Screen.FAILED)
-	game._step_autopilot(Skills.AUTOPILOT_EVERY + 0.01)
-	assert_eq([row[2].color, row[3].color], [1, 0], "not on a stopped board")
+	row = run_partner(b, 3.0, game._step_partner)
+	assert_eq([row[2], row[3]], [1, 0], "not on a stopped board")
+	assert_false(b.raise_held, "nor holding Raise on it")
+
+
+func test_each_partner_rolls_on_its_own_stream_seeded_by_the_stage() -> void:
+	seed(5)
+	open_dual()
+	var seeds: Array[int] = [
+		game._partners[0].rng.seed, game._partners[1].rng.seed, battle.dice.rng.seed
+	]
+	assert_ne(seeds[0], seeds[2], "not the battle's dice")
+	assert_ne(seeds[0], seeds[1], "not each other's")
+	seed(5)
+	game.start_run(Classes.KNIGHT, Classes.MAGE)
+	assert_eq(game._partners[0].rng.seed, seeds[0], "a replay repeats it")
+
+
+# Review F2: the sims' idle-board bot dropped Raise every frame before the
+# board stepped, so the partner never raised there though it does in play.
+func test_in_the_sims_order_the_partner_still_raises() -> void:
+	open_dual()
+	var duo: Node = DUO_BOT.new()
+	add_child_autofree(duo)
+	duo.setup(game, 1)
+	duo.switching = false
+	var b: StackBoard = game.boards[1]
+	BoardBuilder.setup(b, ["012345"])  # Low, with nothing to match: it raises.
+	var held := 0
+	for f in 60:
+		duo.step(1.0 / 60.0)
+		held += 1 if b.raise_held else 0  # What the board sees when it steps.
+		b.step(1.0 / 60.0)
+		game._process(1.0 / 60.0)
+	assert_gt(held, 0, "the board saw the partner's Raise")
+
+
+func test_the_partner_takes_over_a_board_the_player_leaves() -> void:
+	open_dual()
+	game.set_focus(1)
+	var b: StackBoard = game.boards[0]
+	BoardBuilder.setup(b, ["001023"])
+	var row := run_partner(b, 5.0, game._step_partner)
+	assert_eq([row[2], row[3]], [0, 1], "the left board, once the player is on the right")

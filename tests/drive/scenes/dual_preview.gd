@@ -2,7 +2,7 @@ extends Node
 ## Test-only scene for tools/drive.sh (tests/drive/dual_tree.json): the real
 ## game in Dual Mode with a Healer and a Rogue at level 6. Step 1 fills the
 ## party panel (buffs, Taunt-style team state, a tagged feed); step 2 opens
-## the left hero's skill tree with its Team column. Not part of the game.
+## the left hero's skill tree with its Dual trees. Not part of the game.
 
 const MAIN := preload("res://game/main.tscn")
 const KIND := StackBoard.Kind

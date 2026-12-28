@@ -55,19 +55,19 @@ them in turn (with an even `garbage_every`, the turn skips once after a heavy
 hit so both boards get garbage), the idle board keeps rising, and either
 stack topping out or either hero falling fails the stage. Switch board is
 Tab, LB or a tap on the other board; the focused board is framed and named
-ACTIVE in the panel. Foes and rising are scaled by `Campaign.DUAL`, tuned by
+ACTIVE in the panel. A partner AI (`board/partner_ai.gd`, seeded by the
+stage) plays the board the player isn't on, and takes over whichever one
+the player leaves. Foes and rising are scaled by `Campaign.DUAL`, tuned by
 `tests/slow/test_dual_slow.gd`. A Dual win counts in `Profile.dual_wins`.
 
-In Dual the skill tree adds a third column, **Team** (`Skills.TEAM`): tier 1
-is the class's own team skill (Knight Taunt: a shield match draws the foe's
-next hit aimed at the partner, and its garbage, onto the Knight; Mage
-Frostbind: Potion and Freeze stall 50% longer
-while the partner is next; Healer Kinship: hearts heal the partner for half;
-Rogue Sweep: a chain breaks the partner's lowest slab,
-`StackBoard.break_garbage`). Tier 2 is **Autopilot** for any class
-(`board/autopilot.gd`): while that hero's board is idle it makes one
-matching swap every 1.5 s. After a stage each hero with a point gets their
-tree in turn, left board first.
+Each Dual class has one Team skill (`Skills.TEAM`, tier 1 only, so the
+skill tree doesn't offer the column; Dual's own role trees will replace it,
+`docs/decisions.md` D-015): Knight Taunt (a shield match draws the foe's
+next hit aimed at the partner, and its garbage, onto the Knight), Mage
+Frostbind (Potion and Freeze stall 50% longer while the partner is next),
+Healer Kinship (hearts heal the partner for half) and Rogue Sweep (a chain
+breaks the partner's lowest slab, `StackBoard.break_garbage`). After a
+stage each hero with a point gets their tree in turn, left board first.
 
 The board and battle run at `Campaign.GAME_SPEED` (125%), but not the
 cursor, menus, text, buff timers or the hero's own swing.
@@ -131,7 +131,7 @@ board/       board.gd: StackBoard, every puzzle rule
              board_view.gd (BoardView: draws the board; reads only)
              threat_line.gd (ThreatLine: the next hit over the well)
              tile_art.gd (TileArt: tile faces, glyphs, garbage slabs)
-             autopilot.gd (Autopilot: the Team skill's matching swaps)
+             partner_ai.gd (PartnerAI: plays Dual's other board)
 battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              party of one hero, or two in the dual mode, by slot)
              hero.gd (Hero: class, stats, skill points, save data; pure)

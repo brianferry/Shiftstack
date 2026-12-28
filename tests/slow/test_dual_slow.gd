@@ -2,14 +2,16 @@ extends GutTest
 ## Balance of the Dual Mode campaign (slow). A bot that plays one board at a
 ## time, switching like a person would (tests/helpers/duo_bot.gd), plays all
 ## four stages as three pairs of classes, retrying a failed stage like the
-## Normal sim, and spends skill points as they come (Team tree included).
+## Normal sim, and spends skill points as they come (the trees Dual offers).
+## The game's partner AI plays the board the bot isn't on.
 ## Targets:
 ##   - it wins nearly every run, and each pair most of its seeds
 ##   - a run takes 3 to 4.3 minutes: somewhat longer than Normal's (the same
 ##     bot plays Normal in about 2 to 4), since a person works one board at a
 ##     time. A person plays about half the bot's pace.
 ##   - it is a real fight: a hero dips low in at least half the runs
-##   - ignoring one board loses stage 1 in most seeds, so both boards matter
+##   - the partner AI alone, with the player idle, loses stage 1 in most
+##     seeds, so the player matters
 
 const MAIN := preload("res://game/main.tscn")
 const DUO_BOT := preload("res://tests/helpers/duo_bot.gd")
@@ -29,8 +31,9 @@ const MEDIAN_SECONDS_MIN: float = 180.0
 const MEDIAN_SECONDS_MAX: float = 260.0
 ## A hero's lowest HP fraction is at most this in at least half the runs.
 const LOW_HP: float = 0.5
-## The bot that never switches must lose stage 1 in at least this many seeds.
-const MIN_ONE_BOARD_LOSSES: int = 6
+## With the player idle, the partner alone must lose stage 1 in at least this
+## many seeds.
+const MIN_PARTNER_ALONE_LOSSES: int = 6
 
 var game: Node2D
 var bot: Node
@@ -73,9 +76,10 @@ func after_each() -> void:
 
 ## Plays the current stage until it ends. Returns [screen, seconds, lowest HP
 ## fraction, how it ended: "won", "topped" or "fell"].
-func play_stage(switching: bool) -> Array:
+func play_stage(switching: bool, playing: bool = true) -> Array:
 	bot.setup(game, 1)
 	bot.switching = switching
+	bot.playing = playing
 	var t := 0.0
 	var low := 1.0
 	while t < STAGE_TIME_LIMIT and game.screen == game.Screen.PLAY:
@@ -99,7 +103,8 @@ func play_stage(switching: bool) -> Array:
 
 
 ## Spends each hero's points on the first skill it can learn (first tiers,
-## Team included, then second tiers), tree by tree as the game opens them.
+## then second tiers, in the trees Dual offers), tree by tree as the game
+## opens them.
 func spend_points() -> void:
 	game._lock = 0.0
 	game._banner_action()
@@ -186,12 +191,12 @@ func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
 	assert_gte(low_runs * 2, n, "a hero dips to %.0f%% HP" % (LOW_HP * 100))
 
 
-func test_ignoring_one_board_loses() -> void:
+func test_the_partner_alone_loses() -> void:
 	var losses := 0
 	for s in SEEDS:
 		seed(s)
 		game.start_run(Classes.KNIGHT, Classes.MAGE)
-		var r := play_stage(false)
+		var r := play_stage(false, false)
 		losses += 0 if r[0] == game.Screen.STAGE_CLEAR else 1
-	gut.p("never switching: lost stage 1 in %d/%d seeds" % [losses, SEEDS.size()])
-	assert_gte(losses, MIN_ONE_BOARD_LOSSES, "both boards matter")
+	gut.p("partner alone: lost stage 1 in %d/%d seeds" % [losses, SEEDS.size()])
+	assert_gte(losses, MIN_PARTNER_ALONE_LOSSES, "the player matters")

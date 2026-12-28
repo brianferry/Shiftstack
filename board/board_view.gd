@@ -69,8 +69,8 @@ static func draw(canvas: StackBoard) -> void:
 		canvas.draw_rect(well.grow(3), Color(0, 0, 0, 0.7))
 
 
-## The cursor (faint on the idle board in the dual mode, which keeps it where
-## it was left) and, for a tapped tile, a ring until its partner is tapped.
+## The cursor (faint on the idle board in the dual mode, where the partner AI
+## moves it) and, for a tapped tile, a ring until its partner is tapped.
 static func _draw_cursor(canvas: StackBoard) -> void:
 	var cell := StackBoard.CELL
 	var cp := canvas._cell_pos(canvas.cursor)

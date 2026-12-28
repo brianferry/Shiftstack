@@ -1,9 +1,10 @@
 extends Node
 ## Test-only player for Dual Mode: one autoplay bot per board, but
 ## only the focused board's bot plays, so it models one person with one pair
-## of hands. It switches boards when the other stack gets clearly taller,
-## sooner if that stack is near the top, and never twice within a short dwell.
-## With `switching` off it stays on the first board (the "ignore one plate"
+## of hands; the game's partner AI plays the other board. It switches boards
+## when the other stack gets clearly taller, sooner if that stack is near the
+## top, and never twice within a short dwell. With `switching` off it stays on
+## the first board; with `playing` off it plays nothing (the "partner alone"
 ## baseline).
 
 const BOT := preload("res://tests/helpers/autoplay_bot.gd")
@@ -17,6 +18,7 @@ const PANIC_HEIGHT: int = StackBoard.ROWS - 3
 ## The game (game.gd) whose boards it plays.
 var game: Node2D
 var switching: bool = true
+var playing: bool = true
 var switches: int = 0
 var bots: Array[Node] = []
 
@@ -47,9 +49,11 @@ func step(delta: float) -> void:
 		bots[game.focused].reset()
 		_dwell = 0.0
 		switches += 1
+	# Only the focused board's bot runs: the idle one would drop the partner
+	# AI's Raise on its board before the board steps.
 	for i in bots.size():
-		bots[i].enabled = i == game.focused
-		bots[i]._process(delta)
+		bots[i].enabled = playing and i == game.focused
+	bots[game.focused]._process(delta)
 
 
 func height(i: int) -> int:

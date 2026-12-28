@@ -67,7 +67,6 @@ Skill tree icons, in `skills/`:
 | `frostbind.png` | tile_0116 | Frostbind (Mage, Team) |
 | `kinship.png` | tile_0127 | Kinship (Healer, Team) |
 | `sweep.png` | tile_0119 | Sweep (Rogue, Team) |
-| `autopilot.png` | tile_0098 | Autopilot (Team, any class) |
 
 ## Sprites: original
 

@@ -50,13 +50,12 @@ const BULWARK_TIME: float = 8.0
 const LOCK_PER_STACK: float = 0.5  ## The cannon ×(1 + this × Lock stacks).
 const BARRAGE_CHAIN: int = 3
 const BARRAGE_MULT: float = 0.5  ## The second shot, of the first.
-## The Team tree (Dual Mode only): branch TEAM, tier 1 a class's own, tier 2
-## Autopilot for any class ("class": ANY_CLASS).
+## The Team tree (Dual Mode only): branch TEAM, a tier 1 skill of the class's
+## own. A skill for any class would say "class": ANY_CLASS.
 const TEAM: int = 2
 const ANY_CLASS: StringName = &""
 const FROSTBIND_MULT: float = 1.5  ## Stalls last this much longer, the partner next.
 const KINSHIP_SHARE: float = 0.5  ## Of a heart's heal, also given to the partner.
-const AUTOPILOT_EVERY: float = 1.5  ## Seconds between the idle board's own swaps.
 
 ## id -> {name, class (Classes id, or ANY_CLASS), branch (0 or 1: the class's
 ## trees; TEAM: the Dual Mode tree), tier (1-2), cap (most stacks; optional),
@@ -314,17 +313,6 @@ const SKILLS: Dictionary = {
 		"icon": "sweep",
 		"hint": "Sweep: chain to clear your partner's garbage",
 	},
-	&"autopilot":
-	{
-		"name": "Autopilot",
-		"class": ANY_CLASS,
-		"branch": TEAM,
-		"tier": 2,
-		"text":
-		"While you play the other board, this one makes a match every 1.5 s. It never raises.",
-		"icon": "autopilot",
-		"hint": "Autopilot: plays this board while you're away",
-	},
 }
 
 
@@ -336,9 +324,10 @@ static func branches(role: StringName, dual: bool = false) -> Array[int]:
 	return [0, 1]
 
 
-## True if `role` has a Team tree (every class that can play Dual Mode).
+## True if `role` has a whole Team tree: a skill at every tier, as the skill
+## tree's grid needs. A first tier alone is learnable only by code.
 static func has_team(role: StringName) -> bool:
-	return at(role, TEAM, 1) != &""
+	return at(role, TEAM, TIERS) != &""
 
 
 ## The name of `role`'s branch `b`, e.g. "Attack", or "Team".

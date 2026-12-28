@@ -137,6 +137,12 @@
    "expect": 1
   },
   {
+   "frame": 204,
+   "node": "BoardB",
+   "prop": "cursor:y",
+   "set": 8
+  },
+  {
    "frame": 205,
    "press": "cursor_up"
   },
@@ -153,8 +159,8 @@
   {
    "frame": 207,
    "node": "Board",
-   "prop": "cursor:y",
-   "expect": 8
+   "prop": "player_controlled",
+   "expect": false
   },
   {
    "frame": 210,

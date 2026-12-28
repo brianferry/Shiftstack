@@ -25,6 +25,9 @@ const OVERLAY_SCREENS: Array[Screen] = [
 	Screen.MENU, Screen.OPTIONS, Screen.SKILLS, Screen.CLASS_SELECT
 ]
 const BOARD_NAMES: Array[String] = ["left board", "right board"]
+## Each partner AI's rng is seeded this far from the stage seed, per board,
+## so it shares no stream with the battle's dice or a board's tiles.
+const PARTNER_SEED: int = 104729
 ## Side-panel help after the controls line, which _refresh_prompts() writes
 ## for the device in use.
 const HELP_TEXT: String = (
@@ -104,8 +107,9 @@ var _countered_this_clear: bool = false
 var _banner_pressed: bool = false
 ## Whose skill tree is open after a stage (an index into heroes).
 var _tree_slot: int = 0
-## Each board's Autopilot (the Team skill), stepped while it is idle.
-var _autopilots: Array[Autopilot] = [Autopilot.new(), Autopilot.new()]
+## Each board's partner AI, which plays it in Dual Mode while the player is
+## on the other board.
+var _partners: Array[PartnerAI] = [PartnerAI.new(), PartnerAI.new()]
 ## The menu row last chosen, so the menu comes back on it (or on its mode's
 ## Continue row) even when rows come and go.
 var _menu_row: StringName = &""
@@ -210,7 +214,7 @@ func _process(delta: float) -> void:
 	for i in battle.party.size():
 		boards[i].threat = battle.threat(i)
 	if dual and screen == Screen.PLAY:
-		_step_autopilot(delta)
+		_step_partner(delta)
 	var panel: CombatPanel = party_panel if dual else combat_panel
 	combat_panel.visible = not dual
 	party_panel.visible = dual
@@ -518,12 +522,13 @@ func _apply_layout() -> void:
 	Layout.apply(self)
 
 
-## Gives the player control of board `i`; in Dual Mode the other keeps
-## playing by itself.
+## Gives the player control of board `i`; in Dual Mode the partner AI takes
+## the other, planning afresh from where its cursor was left.
 func set_focus(i: int) -> void:
 	focused = i
 	for j in boards.size():
 		boards[j].player_controlled = j == i or not dual
+	_partners[1 - i].reset()
 	_refresh_prompts()
 
 
@@ -544,7 +549,10 @@ func _start_stage() -> void:
 		if on:
 			b.reset(seed_value + i * 7919, level)
 			b.glyphs = Classes.glyphs(heroes[i].role)
-		_autopilots[i].timer = 0.0
+		_partners[i].board = b
+		_partners[i].rng = RandomNumberGenerator.new()
+		# Replays repeat the partner too, on a stream of its own.
+		_partners[i].rng.seed = seed_value + PARTNER_SEED * (i + 1)
 	battle.start_stage(stage, heroes[0], heroes[1] if dual else null, seed_value)
 	battle.active = true
 	set_focus(0)
@@ -617,11 +625,10 @@ func _end_stage(new_screen: Screen, text: String) -> void:
 			clear_run()
 
 
-## Autopilot (Team tier 2) plays the idle board of a hero who has it.
-func _step_autopilot(delta: float) -> void:
-	var idle := 1 - focused
-	if heroes[idle].has_skill(&"autopilot") and boards[idle].active:
-		_autopilots[idle].step(delta, boards[idle])
+## The partner AI plays the board the player isn't on (it rests once that
+## board stops).
+func _step_partner(delta: float) -> void:
+	_partners[1 - focused].step(delta)
 
 
 ## The class name of the hero in `slot` ("Knight"), for messages.
