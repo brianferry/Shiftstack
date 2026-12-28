@@ -84,10 +84,8 @@ func test_a_full_charge_says_when_it_will_fire() -> void:
 # Review F3: Cover (now Taunt) had no words in the panel and none over the
 # Knight in the strip, and the party panel's two buff rows could hide it.
 func test_every_member_buff_has_words_in_the_panel_and_the_strip() -> void:
-	for id: StringName in CombatPanel.BUFF_WORDS:
-		assert_true(BattleView.BUFF_WORDS.has(id), "%s in the strip" % id)
 	for id: StringName in [&"ward", &"dodge", &"taunt", &"zeal"]:  # Those Kit adds by name.
-		assert_true(CombatPanel.BUFF_WORDS.has(id), "%s in the panel" % id)
+		assert_true(PartyMember.BUFF_WORDS.has(id), "%s in the panel and the strip" % id)
 	var m := member(Classes.KNIGHT)
 	assert_eq(CombatPanel.buff_text(&"taunt", 1, m), "TAUNT  ·  the next hit comes to you")
 

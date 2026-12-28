@@ -13,6 +13,7 @@ enum Screen { MENU, PLAY, STAGE_CLEAR, FAILED, VICTORY, OPTIONS, SKILLS, PAUSED,
 
 const ENEMY_BONUS: int = 100  ## Score per enemy, times the stage number.
 const MESSAGE_TIME: float = 1.6
+const MESSAGE_FADE: float = 0.4  ## The message line fades out over its last seconds.
 const INPUT_LOCK: float = 0.8  ## Ignore menu keys briefly after a stage ends.
 const DEFAULT_SAVE_PATH: String = "user://quest.save"
 const DEFAULT_RUN_PATH: String = "user://run.save"
@@ -98,6 +99,7 @@ var _stage_score: int = 0
 var _lock: float = 0.0
 ## "COUNTER!" or "BREAK!" lines for the popup of the clear being handled.
 var _clear_action: String = ""
+var _countered_this_clear: bool = false
 ## True while a tap that began after the banner's lock is still down.
 var _banner_pressed: bool = false
 ## Whose skill tree is open after a stage (an index into heroes).
@@ -204,7 +206,7 @@ func _process(delta: float) -> void:
 	_menu_tip.visible = screen == Screen.MENU
 	if message_timer > 0.0:
 		message_timer -= delta
-		_message_label.modulate.a = clampf(message_timer / 0.4, 0.0, 1.0)
+		_message_label.modulate.a = clampf(message_timer / MESSAGE_FADE, 0.0, 1.0)
 	for i in battle.party.size():
 		boards[i].threat = battle.threat(i)
 	if dual and screen == Screen.PLAY:
@@ -213,7 +215,8 @@ func _process(delta: float) -> void:
 	combat_panel.visible = not dual
 	party_panel.visible = dual
 	party_panel.focused = focused
-	party_panel.switch_prompt = "%s: switch" % Settings.prompt(&"switch_board")
+	if dual:  # Only the party panel, shown in Dual, says it.
+		party_panel.switch_prompt = "%s: switch" % Settings.prompt(&"switch_board")
 	panel.hero = hero
 	panel.battle = battle
 	panel.fighting = screen == Screen.PLAY
@@ -243,40 +246,55 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if screen in [Screen.OPTIONS, Screen.SKILLS, Screen.CLASS_SELECT, Screen.PAUSED]:
 		return  # Each has its own menu, which takes its keys.
-	if event.is_action_pressed("back") and screen == Screen.PLAY:
-		pause()  # Leaving a stage goes through the pause menu, never one press.
-		return
-	if event.is_action_pressed("back") and screen == Screen.MENU and confirm_new:
-		Sound.play(&"menu_back")
-		confirm_new = false
-		_update_menu()
-		return
-	if event.is_action_pressed("back") and screen != Screen.MENU:
-		Sound.play(&"menu_back")
-		show_menu()
-		return
+	if event.is_action_pressed("back"):
+		if _on_back():
+			return
 	if _lock > 0.0:
 		return
 	match screen:
 		Screen.MENU:
-			var step := 0
-			if event.is_action_pressed("cursor_up"):
-				step = -1
-			elif event.is_action_pressed("cursor_down"):
-				step = 1
-			if step != 0:
-				confirm_new = false
-				menu_index = posmod(menu_index + step, menu_items().size())
-				Sound.play(&"menu_move")
-				_update_menu()
-			elif event.is_action_pressed("swap"):
-				activate_menu(menu_items()[menu_index])
+			_menu_input(event)
 		Screen.STAGE_CLEAR:
 			if event.is_action_pressed("swap"):
 				_banner_action()
 		Screen.FAILED, Screen.VICTORY:
 			if event.is_action_pressed("restart"):
 				_banner_action()
+
+
+## Back was pressed: in a stage it pauses (leaving goes through the pause
+## menu, never one press); on the menu it drops a pending confirm; elsewhere
+## it goes to the menu. False if it did nothing.
+func _on_back() -> bool:
+	if screen == Screen.PLAY:
+		pause()
+		return true
+	if screen == Screen.MENU and confirm_new:
+		Sound.play(&"menu_back")
+		confirm_new = false
+		_update_menu()
+		return true
+	if screen != Screen.MENU:
+		Sound.play(&"menu_back")
+		show_menu()
+		return true
+	return false
+
+
+## Up and down move along the menu rows; swap picks one.
+func _menu_input(event: InputEvent) -> void:
+	var step := 0
+	if event.is_action_pressed("cursor_up"):
+		step = -1
+	elif event.is_action_pressed("cursor_down"):
+		step = 1
+	if step != 0:
+		confirm_new = false
+		menu_index = posmod(menu_index + step, menu_items().size())
+		Sound.play(&"menu_move")
+		_update_menu()
+	elif event.is_action_pressed("swap"):
+		activate_menu(menu_items()[menu_index])
 
 
 func _notification(what: int) -> void:
@@ -314,10 +332,7 @@ func resume() -> void:
 ## Leaves the stage for the menu: the heroes and score go back to the stage's
 ## start, which is what the run save already holds.
 func quit_stage() -> void:
-	heroes = []
-	for h in _stage_heroes:
-		heroes.append(h.copy())
-	score = _stage_score
+	_restore_stage_start()
 	show_menu()
 
 
@@ -414,11 +429,16 @@ func open_skill_tree(from: int = 0) -> bool:
 
 
 func retry_stage() -> void:
+	_restore_stage_start()
+	_start_stage()
+
+
+## Puts the heroes and score back to the stage's start.
+func _restore_stage_start() -> void:
 	heroes = []
 	for h in _stage_heroes:
 		heroes.append(h.copy())
 	score = _stage_score
-	_start_stage()
 
 
 func show_menu() -> void:
@@ -609,7 +629,7 @@ func _step_autopilot(delta: float) -> void:
 		_autopilots[idle].step(delta, boards[idle])
 
 
-## "Knight", or "the Mage" style names for a slot in messages.
+## The class name of the hero in `slot` ("Knight"), for messages.
 func _who(slot: int) -> String:
 	return Classes.display_name(heroes[slot].role)
 
@@ -627,6 +647,7 @@ func _on_board_cleared(info: Dictionary, slot: int = 0) -> void:
 	# Chains and combos hit the foe's Break gauge (and counter) at once;
 	# _on_countered and _on_broke tag this clear's popup.
 	_clear_action = ""
+	_countered_this_clear = false
 	battle.on_clear(size, chain, slot)
 	var b := boards[slot]
 	var tiles: Array = []
@@ -831,6 +852,7 @@ func _on_skill_learned(_id: StringName) -> void:
 
 func _on_countered() -> void:
 	_clear_action += "COUNTER!\n"
+	_countered_this_clear = true
 	Sound.play(&"counter", 1.2)
 	_show_message("Countered the heavy hit!")
 
@@ -839,7 +861,7 @@ func _on_broke() -> void:
 	_clear_action += "BREAK!\n"
 	Sound.play(&"break", 0.7)  # The hurt clang, low and heavy.
 	var who: String = battle.enemy.name
-	if _clear_action.begins_with("COUNTER"):
+	if _countered_this_clear:
 		_show_message("Countered, and %s is staggered!" % who)
 	else:
 		_show_message("%s is staggered!" % who)
@@ -909,7 +931,7 @@ func _show_message(text: String) -> void:
 func _update_hud() -> void:
 	if screen in OVERLAY_SCREENS:
 		return
-	_stage_label.text = "Stage %d  ·  %s" % [stage, battle.stage_info()["name"]]
+	_stage_label.text = "Stage %d  ·  %s" % [stage, battle.stage_name]
 	var foe := mini(battle.foe_index + 1, battle.foe_count())
 	var last := ""
 	if foe == battle.foe_count():
@@ -929,19 +951,8 @@ func _update_menu() -> void:
 		texts[&"dual"] = "? Mode  (locked)"
 	var selected: StringName = items[clampi(menu_index, 0, items.size() - 1)]
 	if confirm_new and selected in [&"new", &"dual"]:
-		texts[selected] = _confirm_text()
-	var tip: String = MainMenu.TIPS[selected]
-	if selected == &"dual" and not profile.dual_unlocked():
-		tip = "Locked: %s" % Profile.dual_unlock_text()
-	main_menu.refresh(items, menu_index, texts, tip)
-
-
-func _confirm_text() -> String:
-	if Settings.last_device == Settings.Device.TOUCH:
-		return "Replace saved run?  Tap again"
-	return (
-		"Replace saved run?  %s yes   %s no" % [Settings.prompt(&"swap"), Settings.prompt(&"back")]
-	)
+		texts[selected] = MainMenu.confirm_text()
+	main_menu.refresh(items, menu_index, texts, MainMenu.tip(selected, profile.dual_unlocked()))
 
 
 # --- Saves -----------------------------------------------------------------

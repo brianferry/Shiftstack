@@ -47,11 +47,6 @@ func _draw() -> void:
 		_draw_tagged_feed(y)
 
 
-## Where hero `i`'s block starts, in panel coordinates.
-static func member_top(i: int) -> float:
-	return 8.0 + i * MEMBER_H
-
-
 ## The foe's next attack in words, naming whom it hits.
 static func party_attack_text(t: Dictionary, e: Enemy, speed: float, who: String) -> String:
 	var words := attack_text(t, e, speed)
@@ -78,7 +73,7 @@ func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> v
 	else:
 		_text_right(Vector2(right, y + 18), _fit(switch_prompt, 15, w - name_w - 70), 15, "dim")
 	_text(Vector2(left, y + 40), "HP  %d / %d" % [h.hp, h.max_hp], 15, "text")
-	var low := h.hp <= h.max_hp * 0.3
+	var low := h.is_low()
 	_bar(
 		Vector2(left + 120, y + 30),
 		w - 120,
@@ -114,12 +109,12 @@ static func buff_lines(m: PartyMember) -> Array[Dictionary]:
 				}
 			)
 			continue
-		var name := buff_name(id, n, m)
+		var label := buff_name(id, n, m)
 		if out.size() < MEMBER_BUFF_ROWS:
-			out.append({"text": name, "left": m.buffs.left(id), "fraction": m.buffs.fraction(id)})
+			out.append({"text": label, "left": m.buffs.left(id), "fraction": m.buffs.fraction(id)})
 			continue
 		var last: Dictionary = out[-1]
-		last["text"] += "  ·  " + name
+		last["text"] += "  ·  " + label
 		if m.buffs.left(id) < last["left"]:
 			last["left"] = m.buffs.left(id)
 			last["fraction"] = m.buffs.fraction(id)
@@ -128,13 +123,7 @@ static func buff_lines(m: PartyMember) -> Array[Dictionary]:
 
 ## How to set off this hero's skills, or when a skill point comes.
 func _hint(m: PartyMember) -> String:
-	var hints := PackedStringArray()
-	for id: StringName in Skills.SKILLS:
-		if m.hero.has_skill(id):
-			hints.append(Skills.SKILLS[id]["hint"])
-	if hints.is_empty():
-		return "A skill point comes every %d levels" % Hero.LEVELS_PER_POINT
-	return "   ".join(hints)
+	return "   ".join(skill_hints(m.hero))
 
 
 func _draw_party_foe(e: Enemy, y: float) -> void:
@@ -147,16 +136,9 @@ func _draw_party_foe(e: Enemy, y: float) -> void:
 	_bar(Vector2(PAD + 120, y + 30), w - 120, float(e.hp) / e.max_hp, Battle.HP_LOW)
 	var slot := mini(battle.aimed_at(), battle.party.size() - 1)
 	var t := battle.threat(slot)
-	var key := "panel"
-	var fill: Color = COLORS["buff"]
-	if t["staggered"] or t["frozen"]:
-		key = "calm"
-		fill = COLORS["calm"]
-	elif t["counterable"]:
-		key = "buff"
-	elif t["heavy"]:
-		key = "heavy"
-		fill = COLORS["heavy"]
+	var style := threat_style(t)
+	var key: String = style[0]
+	var fill: Color = style[1]
 	var words := party_attack_text(t, e, battle.speed, battle.party[slot].label)
 	_text(Vector2(PAD, y + 66), _fit(words, 15, w), 15, key)
 	_bar(Vector2(PAD, y + 71), w, t["frac"], fill, 6.0)
@@ -184,12 +166,8 @@ func _draw_tagged_feed(y: float) -> void:
 		if e["text"] != "":
 			_text(Vector2(x, base), _fit(e["text"], 15, PAD + w - x), 15, key)
 			continue
-		for kind: int in e["kinds"]:
-			var who: StringName = battle.party[slot].hero.role if slot >= 0 else &""
-			_icon(kind, Vector2(x + ICON / 2, base - 6), who)
-			var count := "×%d" % e["kinds"][kind]
-			_text(Vector2(x + ICON + 3, base), count, 15, key)
-			x += ICON + 6 + _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var who: StringName = battle.party[slot].hero.role if slot >= 0 else &""
+		x = _draw_kinds(e["kinds"], x, base, key, who)
 		var said := CombatFeed.describe(e)
 		if said != "":
 			_text(Vector2(x, base), _fit(": " + said, 15, PAD + w - x), 15, key)

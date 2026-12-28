@@ -16,6 +16,7 @@ const LV_UP_HEAL: float = 0.25  ## Fraction of max HP restored on level up.
 const EXP_BASE: int = 8
 const EXP_STEP: int = 4
 const LEVELS_PER_POINT: int = 5  ## A skill point at every 5th level.
+const LOW_HP_SHARE: float = 0.3  ## At or under this share of max HP, HP shows as low.
 
 ## The class (Classes id). Set it through create() so the stats match.
 var role: StringName = Classes.KNIGHT
@@ -56,6 +57,11 @@ func add_exp(amount: int) -> int:
 			skill_points += 1
 		gained += 1
 	return gained
+
+
+## Whether HP is low enough to show as low (red bars and text).
+func is_low() -> bool:
+	return hp <= max_hp * LOW_HP_SHARE
 
 
 ## Restores up to `amount` HP. Returns how much was actually restored.
@@ -125,10 +131,10 @@ static func from_dict(d: Dictionary) -> Hero:
 	return h
 
 
-## A fresh level 1 hero of class `role`, at full HP.
-static func create(role: StringName = Classes.KNIGHT) -> Hero:
+## A fresh level 1 hero of class `of_role`, at full HP.
+static func create(of_role: StringName = Classes.KNIGHT) -> Hero:
 	var h := Hero.new()
-	h.role = role if Classes.is_playable(role) else Classes.KNIGHT
+	h.role = of_role if Classes.is_playable(of_role) else Classes.KNIGHT
 	var s := Classes.stats(h.role, 1)
 	h.max_hp = s["hp"]
 	h.hp = h.max_hp
@@ -137,10 +143,10 @@ static func create(role: StringName = Classes.KNIGHT) -> Hero:
 	return h
 
 
-## A fresh hero of class `role` raised to `level`, with that level's stats,
+## A fresh hero of class `of_role` raised to `level`, with that level's stats,
 ## at full HP.
-static func at_level(level: int, role: StringName = Classes.KNIGHT) -> Hero:
-	var h := create(role)
+static func at_level(level: int, of_role: StringName = Classes.KNIGHT) -> Hero:
+	var h := create(of_role)
 	h.add_exp(_total_for(level - 1))
 	h.hp = h.max_hp
 	return h

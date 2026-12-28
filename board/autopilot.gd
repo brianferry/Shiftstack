@@ -2,8 +2,9 @@ class_name Autopilot
 extends RefCounted
 ## The Team tree's Autopilot: while the player is on the other board, this
 ## one makes a swap by itself every Skills.AUTOPILOT_EVERY seconds, but only a
-## swap that matches at once (no setups, no drops) and it never raises. Pure:
-## the game steps it for the idle board of a hero who has the skill.
+## swap that matches at once (no setups, no drops) and it never raises. No
+## scene of its own: the game steps it for the idle board of a hero who has
+## the skill, and it moves that board's cursor and swaps its tiles.
 
 var timer: float = 0.0
 

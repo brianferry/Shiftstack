@@ -65,7 +65,9 @@ func land(id: int) -> void:
 func tag(id: int, word: String) -> void:
 	var e := _find(id)
 	if not e.is_empty():
-		e["words"].append(word)
+		var words: PackedStringArray = e["words"]
+		words.append(word)
+		e["words"] = words
 
 
 ## The shown events, newest first. Read-only use.

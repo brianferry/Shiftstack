@@ -481,7 +481,12 @@ func test_garbage_flash_stays_under_three_hz_at_the_game_speed() -> void:
 func test_no_fast_blink_left_in_drawing_code() -> void:
 	# The old 6.4 Hz blink was sin(t * 40); any large raw multiplier on a time
 	# value inside sin/cos is suspicious.
-	for path in ["res://board/board.gd", "res://battle/battle_view.gd", "res://game/game.gd"]:
+	for path in [
+		"res://board/board.gd",
+		"res://board/board_view.gd",
+		"res://battle/battle_view.gd",
+		"res://game/game.gd",
+	]:
 		var src := FileAccess.get_file_as_string(path)
 		assert_false(src.contains("elapsed * 40"), "%s has no 40 rad/s blink" % path)
 
@@ -504,7 +509,7 @@ func test_every_label_is_at_least_min_size() -> void:
 
 func test_drawn_text_is_at_least_min_size() -> void:
 	for path in [
-		"res://board/board.gd",
+		"res://board/board_view.gd",
 		"res://board/threat_line.gd",
 		"res://battle/battle_view.gd",
 		"res://game/hud_view.gd",

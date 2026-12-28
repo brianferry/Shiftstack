@@ -48,6 +48,15 @@ const RAISE_MULT: float = 10.0
 const GRACE_TIME: float = 2.0
 const POPUP_TIME: float = 1.0
 const GARBAGE_DELAY: float = 1.5
+## Seconds a garbage warning stays calm above the well before it turns red.
+const PENDING_WARN: float = 0.4
+## A clear's last tile is gone this long after the last pop.
+const CLEAR_PAD: float = 0.05
+## A 4+ clear stops the rise STOP_BASE + STOP_PER_TILE s a tile; a chain
+## STOP_PER_CHAIN s a step.
+const STOP_BASE: float = 0.5
+const STOP_PER_TILE: float = 0.1
+const STOP_PER_CHAIN: float = 1.0
 ## Blink rate of matched tiles and clearing garbage. Kept at or under 3 Hz,
 ## the photosensitivity limit (WCAG 2.3.1).
 const FLASH_HZ: float = 2.5
@@ -169,7 +178,7 @@ func _process(delta: float) -> void:
 	if active:
 		if player_controlled:
 			if raise_toggle:
-				if _raise_latched and (_row_occupied(0) or _row_occupied(1)):
+				if _raise_latched and _near_top():
 					_raise_latched = false  # Let go near the top so a latch can't top you out.
 				raise_held = _raise_latched
 			else:
@@ -187,16 +196,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active or not player_controlled:
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
-		var local := make_input_local(event) as InputEventFromWindow
-		var finger: int = event.index
-		var used := _drag_tile != null and finger == _drag_finger
-		if event is InputEventScreenDrag:
-			touch_drag(local.position, finger)
-		elif (event as InputEventScreenTouch).pressed:
-			used = touch_down(local.position, finger)
-		else:
-			touch_up(finger)
-		if used:
+		if _touch_input(make_input_local(event)):
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("cursor_left", true):
@@ -214,76 +214,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		_raise_latched = not _raise_latched
 
 
+## A touch or drag, in board coordinates. True if it belonged to the board
+## (a drag of a tile, or a touch that picked one).
+func _touch_input(local: InputEvent) -> bool:
+	if local is InputEventScreenDrag:
+		var drag := local as InputEventScreenDrag
+		var dragging := _drag_tile != null and drag.index == _drag_finger
+		touch_drag(drag.position, drag.index)
+		return dragging
+	var touch := local as InputEventScreenTouch
+	if touch.pressed:
+		return touch_down(touch.position, touch.index)
+	var held := _drag_tile != null and touch.index == _drag_finger
+	touch_up(touch.index)
+	return held
+
+
 func _draw() -> void:
-	var well := Rect2(0, 0, COLS * CELL, ROWS * CELL)
-	draw_rect(well, WELL_COLOR)
+	BoardView.draw(self)
 
-	for y in ROWS:
-		for x in COLS:
-			var t: Tile = grid[y][x]
-			if t != null and t.garbage == null:
-				_draw_tile(t, _cell_pos(Vector2i(x, y)))
-	for g in garbages:
-		_draw_garbage(g)
-	for x in COLS:
-		_draw_face(
-			_cell_pos(Vector2i(x, ROWS)), PALETTE[incoming[x]].darkened(0.6), incoming[x], 0.25
-		)
 
-	if active:
-		# The idle board in the dual mode keeps a faint cursor where it was left.
-		var cp := _cell_pos(cursor)
-		var r := Rect2(cp - Vector2(3, 3), Vector2(CELL * 2 + 6, CELL + 6))
-		var a := 1.0 if player_controlled else 0.35
-		draw_rect(r, Color(1, 1, 1, a), false, 3.0 if player_controlled else 2.0)
-		draw_line(cp + Vector2(CELL, 6), cp + Vector2(CELL, CELL - 6), Color(1, 1, 1, 0.5 * a), 2.0)
-		if picked() != NO_CELL and player_controlled:
-			# A tapped tile: a ring (a shape, not a color) until its partner is tapped.
-			var pc := _cell_pos(_picked) + Vector2(CELL, CELL) / 2.0
-			draw_arc(pc, CELL * 0.5, 0.0, TAU, 32, Color.BLACK, 6.0)
-			draw_arc(pc, CELL * 0.5, 0.0, TAU, 32, Color.WHITE, 3.0)
-
-	# Clip the incoming row below the well; the top stays open so a high stack shows.
-	draw_rect(Rect2(-8, well.end.y + 3, well.size.x + 16, CELL), BG_COLOR)
-
-	var border := BORDER_COLOR
-	if active and (_row_occupied(0) or _row_occupied(1)):
-		var pulse := (
-			0.5
-			if reduce_flashing
-			else 0.5 + 0.5 * sin(TAU * DANGER_PULSE_HZ * Time.get_ticks_msec() / 1000.0)
-		)
-		border = BORDER_COLOR.lerp(DANGER_COLOR, pulse)
-	draw_rect(well.grow(3), border, false, 3.0)
-
-	# Incoming garbage queue above the well.
-	var px := 0.0
-	for p in pending:
-		var bar := Rect2(px, -26, p["w"] * 8.0, 10)
-		draw_rect(bar, GARBAGE_COLOR.lightened(0.2) if p["t"] > 0.4 else DANGER_COLOR)
-		px += bar.size.x + 6
-
-	var font := ThemeDB.fallback_font
-	if threat.get("active", false) and not dimmed:
-		ThreatLine.draw(
-			self, well, font, threat, reduce_flashing, not (stop_timer > 0.0 and active)
-		)
-	if stop_timer > 0.0 and active:
-		var stop := "STOP %.1f" % stop_timer
-		var at := Vector2(well.size.x - 96, -10)
-		draw_string(font, at, stop, HORIZONTAL_ALIGNMENT_RIGHT, 90, 18, Color(0.4, 0.9, 1))
-	var mid := HORIZONTAL_ALIGNMENT_CENTER
-	for p in _popups:
-		var a: float = clampf(p["t"] / 0.3, 0.0, 1.0)
-		var pos: Vector2 = p["pos"] - Vector2(70, (1.0 - p["t"] / POPUP_TIME) * 40.0)
-		var lines: PackedStringArray = p["text"].split("\n")
-		for i in lines.size():
-			var lp := pos + Vector2(0, i * 24)
-			draw_string_outline(font, lp, lines[i], mid, 140, 22, 6, Color(0, 0, 0, a))
-			draw_string(font, lp, lines[i], mid, 140, 22, Color(1, 0.9, 0.3, a))
-
-	if dimmed:
-		draw_rect(well.grow(3), Color(0, 0, 0, 0.7))
+## Whether the stack reaches the top two rows (a raise latch lets go; the
+## border pulses).
+func _near_top() -> bool:
+	return _row_occupied(0) or _row_occupied(1)
 
 
 # --- Public ----------------------------------------------------------------
@@ -472,9 +426,7 @@ func break_garbage() -> bool:
 			lowest = g
 	if lowest == null:
 		return cancel_pending(1) > 0
-	_set_garbage_state(lowest, State.MATCH, 0.0)
-	lowest.elapsed = 0.0
-	lowest.clear_at = FLASH_TIME + lowest.w * POP_STEP + 0.05
+	_start_garbage_clear(lowest, lowest.w)
 	return true
 
 
@@ -636,7 +588,7 @@ func _detect_matches() -> void:
 		t.chain = false
 		t.elapsed = 0.0
 		t.pop_at = FLASH_TIME + (i + 1) * POP_STEP
-		t.clear_at = FLASH_TIME + size * POP_STEP + 0.05
+		t.clear_at = _clear_time(size)
 
 	# Garbage touching the match starts clearing too.
 	for c in cells:
@@ -646,36 +598,46 @@ func _detect_matches() -> void:
 				continue
 			var t: Tile = grid[n.y][n.x]
 			if t != null and t.garbage != null and t.garbage.state == State.IDLE:
-				var g := t.garbage
-				_set_garbage_state(g, State.MATCH, 0.0)
-				g.elapsed = 0.0
-				g.clear_at = FLASH_TIME + (size + g.w) * POP_STEP + 0.05
+				_start_garbage_clear(t.garbage, size + t.garbage.w)
 
 	var chain := chain_level if is_chain else 1
 	if size >= 4:
-		stop_timer = maxf(stop_timer, 0.5 + 0.1 * size)
+		stop_timer = maxf(stop_timer, STOP_BASE + STOP_PER_TILE * size)
 	if chain >= 2:
-		stop_timer = maxf(stop_timer, 1.0 * chain)
+		stop_timer = maxf(stop_timer, STOP_PER_CHAIN * chain)
 	cleared.emit(
 		{"size": size, "chain": chain, "pos": center / size, "colors": colors, "tiles": tiles}
 	)
 
 
+## When a clear of `n` pops is gone, in seconds from its flash's start.
+func _clear_time(n: int) -> float:
+	return FLASH_TIME + n * POP_STEP + CLEAR_PAD
+
+
+## Garbage slab `g` starts clearing, gone after `pops` pops.
+func _start_garbage_clear(g: Garbage, pops: int) -> void:
+	_set_garbage_state(g, State.MATCH, 0.0)
+	g.elapsed = 0.0
+	g.clear_at = _clear_time(pops)
+
+
 ## Marks runs of 3+ idle same-color tiles along one row or column.
 func _scan_line(start: Vector2i, dir: Vector2i, length: int, matched: Dictionary) -> void:
-	var run: Array[Vector2i] = []
+	var run_start := 0  # Tracked by index: no array per run (it runs every frame).
 	var run_color := -1
 	for i in length + 1:
-		var c := start + dir * i
-		var t: Tile = grid[c.y][c.x] if i < length else null
-		var color := t.color if t != null and t.state == State.IDLE else -1
+		var color := -1
+		if i < length:
+			var t: Tile = grid[start.y + dir.y * i][start.x + dir.x * i]
+			if t != null and t.state == State.IDLE:
+				color = t.color
 		if color >= 0 and color == run_color:
-			run.append(c)
 			continue
-		if run.size() >= 3:
-			for r in run:
-				matched[r] = true
-		run = [c]
+		if i - run_start >= 3:
+			for j in range(run_start, i):
+				matched[start + dir * j] = true
+		run_start = i
 		run_color = color
 
 
@@ -707,8 +669,8 @@ func _rise(delta: float) -> void:
 		stop_timer -= delta
 		return
 	if rise_offset < CELL:
-		var speed := CELL / rise_time * (RAISE_MULT if raise_held else 1.0)
-		rise_offset = minf(rise_offset + speed * delta, CELL)
+		var rate := CELL / rise_time * (RAISE_MULT if raise_held else 1.0)  # Pixels a second.
+		rise_offset = minf(rise_offset + rate * delta, CELL)
 	if rise_offset < CELL:
 		grace_timer = 0.0
 		return
@@ -972,29 +934,3 @@ func _rise_time_for(lv: int) -> float:
 
 func _cell_pos(c: Vector2i) -> Vector2:
 	return Vector2(c.x * CELL, c.y * CELL - rise_offset)
-
-
-func _draw_tile(t: Tile, pos: Vector2) -> void:
-	if t.state == State.SWAP:
-		pos.x += t.swap_from * (t.timer / SWAP_TIME)
-	var color := PALETTE[t.color]
-	if t.state == State.MATCH:
-		if t.elapsed >= t.pop_at:
-			return
-		if t.elapsed < FLASH_TIME:
-			color = color.lerp(Color.WHITE, flash_amount(t.elapsed) * 0.8)
-		else:
-			color = color.darkened(0.35)
-	_draw_face(pos, color, t.color, 1.0)
-
-
-func _draw_garbage(g: Garbage) -> void:
-	var pos := _cell_pos(Vector2i(g.x, g.y))
-	var color := GARBAGE_COLOR
-	if g.state == State.MATCH:
-		color = color.lerp(Color.WHITE, flash_amount(g.elapsed) * 0.7)
-	TileArt.draw_slab(self, Rect2(pos + Vector2(2, 2), Vector2(g.w * CELL - 4, CELL - 4)), color)
-
-
-func _draw_face(pos: Vector2, color: Color, kind: int, glyph_alpha: float) -> void:
-	TileArt.draw_face(self, pos, CELL, color, glyphs[kind], glyph_alpha)

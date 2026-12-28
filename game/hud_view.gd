@@ -42,7 +42,7 @@ static func _text(canvas: Game, label: String) -> String:
 
 ## The last message, its lines joined, and how faded it is (0 once gone).
 static func _message(canvas: Game) -> Array:
-	var alpha := clampf(canvas.message_timer / 0.4, 0.0, 1.0)
+	var alpha := clampf(canvas.message_timer / Game.MESSAGE_FADE, 0.0, 1.0)
 	return [_text(canvas, "Message").split("\n"), alpha]
 
 

@@ -443,8 +443,7 @@ func test_buffs_show_as_words() -> void:
 	assert_eq(says.size(), 1)
 	assert_eq(says[0]["text"], "RAGE ×1")
 	for id: StringName in [&"ward", &"dodge", &"plating", &"rage", &"fortify", &"zeal", &"taunt"]:
-		assert_true(BattleView.BUFF_WORDS.has(id), "%s in the status line" % id)
-		assert_true(CombatPanel.BUFF_WORDS.has(id), "%s in the panel" % id)
+		assert_true(PartyMember.BUFF_WORDS.has(id), "%s in the status line and the panel" % id)
 
 
 # Review F5: buff timers are wall time; at the real game speed a 5 s Haste

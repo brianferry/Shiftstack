@@ -96,30 +96,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if waiting_for_key:
-		if event is InputEventJoypadButton and event.pressed:
+		if event is InputEventJoypadButton and event.is_pressed():
 			get_viewport().set_input_as_handled()
 			_bind_pad((event as InputEventJoypadButton).button_index)
-		elif event is InputEventKey and event.pressed and not event.echo:
+		elif event is InputEventKey and event.is_pressed() and not event.is_echo():
 			get_viewport().set_input_as_handled()
-			var key := event as InputEventKey
-			var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
-			waiting_for_key = false
-			var action: StringName = rows[index]["key"]
-			var holder := Settings.holder_of(code)
-			var key_label := OS.get_keycode_string(code)
-			if code == KEY_ESCAPE:
-				_hint.text = "Rebinding cancelled."
-			elif Settings.rebind(action, code):
-				_hint.text = "Bound to %s." % key_label
-				if holder != &"" and holder != action:
-					_hint.text = (
-						"Bound to %s (moved from %s)." % [key_label, Settings.ACTION_NAMES[holder]]
-					)
-				Sound.play(&"menu_select")
-			else:
-				_hint.text = "%s is reserved for menus." % key_label
-				Sound.play(&"garbage_warn")
-			_refresh()
+			_bind_key(event as InputEventKey)
 		return
 
 	var handled := true
@@ -154,6 +136,32 @@ func _on_device_changed() -> void:
 	_refresh()
 
 
+## The key `key` was pressed while waiting to rebind the selected row. Escape
+## cancels; a menu key is refused.
+func _bind_key(key: InputEventKey) -> void:
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	waiting_for_key = false
+	var action: StringName = rows[index]["key"]
+	var holder := Settings.holder_of(code)
+	var key_label := OS.get_keycode_string(code)
+	if code == KEY_ESCAPE:
+		_hint.text = "Rebinding cancelled."
+	elif Settings.rebind(action, code):
+		_hint.text = _bound_text(key_label, holder, action)
+		Sound.play(&"menu_select")
+	else:
+		_hint.text = "%s is reserved for menus." % key_label
+		Sound.play(&"garbage_warn")
+	_refresh()
+
+
+## "Bound to X.", naming the action it was taken from, if any.
+func _bound_text(label: String, holder: StringName, action: StringName) -> String:
+	if holder != &"" and holder != action:
+		return "Bound to %s (moved from %s)." % [label, Settings.ACTION_NAMES[holder]]
+	return "Bound to %s." % label
+
+
 func _bind_pad(button: JoyButton) -> void:
 	waiting_for_key = false
 	var action: StringName = rows[index]["key"]
@@ -162,9 +170,7 @@ func _bind_pad(button: JoyButton) -> void:
 	if button in Settings.RESERVED_BUTTONS:
 		_hint.text = "Rebinding cancelled."
 	elif Settings.rebind_pad(action, button):
-		_hint.text = "Bound to %s." % label
-		if holder != &"" and holder != action:
-			_hint.text = "Bound to %s (moved from %s)." % [label, Settings.ACTION_NAMES[holder]]
+		_hint.text = _bound_text(label, holder, action)
 		Sound.play(&"menu_select")
 	_refresh()
 

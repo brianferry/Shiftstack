@@ -193,7 +193,7 @@ func _place_cards(portrait: bool) -> void:
 	var per := PORTRAIT_PER_ROW if portrait else n
 	var top := PORTRAIT_CARD_TOP if portrait else CARD_TOP
 	for i in n:
-		var row := i / per
+		var row := floori(float(i) / per)
 		var in_row := mini(per, n - row * per)
 		var x0 := (size.x - (CARD_SIZE.x * in_row + CARD_GAP * (in_row - 1))) / 2.0
 		var col := i % per
@@ -226,7 +226,7 @@ func _make_card(role: StringName) -> Dictionary:
 	var sprite: TextureRect = null
 	var plate: Label = null
 	if d["sprite"] != "":
-		for off in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+		for off: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
 			var o := _sprite_rect(Battle.SPRITES[d["sprite"]], off)
 			o.modulate = OUTLINE_COLOR
 			art.add_child(o)
@@ -264,7 +264,7 @@ func _make_card(role: StringName) -> Dictionary:
 	var s := Classes.stats(role, 1)
 	card["stats"].text = "HP %d  ATK %d  MAG %d" % [s["hp"], s["atk"], s["mag"]]
 	card["trees"].text = "Skills: %s" % " · ".join(d["trees"])
-	for key in ["name", "role", "stats", "trees", "state"]:
+	for key: String in ["name", "role", "stats", "trees", "state"]:
 		text.add_child(card[key])
 	for c: Control in [art, text] + text.get_children() + art.get_children():
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -296,14 +296,14 @@ func _refresh() -> void:
 	if _cards.is_empty():
 		return
 	for i in _cards.size():
-		var role := Classes.ROSTER[i]
+		var card_role := Classes.ROSTER[i]
 		var card := _cards[i]
-		var open := profile.unlocked(role)
+		var unlocked := profile.unlocked(card_role)
 		var selected := i == index
-		var state := state_text(role)
+		var state := state_text(card_role)
 		var name_label: Label = card["name"]
 		name_label.text = (
-			("» " if selected else "") + (Classes.display_name(role) if open else "???")
+			("» " if selected else "") + (Classes.display_name(card_role) if unlocked else "???")
 		)
 		name_label.add_theme_color_override(
 			"font_color", SELECTED_COLOR if selected else NORMAL_COLOR
@@ -312,17 +312,17 @@ func _refresh() -> void:
 		state_label.text = state
 		state_label.add_theme_color_override(
 			"font_color",
-			LOCKED_COLOR if state in ["LOCKED", "Normal Mode only"] else SELECTED_COLOR
+			LOCKED_COLOR if not unlocked or _normal_only(card_role) else SELECTED_COLOR
 		)
-		for key in ["role", "stats", "trees"]:
-			(card[key] as Label).visible = open
+		for key: String in ["role", "stats", "trees"]:
+			(card[key] as Label).visible = unlocked
 		var style: StyleBoxFlat = card["style"]
 		style.border_color = SELECTED_COLOR if selected else DIM_COLOR
 		style.set_border_width_all(4 if selected else 2)
 		if card["sprite"] != null:  # Locked: a black shape with a light outline.
-			(card["sprite"] as TextureRect).modulate = card["tint"] if open else Color.BLACK
+			(card["sprite"] as TextureRect).modulate = card["tint"] if unlocked else Color.BLACK
 			for o: TextureRect in card["outline"]:
-				o.visible = not open
+				o.visible = not unlocked
 	var role := focused()
 	if not profile.unlocked(role):
 		_detail.text = "%s is locked. %s" % ["This class", Profile.unlock_text(role)]

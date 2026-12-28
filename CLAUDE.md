@@ -126,7 +126,9 @@ game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
              hud_view.gd (HudView: the HUD text drawn around the board),
              profile.gd (Profile: unlocks; pure, saved to profile.save),
              saves.gd (Saves: best progress and a run save per mode; pure)
-board/       board.gd: StackBoard, every puzzle rule, plus drawing
+board/       board.gd: StackBoard, every puzzle rule
+             board_view.gd (BoardView: draws the board; reads only)
+             threat_line.gd (ThreatLine: the next hit over the well)
              tile_art.gd (TileArt: tile faces, glyphs, garbage slabs)
              autopilot.gd (Autopilot: the Team skill's matching swaps)
 battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
@@ -155,12 +157,16 @@ autoload/    settings.gd (Settings), sound.gd (Sound)
 assets/      CC0 sprites and audio, each pack with its License.txt
 addons/gut/  GUT 9.7.1 (vendored; don't edit)
 tests/       unit/ integration/ accessibility/ e2e/ slow/ drive/ helpers/
+             golden/ (the state-hash trace tools/golden.sh compares)
 tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
+             quality.sh and quality/ (the quality report and its ratchet),
+             golden.sh (the behavior oracle for refactors),
              build_icons.py (the web app icons),
              build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
 docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md
 export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded)
-.claude/     agents/game-reviewer.md, skills/cycle/SKILL.md
+.claude/     agents/: game-reviewer, quality-auditor, perf-auditor,
+             refactor-reviewer; skills/: cycle, quality
 .github/     workflows/ci.yml: lint, tests and web build on every push; main
              deploys to GitHub Pages (docs/ci.md)
 ```
@@ -174,6 +180,9 @@ export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded
 | `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each), and the Dual campaign as three pairs (10 seeds each). Its tables print only in GUT's own log |
 | `tools/test.sh --all` | everything |
 | `tools/drive.sh [name]` | visual scenarios; screenshots go to `tests/drive/out/` |
+| `tools/quality.sh [--bench]` | the quality report, `build/quality/report.md`: lint, complexity, Godot's analyzer, dead code, purity, duplication, sizes (about 2 min) |
+| `tools/quality.sh --check` | fails if any gated count grows past `tools/quality/baseline.json` (CI); `--write-baseline` lowers it after a cleanup |
+| `tools/golden.sh [ref]` | the working tree must play exactly like `ref` (default `main`): seeded sims, a state-hash trace, every drive passing and the stable drives' screenshots, both trees side by side (about 10 min) |
 | `tools/export_web.sh` | web export to `build/web/`, gzip copies and a size table |
 | `tools/install_godot.sh <dir>` | CI: downloads and checks Godot and the web templates |
 | `tools/import_check.sh` | CI: imports a fresh checkout and fails on any import or script error |
@@ -230,5 +239,7 @@ These are summarized here; the full standard and its sources are in
 3. For visual changes, `tools/drive.sh` screenshots have been looked at.
 4. `CREDITS.md` and the license files are updated for any new asset.
 5. The change went through `/cycle`: adversarial review, then fixes for
-   confirmed findings only. See `docs/workcycle.md`.
+   confirmed findings only. A refactor or optimization goes through
+   `/quality` instead, which must also pass `tools/golden.sh`. See
+   `docs/workcycle.md`.
 6. The user approves any commit. Work on a branch.

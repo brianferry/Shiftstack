@@ -45,9 +45,6 @@ const BOSS_SCALE: float = 8.0
 
 const HEAL_PER_TILE: int = 5
 const EXP_PER_TILE: int = 2
-const FROST_MAX: float = 3.0
-const POISON_MAX: float = 6.0
-const POISON_TICK: float = 0.5
 const WEAKNESS_MULT: int = 2
 ## A heavy (garbage) hit does this much more than a normal one; countering it
 ## is worth it.
@@ -119,6 +116,7 @@ var hero: Hero:
 		party[0].hero = value
 var enemy: Enemy = null
 var stage: int = 1
+var stage_name: String = Campaign.stage_info(1)["name"]  ## The stage's name, set as it begins.
 var foe_index: int = 0
 var phase: Phase = Phase.DONE
 var active: bool = false
@@ -151,8 +149,6 @@ var _walk: float = 0.0
 var _enemy_flash_ready: float = 0.0
 ## True after the last foe falls, until the orbs still in flight have landed.
 var _clearing: bool = false
-## The strip's shake offset this frame, so every transform can include it.
-var _shake_off := Vector2.ZERO
 var _hitstop: float = 0.0
 var _shake: float = 0.0
 var _time: float = 0.0
@@ -219,6 +215,7 @@ func _sx(x: float) -> float:
 
 func _begin(n: int) -> void:
 	stage = n
+	stage_name = Campaign.stage_info(n)["name"]
 	foe_index = 0
 	_orbs.clear()
 	_floats.clear()
@@ -299,7 +296,7 @@ func on_clear(size: int, chain: int, slot: int = 0) -> void:
 	var e := enemy
 	if threat(slot)["counterable"]:
 		if slot != e.target:
-			Kit.taunts(party[slot])  # Countered the hit it taunted: the Taunt is spent.
+			Kit.spend_taunt(party[slot])  # Countered the hit it taunted: the Taunt is spent.
 		e.clock = 0.0
 		e.attacks += 1  # The heavy hit is spent.
 		_advance_target(e)
@@ -424,7 +421,7 @@ func stage_info() -> Dictionary:
 
 
 func foe_count() -> int:
-	return Campaign.STAGES[stage - 1]["foes"].size()
+	return (Campaign.STAGES[stage - 1]["foes"] as Array).size()
 
 
 ## Advances the battle by delta seconds. Called from _process, or by tests.
@@ -512,35 +509,52 @@ func _spawn_enemy() -> void:
 
 ## `delta` is fight time (sped up); `real` is wall time, for the swings.
 func _update_fight(delta: float, real: float) -> void:
+	if not _swing_party(real) or not _tick_poison(delta):
+		return
+	_tick_foe_clock(delta)
+	if enemy.clock >= enemy.every:
+		_foe_attack()
+
+
+## Each member's own attack (or the Mecha's charge), as its timer comes up.
+## False once the foe is down.
+func _swing_party(real: float) -> bool:
 	for i in party.size():
 		var m := party[i]
 		if m.uses_cannon():  # The Mecha makes no swings: its cannon charges.
 			_charge_cannon(i, real)
-			if phase != Phase.FIGHT:
-				return
-			continue
-		m.auto_t -= real
-		if m.auto_t <= 0.0:
-			m.auto_t += m.swing_time()
-			m.lunge = LUNGE_TIME
-			_hit_enemy(Kit.swing_damage(m, enemy, dice), Color.WHITE)
+		else:
+			m.auto_t -= real
+			if m.auto_t <= 0.0:
+				m.auto_t += m.swing_time()
+				m.lunge = LUNGE_TIME
+				_hit_enemy(Kit.swing(m, enemy, dice), Color.WHITE)
 		if phase != Phase.FIGHT:
-			return
+			return false
+	return true
 
+
+## The foe's poison runs down and ticks. False once the foe is down.
+func _tick_poison(delta: float) -> bool:
 	var e := enemy
-	if e.poison > 0.0:
-		e.poison -= delta
-		e.poison_tick -= delta
-		if e.poison_tick <= 0.0:
-			e.poison_tick += POISON_TICK
-			var caster := party[mini(e.poison_slot, party.size() - 1)].hero
-			_hit_enemy(
-				Kit.poison_tick(caster.mag, e.buffs.stacks(&"toxin")), Color("#9be36b"), false
-			)
-			if phase != Phase.FIGHT:
-				return
-		if e.poison <= 0.0:
-			e.buffs.remove(&"toxin")  # Toxin stacks end with the poison.
+	if e.poison <= 0.0:
+		return true
+	e.poison -= delta
+	e.poison_tick -= delta
+	if e.poison_tick <= 0.0:
+		e.poison_tick += Kit.POISON_TICK
+		var caster := party[mini(e.poison_slot, party.size() - 1)].hero
+		_hit_enemy(Kit.poison_tick(caster.mag, e.buffs.stacks(&"toxin")), Color("#9be36b"), false)
+		if phase != Phase.FIGHT:
+			return false
+	if e.poison <= 0.0:
+		e.buffs.remove(&"toxin")  # Toxin stacks end with the poison.
+	return true
+
+
+## A stagger, then a stall, hold the foe's attack clock; else it runs.
+func _tick_foe_clock(delta: float) -> void:
+	var e := enemy
 	if e.stagger > 0.0:
 		e.stagger = maxf(0.0, e.stagger - delta)
 		e.broken = e.broken and e.stagger > 0.0
@@ -548,20 +562,25 @@ func _update_fight(delta: float, real: float) -> void:
 		e.frost -= delta
 	else:
 		e.clock += delta
-	if e.clock >= e.every:
-		e.clock = 0.0
-		var heavy := e.next_is_heavy()
-		var slot := e.target
-		e.attacks += 1
-		_advance_target(e)
-		if party.size() > 1 and Kit.taunts(party[1 - slot]):
-			slot = 1 - slot  # Taunted: the hit (and its garbage) comes here instead.
-			_say("TAUNT!", slot)
-			events.add("TAUNT! the hit came here", {}, 1, 0, slot)
-		_hurt_hero(e.dmg + (floori(e.dmg * HEAVY_EXTRA) if heavy else 0), slot)
-		if heavy and phase == Phase.FIGHT:  # Not if the hit's reflection killed the foe.
-			events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
-			garbage_attack.emit(e.garbage_w, slot)
+
+
+## The foe's attack lands: on its target, or on a partner whose Taunt draws it.
+func _foe_attack() -> void:
+	var e := enemy
+	e.clock = 0.0
+	var heavy := e.next_is_heavy()
+	var slot := aimed_at()
+	var taunted := slot != e.target
+	e.attacks += 1
+	_advance_target(e)
+	if taunted:
+		Kit.spend_taunt(party[slot])
+		_say("TAUNT!", slot)  # The hit (and its garbage) comes here instead.
+		events.add("TAUNT! the hit came here", {}, 1, 0, slot)
+	_hurt_hero(e.dmg + (floori(e.dmg * HEAVY_EXTRA) if heavy else 0), slot)
+	if heavy and phase == Phase.FIGHT:  # Not if the hit's reflection killed the foe.
+		events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
+		garbage_attack.emit(e.garbage_w, slot)
 
 
 ## Passes the foe's turn to the next member after attack number e.attacks.
@@ -605,7 +624,6 @@ func _update_orbs(delta: float) -> void:
 func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int = 0) -> void:
 	var col: Color = StackBoard.PALETTE[kind]
 	var m := party[slot]
-	var h := m.hero
 	match kind:
 		StackBoard.Kind.ATTACK:
 			m.lunge = LUNGE_TIME
@@ -615,11 +633,10 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 				)
 			if chain >= 2 and _enemy_targetable() and not reduce_motion:
 				enemy.knock = maxf(enemy.knock, KNOCKBACK * 0.5)
-			var bolt: bool = Classes.info(h.role)["bolt"]
 			var weak := _weakness(kind)
 			var hits := mult + (1 if Kit.zeal_procs(m, dice) else 0)
 			for i in hits:
-				var amount := (h.mag if bolt else h.atk) * chain * weak
+				var amount := m.strike_stat() * chain * weak
 				events.credit(entry, "dmg", _strike(amount, col, slot))
 			if m.uses_cannon() and _enemy_targetable():  # Only orbs that hit charge it.
 				events.credit(entry, "charge", m.add_charge(m.charge_per_orb(chain)))
@@ -711,12 +728,12 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 			var dmg := roundi(fx["hit"] * _weakness(kind) * spell)
 			events.credit(entry, "dmg", _hit_enemy(dmg, StackBoard.PALETTE[kind]))
 		if fx.has("stall") and _enemy_targetable():
-			enemy.frost = minf(FROST_MAX, enemy.frost + fx["stall"])
+			enemy.frost = minf(Kit.FROST_MAX, enemy.frost + fx["stall"])
 		if fx.has("poison") and _enemy_targetable():
 			if enemy.poison <= 0.0:
-				enemy.poison_tick = POISON_TICK
+				enemy.poison_tick = Kit.POISON_TICK
 			enemy.poison_slot = slot
-			enemy.poison = minf(POISON_MAX, enemy.poison + fx["poison"])
+			enemy.poison = minf(Kit.POISON_MAX, enemy.poison + fx["poison"])
 		if fx.has("charge") and _enemy_targetable():  # Only orbs that hit charge it.
 			events.credit(entry, "charge", party[slot].add_charge(fx["charge"]))
 		if fx.has("break_fill"):

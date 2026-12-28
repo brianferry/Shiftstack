@@ -123,15 +123,15 @@ func _input(event: InputEvent) -> void:
 ## Which kind of device sent `event`, or -1 for events that say nothing
 ## (releases, small stick drift, mouse motion, synthetic actions).
 static func device_of(event: InputEvent) -> int:
-	if event is InputEventKey and event.pressed:
+	if event is InputEventKey and event.is_pressed():
 		return Device.KEYBOARD
-	if event is InputEventJoypadButton and event.pressed:
+	if event is InputEventJoypadButton and event.is_pressed():
 		return Device.PAD
 	if event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5:
 		return Device.PAD
-	if event is InputEventScreenTouch and event.pressed:
+	if event is InputEventScreenTouch and event.is_pressed():
 		return Device.TOUCH
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.is_pressed():
 		return Device.TOUCH
 	return -1
 
@@ -178,7 +178,7 @@ func rebind(action: StringName, keycode: Key) -> bool:
 			left.append(old_primary)
 		_set_keys(holder, left)
 	var keys: Array[Key] = [keycode]
-	for k in own.slice(1):
+	for k: Key in own.slice(1):
 		if k != keycode:
 			keys.append(k)
 	_set_keys(action, keys)
@@ -239,7 +239,7 @@ func moves_prompt(vertical: bool = false) -> String:
 static func is_tap(event: InputEvent) -> bool:
 	return (
 		event is InputEventMouseButton
-		and event.pressed
+		and event.is_pressed()
 		and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
 	)
 
@@ -285,7 +285,7 @@ func rebind_pad(action: StringName, button: JoyButton) -> bool:
 			left.append(old_primary as JoyButton)
 		_set_pad(holder, left)
 	var buttons: Array[JoyButton] = [button]
-	for b in own.slice(1):
+	for b: JoyButton in own.slice(1):
 		if b != button:
 			buttons.append(b)
 	_set_pad(action, buttons)
@@ -408,7 +408,7 @@ func _valid_buttons(raw: Variant, used: Array[JoyButton]) -> Array[JoyButton]:
 	for value: Variant in raw:
 		if typeof(value) != TYPE_INT or value < 0 or value >= JOY_BUTTON_SDL_MAX:
 			continue
-		var b := value as JoyButton
+		var b := int(value) as JoyButton
 		if b in RESERVED_BUTTONS or b in used or b in buttons:
 			continue
 		buttons.append(b)
@@ -442,7 +442,7 @@ func _valid_keys(raw: Variant, used: Array[Key]) -> Array[Key]:
 	for value: Variant in raw:
 		if typeof(value) != TYPE_INT:
 			continue
-		var k := value as Key
+		var k := int(value) as Key
 		if k == KEY_NONE or k in RESERVED_KEYS or k in used or k in keys:
 			continue
 		keys.append(k)

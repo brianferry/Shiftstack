@@ -4,8 +4,8 @@ extends Control
 ## away for long: the hero (HP, EXP, stats), the hero's buffs with what they
 ## do now and their timers, the foe (HP, the next attack in words, the Break
 ## gauge, its status) and a feed of what the last clears did. Every state is
-## written out, never shown by color alone. The game pushes `hero`, `battle`
-## and `fighting` down; this only draws.
+## written out, never shown by color alone. The game pushes `hero`, `battle`,
+## `fighting` and `easy` down; this only draws.
 
 const MIN_TEXT_SIZE: int = 14
 const PAD: float = 16.0
@@ -34,20 +34,6 @@ const COLORS: Dictionary = {
 }
 ## Feed rows from newest to oldest: older ones step down, all still readable.
 const FEED_COLORS: Array[String] = ["text", "panel", "dim", "dim"]
-
-## What a buff does now at `n` stacks, after its name.
-const BUFF_WORDS: Dictionary = {
-	&"ward": "%s %d",
-	&"dodge": "EVADE %d%%",
-	&"plating": "PLATING ×%d",
-	&"rage": "RAGE ×%d",
-	&"fortify": "FORTIFY ×%d",
-	&"zeal": "ZEAL",
-	&"taunt": "TAUNT",
-	&"echo": "ECHO ×%d",
-	&"haste": "HASTE ×%d",
-	&"lock": "LOCK ×%d",
-}
 
 var hero: Hero
 var battle: Battle
@@ -97,10 +83,7 @@ static func header_note(h: Hero, is_easy: bool, room: float) -> String:
 ## Buff `id`'s name with its count ("RAGE ×2", "SHIELD 12"; Zeal and Taunt
 ## have none), for member `m`: a ward takes the class's word.
 static func buff_name(id: StringName, n: int, m: PartyMember) -> String:
-	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
-	if id == &"ward":  # The Knight's Shield or the Healer's Bubble, in HP.
-		return head % [Classes.tile_word(m.hero.role, StackBoard.Kind.DEFENSE).to_upper(), n]
-	return head % n if head.contains("%d") else head
+	return PartyMember.buff_label(id, n, m.hero.role)
 
 
 ## What buff `id` at `n` stacks does right now, for member `m`.
@@ -192,7 +175,7 @@ func _draw_hero(y: float) -> void:
 		var key := "level" if hero.skill_points > 0 else "dim"
 		_text_right(Vector2(size.x - PAD, y + 20), note, 15, key)
 	_text(Vector2(PAD, y + 50), "HP  %d / %d" % [hero.hp, hero.max_hp], 17, "text")
-	var low := hero.hp <= hero.max_hp * 0.3
+	var low := hero.is_low()
 	_bar(
 		Vector2(PAD, y + 56),
 		w,
@@ -223,20 +206,14 @@ func _draw_buffs(m: PartyMember, y: float) -> void:
 		rows -= 1
 	var ids := m.buffs.ids()
 	if not ids.is_empty():
-		for id in ids.slice(0, rows):
+		for id: StringName in ids.slice(0, rows):
 			var n := m.buffs.stacks(id)
 			_text(Vector2(PAD, row + 16), _fit(buff_text(id, n, m), 16, w - 48), 16, "buff")
 			_text_right(Vector2(size.x - PAD, row + 16), "%.1f s" % m.buffs.left(id), 15, "panel")
 			_bar(Vector2(PAD, row + 20), w, m.buffs.fraction(id), COLORS["buff"], 3.0)
 			row += ROW_H + 4
 		return
-	var hints := PackedStringArray()
-	for id: StringName in Skills.SKILLS:
-		if m.hero.has_skill(id):
-			hints.append(Skills.SKILLS[id]["hint"])
-	if hints.is_empty():
-		hints.append("A skill point comes every %d levels" % Hero.LEVELS_PER_POINT)
-	for h in hints.slice(0, rows):
+	for h in skill_hints(m.hero).slice(0, rows):
 		_text(Vector2(PAD, row + 16), _fit(h, 15, w), 15, "dim")
 		row += ROW_H + 4
 
@@ -249,16 +226,9 @@ func _draw_foe(e: Enemy, y: float) -> void:
 	_bar(Vector2(PAD, y + 52), w, float(e.hp) / e.max_hp, Battle.HP_LOW)
 
 	var t := battle.threat()
-	var key := "panel"
-	var fill: Color = COLORS["buff"]
-	if t["staggered"] or t["frozen"]:
-		key = "calm"
-		fill = COLORS["calm"]
-	elif t["counterable"]:
-		key = "buff"
-	elif t["heavy"]:
-		key = "heavy"
-		fill = COLORS["heavy"]
+	var style := threat_style(t)
+	var key: String = style[0]
+	var fill: Color = style[1]
 	_text(Vector2(PAD, y + 88), _fit(attack_text(t, e, battle.speed), 16, w), 16, key)
 	_bar(Vector2(PAD, y + 94), w, t["frac"], fill, 8.0)
 
@@ -268,6 +238,41 @@ func _draw_foe(e: Enemy, y: float) -> void:
 	var status := status_text(e, battle.speed)
 	if status != "":
 		_text(Vector2(PAD, y + 152), _fit(status, 15, w), 15, "poison")
+
+
+## A threat's text color key and bar fill: calm while the foe is staggered
+## or frozen, bright when a counter is open, red for a heavy hit.
+static func threat_style(t: Dictionary) -> Array:
+	if t["staggered"] or t["frozen"]:
+		return ["calm", COLORS["calm"]]
+	if t["counterable"]:
+		return ["buff", COLORS["buff"]]
+	if t["heavy"]:
+		return ["heavy", COLORS["heavy"]]
+	return ["panel", COLORS["buff"]]
+
+
+## How to set off hero `h`'s learned skills, one hint each; with none, when a
+## skill point comes.
+static func skill_hints(h: Hero) -> PackedStringArray:
+	var hints := PackedStringArray()
+	for id: StringName in Skills.SKILLS:
+		if h.has_skill(id):
+			hints.append(Skills.SKILLS[id]["hint"])
+	if hints.is_empty():
+		hints.append("A skill point comes every %d levels" % Hero.LEVELS_PER_POINT)
+	return hints
+
+
+## A feed row's tiles, {kind: count}, as icons (in `role`'s symbols) with
+## counts, from `x` on text baseline `base`. Returns the x after them.
+func _draw_kinds(kinds: Dictionary, x: float, base: float, key: String, role: StringName) -> float:
+	for kind: int in kinds:
+		_icon(kind, Vector2(x + ICON / 2, base - 6), role)
+		var count := "×%d" % kinds[kind]
+		_text(Vector2(x + ICON + 3, base), count, 15, key)
+		x += ICON + 6 + _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	return x
 
 
 ## The Break gauge as countable ticks: filled ones are solid, empty outlined.
@@ -298,14 +303,10 @@ func _draw_feed(y: float) -> void:
 		if e["text"] != "":
 			_text(Vector2(x, row + 16), e["text"], 15, key)
 			x += _font.get_string_size(e["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8
-		for kind: int in e["kinds"]:
-			_icon(kind, Vector2(x + ICON / 2, row + 10), hero.role if hero != null else &"")
-			var count := "×%d" % e["kinds"][kind]
-			_text(Vector2(x + ICON + 3, row + 16), count, 15, key)
-			x += ICON + 6 + _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		x = _draw_kinds(e["kinds"], x, row + 16, key, hero.role if hero != null else &"")
 		var said := CombatFeed.describe(e)
 		if said != "":
-			var lead := ": " if not e["kinds"].is_empty() else ""
+			var lead := ": " if not (e["kinds"] as Dictionary).is_empty() else ""
 			_text(Vector2(x, row + 16), _fit(lead + said, 15, PAD + w - x), 15, key)
 
 

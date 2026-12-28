@@ -72,19 +72,20 @@ static func load_run(path: String, mode: String) -> Dictionary:
 	var data: Variant = f.get_var() if f != null else null
 	if not data is Dictionary or not _readable(data, mode):
 		return {}
-	var at: Variant = data.get("stage")
-	var pts: Variant = data.get("score")
-	var list: Variant = data.get("heroes")
+	var save: Dictionary = data
+	var at: Variant = save.get("stage")
+	var pts: Variant = save.get("score")
+	var list: Variant = save.get("heroes")
 	if typeof(at) != TYPE_INT or typeof(pts) != TYPE_INT or not list is Array:
 		return {}
-	if at < 1 or at > Campaign.stage_count() or list.size() != PARTY_SIZE[mode]:
+	if at < 1 or at > Campaign.stage_count() or (list as Array).size() != PARTY_SIZE[mode]:
 		return {}
 	var heroes: Array[Hero] = []
 	for d: Variant in list:
 		if not d is Dictionary:
 			return {}
 		heroes.append(Hero.from_dict(d))
-	var tree: bool = data.get("tree", false) is bool and data.get("tree", false)
+	var tree: bool = save.get("tree", false) is bool and save.get("tree", false)
 	return {"stage": at, "score": maxi(0, pts), "heroes": heroes, "tree": tree}
 
 

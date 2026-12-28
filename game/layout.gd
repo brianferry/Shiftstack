@@ -118,8 +118,10 @@ static func apply(g: Game) -> void:
 	var tip: Control = g.get_node("HUD/MenuTip")
 	place(tip, MENU_TIP[p])
 	place(tip.get_node("Text"), Rect2(Vector2(40, 0), MENU_TIP[p].size - Vector2(80, 0)))
-	for overlay: Control in [g.options_menu, g.skill_tree, g.class_select, g.pause_menu]:
-		overlay.set_portrait(p)
+	g.options_menu.set_portrait(p)
+	g.skill_tree.set_portrait(p)
+	g.class_select.set_portrait(p)
+	g.pause_menu.set_portrait(p)
 	center_pause(g.pause_menu, p)
 	g.main_menu.set_portrait(p)
 

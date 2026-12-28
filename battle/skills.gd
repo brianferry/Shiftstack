@@ -8,6 +8,7 @@ extends RefCounted
 ## trigger on any match of their tile (BIG_CLEAR), so the player can aim for
 ## them; Break and Counter still need a chain or a 4+ clear.
 
+const NO_POINTS: String = "No skill points"  ## locked_reason when only a point is missing.
 const TIERS: int = 2
 ## A skill's trigger: at least this many tiles of one kind in one clear, so
 ## any match of that tile.
@@ -380,7 +381,8 @@ static func belongs(role: StringName, id: Variant) -> bool:
 
 ## The most stacks skill `id`'s buff holds.
 static func cap(id: StringName) -> int:
-	return SKILLS.get(id, {}).get("cap", MAX_STACKS)
+	var skill: Dictionary = SKILLS.get(id, {})
+	return skill.get("cap", MAX_STACKS)
 
 
 static func can_learn(hero: Hero, id: StringName) -> bool:
@@ -399,7 +401,7 @@ static func locked_reason(hero: Hero, id: StringName) -> String:
 	if pre != &"" and not hero.has_skill(pre):
 		return "Learn %s first" % SKILLS[pre]["name"]
 	if hero.skill_points <= 0:
-		return "No skill points"
+		return NO_POINTS
 	return ""
 
 

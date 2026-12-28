@@ -110,8 +110,8 @@ static func from_dict(d: Dictionary) -> Profile:
 	if by_class is Dictionary:
 		for r: Variant in by_class:
 			var n: Variant = by_class[r]
-			var playable := typeof(r) in [TYPE_STRING, TYPE_STRING_NAME]
-			if playable and Classes.is_playable(StringName(r)) and typeof(n) == TYPE_INT:
+			var is_name := typeof(r) in [TYPE_STRING, TYPE_STRING_NAME]
+			if is_name and Classes.is_playable(StringName(r)) and typeof(n) == TYPE_INT:
 				p.wins_by_class[StringName(r)] = maxi(0, n)
 	return p
 

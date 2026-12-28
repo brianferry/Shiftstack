@@ -46,6 +46,44 @@ reviewer is `.claude/agents/game-reviewer.md`.
 - **Fixing only confirmed findings keeps changes small and reviewable.**
 - **The reproducing tests become permanent regression tests.**
 
+## Quality passes: refactors that must not change behavior
+
+`/quality [scope]` (`.claude/skills/quality/SKILL.md`) is the same loop for
+cleanups and optimizations, with a different proof:
+
+```
+ gather ──► audit ──► triage ──► fix in batches ──► golden + tests ──► adversary ──► report
+ (tools)   (2 agents)  (dev)       (dev)             (each batch)      (reviewer)    (dev)
+```
+
+1. **Gather.** `tools/quality.sh --bench` writes `build/quality/report.md`:
+   - lint, and a stricter lint for smells
+   - gdradon complexity
+   - Godot's analyzer warnings
+   - dead code (`tools/quality/dead_code.py`)
+   - purity of the pure files (`purity.py`)
+   - duplication (`dupes.py`)
+   - file sizes
+   - a frame-part benchmark (`test_bench.gd`)
+2. **Audit.** `quality-auditor` and `perf-auditor` (`.claude/agents/`) read
+   it, check each item in the code, and rank behavior-neutral fixes. The perf
+   auditor reports measured wins only.
+3. **Fix in batches,** each one checked by `tools/golden.sh <base>`. It copies
+   the base commit and the working tree to `/tmp` and replays:
+   - a per-stage hash of board and battle state for every class
+     (`tests/golden/`)
+   - the seeded balance sims
+
+   It also runs every drive scenario, and pixel-diffs the ones that repeat
+   exactly (`tools/quality/golden_stable.txt`; the rest run in real time).
+   Anything different fails the batch.
+4. **Adversary.** `refactor-reviewer` tries to prove behavior changed. It
+   runs the oracle itself, writes old-against-new characterization tests for
+   every touched function, and hunts for changes in RNG order, effect order,
+   rounding and save format.
+5. **Close.** `tools/quality.sh --write-baseline` lowers the counts that CI
+   holds the code to. Committing still needs the user's approval.
+
 ## Local gate
 
 The pre-commit hook (`.githooks/pre-commit`) runs `tools/test.sh --fast`

@@ -7,7 +7,7 @@ fourth deploys the game once they all pass.
 | Job | What it runs | Time |
 |---|---|---|
 | Lint and format | `gdlint` and `gdformat --check` (gdtoolkit 4.8.0) | under 1 min |
-| Tests | `tools/import_check.sh`, `tools/test.sh`, `tools/test.sh --slow`, `tools/smoke.sh` | about 2 min |
+| Tests | `tools/import_check.sh`, `tools/quality.sh --check`, `tools/test.sh`, `tools/test.sh --slow`, `tools/smoke.sh` | about 4 min |
 | Web build | `tools/export_web.sh`, then uploads `build/web` (and, on `main`, the site for Pages) | about 1 min |
 | Deploy to GitHub Pages | `main` only, after the other three pass: publishes the build | under 1 min |
 
@@ -15,6 +15,18 @@ The web build is kept as an artifact named `shiftstack-web-<commit>` for 14
 days. Download it from the run's page, unzip it, and serve it with
 `python3 tools/serve_web.py` (the folder must be `build/web`). The run's
 summary shows the size table.
+
+## The quality ratchet
+
+`tools/quality.sh --check` runs lint, complexity (gdradon), Godot's own
+analyzer warnings (through the editor's language server, on a temporary copy
+with every warning turned on), dead code, purity, duplication and file sizes,
+and fails only if a gated count grows past `tools/quality/baseline.json`.
+Counts may go down; after a cleanup, `tools/quality.sh --write-baseline`
+stores the lower numbers. The full report is `build/quality/report.md`. The
+`/quality` skill and `docs/workcycle.md` describe the refactor workflow that
+uses it, with `tools/golden.sh` as the proof that behavior didn't change
+(local only: it replays the slow sims twice).
 
 ## Godot in CI
 

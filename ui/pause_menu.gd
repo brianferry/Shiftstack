@@ -154,7 +154,7 @@ func _note_text() -> String:
 	var touch := Settings.last_device == Settings.Device.TOUCH
 	if confirming != &"":
 		var cost := "%s restarts %s." % [ASKS[confirming][1], restart_at]
-		var word: String = LABELS[confirming].split(" ")[0]
+		var word: String = (LABELS[confirming] as String).split(" ")[0]
 		var again := "Tap %s again to confirm." % word
 		if not touch:
 			again = (

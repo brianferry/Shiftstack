@@ -34,7 +34,7 @@ jobs:
       - name: Install gdtoolkit
         run: pip install "gdtoolkit==4.8.0"
       - name: gdlint
-        run: gdlint board battle game ui autoload tests tools/build_theme.gd
+        run: gdlint board battle game ui autoload tests tools/build_theme.gd tools/quality/test_bench.gd
       - name: gdformat --check
         run: gdformat --check board battle game ui autoload tests
 
@@ -55,6 +55,13 @@ jobs:
           echo "GODOT=$HOME/godot-ci/godot" >> "$GITHUB_ENV"
       - name: Import and check scripts and assets
         run: tools/import_check.sh
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install gdtoolkit (lint and complexity for the quality ratchet)
+        run: pip install "gdtoolkit==4.8.0"
+      - name: Code quality ratchet (no new dead code, warnings, impurity or complexity)
+        run: tools/quality.sh --check
       - name: Unit, integration, accessibility and e2e
         run: tools/test.sh
       - name: Balance simulation (the bot plays the campaign)

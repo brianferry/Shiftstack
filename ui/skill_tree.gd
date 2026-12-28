@@ -230,7 +230,7 @@ func _make_cell(b: int, id: StringName) -> Control:
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP  # The whole cell is one tap target.
 	for c: Control in [icon, text, name_label, state_label]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cells[b].append({"name": name_label, "state": state_label, "icon": icon})
+	(_cells[b] as Array).append({"name": name_label, "state": state_label, "icon": icon})
 	return cell
 
 
@@ -259,7 +259,7 @@ func state_text(id: StringName) -> String:
 	var reason := Skills.locked_reason(hero, id)
 	if reason.is_empty():
 		return "Available"
-	if reason == "No skill points":
+	if reason == Skills.NO_POINTS:
 		return "Needs a skill point"
 	return "Locked: %s" % reason
 
@@ -272,17 +272,17 @@ func _refresh() -> void:
 		_title.text = "%s:  %s" % [board_name.to_upper(), _title.text]
 	for b in _branches.size():
 		for t in range(1, Skills.TIERS + 1):
-			var id := skill_at(b, t)
+			var cell_id := skill_at(b, t)
 			var cell: Dictionary = _cells[b][t - 1]
 			var is_selected: bool = b == branch and t == tier
-			var state := state_text(id)
+			var state := state_text(cell_id)
 			(cell["name"] as Label).text = (
-				("» " if is_selected else "   ") + String(Skills.SKILLS[id]["name"])
+				("» " if is_selected else "   ") + String(Skills.SKILLS[cell_id]["name"])
 			)
 			(cell["state"] as Label).text = "   " + state
 			var name_color := NORMAL_COLOR
 			var state_color := DIM_COLOR
-			if hero.has_skill(id):
+			if hero.has_skill(cell_id):
 				name_color = LEARNED_COLOR
 				state_color = LEARNED_COLOR
 			if is_selected:
@@ -290,7 +290,9 @@ func _refresh() -> void:
 			(cell["name"] as Label).add_theme_color_override("font_color", name_color)
 			(cell["state"] as Label).add_theme_color_override("font_color", state_color)
 			(cell["icon"] as TextureRect).modulate = (
-				Color.WHITE if hero.has_skill(id) or state == "Available" else Color(1, 1, 1, 0.45)
+				Color.WHITE
+				if hero.has_skill(cell_id) or Skills.locked_reason(hero, cell_id).is_empty()
+				else Color(1, 1, 1, 0.45)
 			)
 	var id := selected()
 	var on_continue := id == &""

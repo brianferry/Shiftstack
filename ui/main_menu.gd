@@ -109,6 +109,23 @@ func button(id: StringName) -> Button:
 	return buttons[LABELS.keys().find(id)]
 
 
+## A row's tip; a locked Dual Mode's says how to unlock it.
+static func tip(id: StringName, dual_unlocked: bool) -> String:
+	if id == &"dual" and not dual_unlocked:
+		return "Locked: %s" % Profile.dual_unlock_text()
+	return TIPS[id]
+
+
+## The row text while it asks before replacing a saved run, in the last
+## device's prompts.
+static func confirm_text() -> String:
+	if Settings.last_device == Settings.Device.TOUCH:
+		return "Replace saved run?  Tap again"
+	return (
+		"Replace saved run?  %s yes   %s no" % [Settings.prompt(&"swap"), Settings.prompt(&"back")]
+	)
+
+
 ## "Continue Normal  (Knight, stage 3)" or "Continue Dual  (Knight + Mage,
 ## stage 2)", for a saved run {stage, heroes}.
 static func continue_text(id: StringName, run: Dictionary) -> String:

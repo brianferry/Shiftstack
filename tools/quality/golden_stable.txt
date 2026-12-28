@@ -1,0 +1,10 @@
+# Drive scenarios whose screenshots repeat pixel for pixel between two runs of
+# the same commit (checked 2026-12-27: two full tools/drive.sh runs). Only
+# these are pixel-diffed by tools/golden.sh. The others run in real time (the
+# stack's rise and the floats depend on frame timing), so for them golden.sh
+# only requires the scenario's own checks to pass; tests/golden's state hash
+# is the bit-exact proof for gameplay. Recheck before adding a name here.
+buffs
+menu_locked
+menu_options
+reduce_flashing

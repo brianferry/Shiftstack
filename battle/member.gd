@@ -7,6 +7,21 @@ extends RefCounted
 
 const HERO_X: float = 230.0
 
+## A buff's name and count as the strip and the panels show it, by id: a
+## ward is the class's own word (SHIELD or BUBBLE) and its HP.
+const BUFF_WORDS: Dictionary = {
+	&"ward": "%s %d",
+	&"dodge": "EVADE %d%%",
+	&"plating": "PLATING ×%d",
+	&"rage": "RAGE ×%d",
+	&"fortify": "FORTIFY ×%d",
+	&"zeal": "ZEAL",
+	&"taunt": "TAUNT",
+	&"echo": "ECHO ×%d",
+	&"haste": "HASTE ×%d",
+	&"lock": "LOCK ×%d",
+}
+
 var hero: Hero
 var x: float = HERO_X
 var facing: float = 1.0  ## 1 faces right (toward a foe there), -1 left.
@@ -71,6 +86,21 @@ func swing_time() -> float:
 	var base: float = Classes.info(hero.role)["swing"]
 	var haste := 1.0 + Skills.HASTE_PER_STACK * buffs.stacks(&"haste")
 	return base / (haste * (1.0 + Skills.RAGE_PER_STACK * buffs.stacks(&"rage")))
+
+
+## Buff `id` at `n` stacks in words, for a member of class `role`: "RAGE ×3",
+## "SHIELD 12", "EVADE 30%", "ZEAL". An id with no words reads "ID n".
+static func buff_label(id: StringName, n: int, role: StringName) -> String:
+	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
+	if id == &"ward":
+		return head % [Classes.tile_word(role, StackBoard.Kind.DEFENSE).to_upper(), n]
+	return head % n if head.contains("%d") else head
+
+
+## The stat this member's strikes and swings hit with: MAG for a class that
+## casts bolts (the Mage), else ATK.
+func strike_stat() -> int:
+	return hero.mag if Classes.info(hero.role)["bolt"] else hero.atk
 
 
 ## Multiplier on spells against `foe_buffs` (the foe's), from Echo and Chill.

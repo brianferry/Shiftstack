@@ -8,34 +8,23 @@ const MIN_TEXT_SIZE: int = 14  ## No drawn text is smaller.
 const CARD_TEXT_SIZE: int = 16
 const SMALL_TEXT_SIZE: int = 14
 const BUFF_COLOR := Color("#ffe066")
-## Buff id -> its word in the member's status line. A ward shows its HP.
-const BUFF_WORDS: Dictionary = {
-	&"ward": "",  # The class's own word: SHIELD or BUBBLE.
-	&"dodge": "EVADE",
-	&"plating": "PLATING",
-	&"rage": "RAGE",
-	&"fortify": "FORTIFY",
-	&"zeal": "ZEAL",
-	&"taunt": "TAUNT",
-	&"echo": "ECHO",
-	&"haste": "HASTE",
-	&"lock": "LOCK",
-}
-## Buffs shown by their amount ("SHIELD 12", "EVADE 30%"), or with no count.
-const AMOUNT_BUFFS: Array[StringName] = [&"ward", &"dodge"]
-const SINGLE_BUFFS: Array[StringName] = [&"zeal", &"taunt"]
 ## The Mecha's charge ring: steady, its size and opacity following Charge.
 const CHARGE_COLOR := Color("#9fd8ff")
+
+
+## How far the strip is shaken this frame: sideways only, so the strip never
+## covers the board.
+static func shake_offset(canvas: Battle) -> Vector2:
+	if canvas._shake > 0.0:
+		return Vector2(sin(canvas._time * 70.0 + 1.3) * canvas._shake, 0.0)
+	return Vector2.ZERO
 
 
 static func draw(canvas: Battle) -> void:
 	var info := canvas.stage_info()
 	var ground_y := Battle.GROUND_Y
 	canvas.draw_rect(Rect2(0, 0, canvas.width, Battle.HEIGHT), info["sky"])
-	canvas._shake_off = Vector2.ZERO
-	if canvas._shake > 0.0:  # Sideways only, so the strip never covers the board.
-		canvas._shake_off = Vector2(sin(canvas._time * 70.0 + 1.3) * canvas._shake, 0.0)
-	canvas.draw_set_transform(canvas._shake_off)
+	canvas.draw_set_transform(shake_offset(canvas))
 	# Far hills scroll slowly, ground details scroll with the walk.
 	var hill: Color = info["hill"]
 	var off := fmod(canvas._walk * 0.3, 240.0)
@@ -89,7 +78,7 @@ static func _draw_effects(canvas: Battle) -> void:
 			continue
 		var c: Color = StackBoard.PALETTE[o["kind"]]
 		var grow := 2.0 * mini(o["chain"] - 1, 4)  # Chains send bigger orbs.
-		for back in [0.12, 0.06]:  # A short trail.
+		for back: float in [0.12, 0.06]:  # A short trail.
 			var tp := canvas._orb_point(o, maxf(0.0, o["t"] - back))
 			canvas.draw_circle(tp, 6 + grow * 0.5, Color(c, 0.25))
 		var p := canvas._orb_point(o, o["t"])
@@ -101,7 +90,9 @@ static func _draw_effects(canvas: Battle) -> void:
 	for f in canvas._floats:
 		var a: float = clampf(f["t"] / 0.3, 0.0, 1.0)
 		var size: int = maxi(Battle.FLOAT_MIN_SIZE, f.get("size", Battle.FLOAT_SIZE))
-		var w := ThemeDB.fallback_font.get_string_size(f["text"], 0, -1, size).x
+		var w := (
+			ThemeDB.fallback_font.get_string_size(f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		)
 		var pos: Vector2 = float_pos(f) - Vector2(w / 2.0, 0)  # Centred, never clipped.
 		var col: Color = f["color"]
 		text(canvas, pos, f["text"], size, Color(col, a), 6, Color(0, 0, 0, a))
@@ -122,7 +113,9 @@ static func _draw_member(canvas: Battle, m: PartyMember) -> void:
 
 	_draw_shadow(canvas, Vector2(m.x, ground_y), 26.0, 1.0)
 	# Drawn in the member's own frame: x = 0 under its feet, +x toward the foe.
-	var frame := Transform2D(0.0, Vector2(m.facing, 1.0), 0.0, canvas._shake_off + Vector2(m.x, 0))
+	var frame := Transform2D(
+		0.0, Vector2(m.facing, 1.0), 0.0, shake_offset(canvas) + Vector2(m.x, 0)
+	)
 	canvas.draw_set_transform_matrix(frame)
 	var base := Vector2(lunge, ground_y)
 	var size := Vector2(16, 16) * Battle.SPRITE_SCALE
@@ -140,11 +133,11 @@ static func _draw_member(canvas: Battle, m: PartyMember) -> void:
 		var s := Battle.SWORD_SCALE
 		canvas.draw_set_transform_matrix(frame * Transform2D(angle, Vector2(s, s), 0.0, hand))
 		canvas.draw_texture(Battle.SPRITES[m.weapon], Vector2(-8, -13), tint)
-	canvas.draw_set_transform(canvas._shake_off)
+	canvas.draw_set_transform(shake_offset(canvas))
 
 	var h := m.hero
 	var bar := Vector2(m.x - 40, ground_y - 118)
-	var hp_color := Battle.HP_GOOD if h.hp > h.max_hp * 0.3 else Battle.HP_LOW
+	var hp_color := Battle.HP_LOW if h.is_low() else Battle.HP_GOOD
 	_draw_bar(canvas, bar, 80, float(h.hp) / h.max_hp, hp_color)
 	if shows_label(canvas, canvas.party.find(m)):
 		text(canvas, bar + Vector2(0, -6), m.label, CARD_TEXT_SIZE, Color.WHITE, 5, Color.BLACK, 80)
@@ -161,18 +154,9 @@ static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 	var words: Array[String] = []
 	var ids: Array[StringName] = []
 	for id in m.buffs.ids():
-		if not BUFF_WORDS.has(id):
+		if not PartyMember.BUFF_WORDS.has(id):  # Only buffs with words show here.
 			continue
-		var n := m.buffs.stacks(id)
-		var w: String = BUFF_WORDS[id]
-		if id == &"ward":
-			w = Classes.tile_word(m.hero.role, StackBoard.Kind.DEFENSE).to_upper()
-		if id in SINGLE_BUFFS:
-			words.append(w)
-		elif id == &"dodge":
-			words.append("%s %d%%" % [w, n])
-		else:
-			words.append("%s %d" % [w, n] if id in AMOUNT_BUFFS else "%s ×%d" % [w, n])
+		words.append(PartyMember.buff_label(id, m.buffs.stacks(id), m.hero.role))
 		ids.append(id)
 	if words.is_empty():
 		return

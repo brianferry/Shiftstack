@@ -162,7 +162,7 @@ func test_rage_makes_strikes_and_swings_harder_per_stack() -> void:
 	m.buffs.add(&"rage", Skills.RAGE_CAP, 10.0, 2)
 	assert_almost_eq(Kit.rage_mult(m), 1.0 + 2 * Skills.RAGE_DAMAGE_PER_STACK, 0.001)
 	var foe := Enemy.new()
-	assert_eq(Kit.swing_damage(m, foe), roundi(m.hero.atk * Kit.rage_mult(m)))
+	assert_eq(Kit.swing(m, foe), roundi(m.hero.atk * Kit.rage_mult(m)))
 
 
 func test_cleave_crits_only_while_enraged() -> void:
@@ -207,10 +207,10 @@ func test_tower_restarts_fortify_on_a_heal() -> void:
 
 func test_taunt_is_set_by_a_shield_match_and_spent_once() -> void:
 	var m := member(Classes.KNIGHT, [&"taunt"])
-	assert_false(Kit.taunts(m))
+	assert_false(Kit.spend_taunt(m))
 	assert_has(says(Kit.on_clear(m, {KIND.DEFENSE: 3}, 1, foe())), "TAUNT")
-	assert_true(Kit.taunts(m))
-	assert_false(Kit.taunts(m), "spent")
+	assert_true(Kit.spend_taunt(m))
+	assert_false(Kit.spend_taunt(m), "spent")
 
 
 func test_no_foe_still_stacks_self_buffs() -> void:
@@ -332,12 +332,12 @@ func test_haste_speeds_up_swings() -> void:
 func test_ambush_doubles_swings_on_an_opening() -> void:
 	var m := member(Classes.ROGUE, [&"haste", &"ambush"])
 	var e := foe()
-	assert_eq(Kit.swing_damage(m, e), m.hero.atk)
+	assert_eq(Kit.swing(m, e), m.hero.atk)
 	e.frost = 1.0
-	assert_eq(Kit.swing_damage(m, e), m.hero.atk * 2, "stalled")
+	assert_eq(Kit.swing(m, e), m.hero.atk * 2, "stalled")
 	e.frost = 0.0
 	e.stagger = 1.0
-	assert_eq(Kit.swing_damage(m, e), m.hero.atk * 2, "staggered")
+	assert_eq(Kit.swing(m, e), m.hero.atk * 2, "staggered")
 
 
 func test_ambush_every_third_swing_at_three_haste() -> void:
@@ -346,7 +346,7 @@ func test_ambush_every_third_swing_at_three_haste() -> void:
 	var e := foe()
 	var hits: Array[int] = []
 	for i in 6:
-		hits.append(Kit.swing_damage(m, e))
+		hits.append(Kit.swing(m, e))
 	var a := m.hero.atk
 	assert_eq(hits, [a, a, a * 2, a, a, a * 2] as Array[int])
 
@@ -367,7 +367,7 @@ func test_rupture_bursts_the_remaining_poison() -> void:
 	e.poison = 2.0
 	e.buffs.add(&"toxin", 3, 6.0, 2)
 	assert_true(says(Kit.on_clear(m, {KIND.STAR: 3}, 2, e)).is_empty(), "a chain of 2 isn't enough")
-	var ticks := ceili(2.0 / Battle.POISON_TICK)
+	var ticks := ceili(2.0 / Kit.POISON_TICK)
 	var expect := roundi(ticks * Kit.poison_tick(m.hero.mag, 2) * Skills.RUPTURE_MULT)
 	var fx := Kit.on_clear(m, {KIND.STAR: 3}, 3, e)
 	assert_eq(fx[0]["burst"], expect)
