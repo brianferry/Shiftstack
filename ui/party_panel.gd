@@ -157,10 +157,17 @@ func _draw_party_foe(e: Enemy, y: float) -> void:
 	_draw_break_ticks(e, Vector2(PAD + 124, y + 86), w - 124)
 
 
+## The pair's combo (Synergy), for the feed's header: "COMBO: IRON FROST".
+static func combo_text(b: Battle) -> String:
+	var c := Synergy.combo(b.party[0].hero.role, b.party[1].hero.role)
+	return "" if c.is_empty() else "COMBO: %s" % String(c["name"]).to_upper()
+
+
 ## The last clears, newest first, each led by the board it came from.
 func _draw_tagged_feed(y: float) -> void:
 	_text(Vector2(PAD, y + 12), "LAST CLEARS", 14, "dim")
 	var w := size.x - 2 * PAD
+	_text_right(Vector2(PAD + w, y + 12), combo_text(battle), 14, "dim")
 	var entries := battle.events.entries()
 	if entries.is_empty():
 		_text(Vector2(PAD, y + 32), "Match tiles to fight", 15, "dim")

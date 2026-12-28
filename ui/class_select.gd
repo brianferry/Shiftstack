@@ -201,6 +201,32 @@ func _place_cards(portrait: bool) -> void:
 		(_cards[i]["root"] as Control).position = at
 
 
+## In a Dual pick, the class's party role and, for the second pick, the
+## pair's combo (Synergy): "" otherwise.
+func dual_text(role: StringName) -> String:
+	if picks < 2 or not Classes.DUAL_ROLE.has(role):
+		return ""
+	var out := " Dual role: %s." % Classes.DUAL_ROLE[role]
+	if picked.size() == 1:
+		var c := Synergy.combo(picked[0], role)
+		if not c.is_empty():
+			out += (
+				"\nWith the %s: %s. %s." % [Classes.display_name(picked[0]), c["name"], c["text"]]
+			)
+	return out
+
+
+## A card's role and trees: its Dual role and trees in a Dual pick.
+func _card_mode_text(card: Dictionary, role: StringName) -> void:
+	var dual := picks > 1 and Classes.DUAL_ROLE.has(role)
+	var info := Classes.info(role)
+	var role_label: Label = card["role"]
+	var trees_label: Label = card["trees"]
+	role_label.text = Classes.DUAL_ROLE[role] if dual else info["role"]
+	var trees: Array = info["dual_trees"] if dual else info["trees"]
+	trees_label.text = "Skills: %s" % " · ".join(trees)
+
+
 ## True if `role` plays Normal Mode only and this is a Dual Mode pick.
 func _normal_only(role: StringName) -> bool:
 	return picks > 1 and role in Classes.NORMAL_ONLY
@@ -314,6 +340,7 @@ func _refresh() -> void:
 			"font_color",
 			LOCKED_COLOR if not unlocked or _normal_only(card_role) else SELECTED_COLOR
 		)
+		_card_mode_text(card, card_role)
 		for key: String in ["role", "stats", "trees"]:
 			(card[key] as Label).visible = unlocked
 		var style: StyleBoxFlat = card["style"]
@@ -341,6 +368,7 @@ func _refresh() -> void:
 		)
 	else:
 		_detail.text = "%s: %s" % [Classes.display_name(role), Classes.info(role)["text"]]
+		_detail.text += dual_text(role)
 	if picks > 1:
 		_title.text = "CHOOSE TWO HEROES"
 		_sub.text = (

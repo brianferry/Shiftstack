@@ -139,6 +139,7 @@ var foe_mult: Dictionary = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
 var floats := Floats.new()
 ## Who the foe wants to hit, in a party (Aggro); unused with one hero.
 var aggro := Aggro.new()
+var synergy := Synergy.new()  ## Dual: the heroes' clears that may resonate.
 
 # BattleView, Battle's drawing half, reads these underscored fields.
 var _phase_t: float = 0.0
@@ -187,6 +188,7 @@ func start_stage(n: int, new_hero: Hero, partner: Hero = null, seed_value: int =
 			party[i].label = Classes.display_name(party[i].hero.role).to_upper()
 		enemy_home_x = _sx(DUAL_FOE_X)
 		enemy_enter_x = _sx(DUAL_FOE_X)
+	synergy.reset()
 	_begin(n)
 
 
@@ -251,6 +253,8 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 	var effects := Kit.on_clear(party[slot], kinds, chain, foe, dice)
 	effects.append_array(DualKit.on_clear(party, slot, kinds, chain, foe, aggro, speed))
 	var casts := _apply_effects(effects, slot, id)
+	if party.size() > 1:
+		_resonate(slot, kinds, foe)
 	if Kit.fires_cannon(party[slot], chain):
 		_volleys[id] = {"left": tiles.size(), "slot": slot, "chain": chain}
 	var target := _hero_center(slot)
@@ -608,7 +612,7 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 				_apply_effects(DualKit.on_guard_orb(party, slot, chain * mult), 1 - slot, entry)
 			_apply_effects(Kit.on_orb(m, kind, chain, mult, next), slot, entry)
 		StackBoard.Kind.STAR:
-			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage))
+			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage) * Synergy.exp_mult(m))
 			_gain_exp(xp, slot)
 			events.credit(entry, "exp", xp)
 
@@ -711,7 +715,7 @@ func _strike(amount: int, color: Color, slot: int = 0) -> int:
 	var next := _partner_next(slot)
 	amount = roundi(amount * DualKit.damage_mult(party, slot, enemy, next, false))
 	var mult := Kit.crit_mult(party[slot], dice)
-	if mult <= 1.0 and DualKit.backstabs(party[slot], next, dice):
+	if mult <= 1.0 and _enemy_targetable() and DualKit.backstabs(party[slot], next, dice):
 		mult = Skills.CRIT_MULT
 	if mult <= 1.0:
 		return _aggro(slot, _hit_enemy(amount, color))
@@ -726,8 +730,31 @@ func _heal_hero(amount: int, slot: int = 0) -> int:
 	return healed
 
 
+## Both heroes cleared the same kinds within Synergy.WINDOW: each kind's
+## resonance, and the pair's combo on top, against `foe` (or null).
+func _resonate(slot: int, kinds: Dictionary, foe: Enemy) -> void:
+	var resonant := synergy.on_clear(slot, kinds)
+	if resonant.is_empty():
+		return
+	var names := resonant.map(func(k: int) -> String: return Synergy.RESONANCE[k])
+	events.add("%s! both matched" % " + ".join(names))
+	var fired := false  # A pair's combo fires once a clear.
+	for kind in resonant:
+		var effects := Synergy.resonate(party, kind, foe, aimed_at(), not fired)
+		for fx in effects:
+			fired = fired or fx.has("shout")
+			if fx.has("shout"):
+				_shout(fx["shout"], Color("#ffe066"))
+				events.add(fx["shout"])
+			elif fx.has("heal"):
+				_heal_hero(fx["heal"], fx["slot"])
+			else:
+				_apply_effects([fx], fx["slot"])
+
+
 ## Skill buffs on the party and the foe.
 func _step_buffs(delta: float) -> void:
+	synergy.step(delta)
 	for i in party.size():
 		var hp := DualKit.renew_tick(party[i], delta)  # Before its stacks run down.
 		if hp > 0 and party[i].hero.hp > 0:
@@ -778,7 +805,7 @@ func _hit_enemy(
 func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var m := party[slot]
 	var h := m.hero
-	var hit := maxi(1, roundi(amount * damage_mult * DualKit.hit_mult(party, enemy)))
+	var hit := maxi(1, roundi(amount * damage_mult * DualKit.hit_mult(party, enemy, slot)))
 	if Kit.dodges(m, dice):
 		_say("EVADED", slot)
 		events.add("Hit EVADED", {}, 1, 0, slot)

@@ -23,6 +23,11 @@ const BUFF_WORDS: Dictionary = {
 	&"provoke": "PROVOKE ×%d",
 	&"renew": "RENEW ×%d",
 	&"inspire": "INSPIRE ×%d",
+	&"surge": "SURGE",
+	&"insight": "INSIGHT",
+	&"holy": "HOLY BULWARK",
+	&"opening": "OPENING ×%d",
+	&"clarity": "CLARITY",
 }
 
 var hero: Hero
@@ -96,9 +101,9 @@ func swing_time() -> float:
 ## "SHIELD 12", "EVADE 30%", "ZEAL". An id with no words reads "ID n".
 static func buff_label(id: StringName, n: int, role: StringName) -> String:
 	var head: String = BUFF_WORDS.get(id, String(id).to_upper() + " %d")
-	if id == &"ward":  # A class with no ward of its own has a Healer's (Sanctuary).
+	if id == &"ward":  # A class with no ward of its own (Sanctuary, GUARD): WARD.
 		var own := role in [Classes.KNIGHT, Classes.HEALER]
-		var word := Classes.tile_word(role if own else Classes.HEALER, StackBoard.Kind.DEFENSE)
+		var word := Classes.tile_word(role, StackBoard.Kind.DEFENSE) if own else "Ward"
 		return head % [word.to_upper(), n]
 	return head % n if head.contains("%d") else head
 

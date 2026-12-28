@@ -85,7 +85,20 @@ Their rules are in `battle/dual_kit.gd` (DualKit), a no-op for a party of one:
   poisoned foe takes 20% more from both → Cripple: its hits 25% weaker).
 
 A save's skills from the other mode's trees, or removed ones, give their
-point back (`Hero.from_dict(d, dual)`). The icons Tiny Dungeon has no tile
+point back (`Hero.from_dict(d, dual)`).
+
+Synergies need no points (`battle/synergy.gd`, D-017, D-021): when both
+heroes match the same kind within 5 s (wall time), it resonates for both:
+Attack SURGE (+25% damage, 5 s), Heart MEND (5% of max HP), Defense GUARD
+(a small ward), Special BREAKER (2 Break points), Star INSIGHT (+50% star
+EXP, 5 s); that pair of clears is used up. Each class pair's combo fires on
+top: Knight + Healer Holy Bulwark, Knight + Mage Iron Frost, Knight + Rogue
+Opening, Healer + Mage Clarity, Healer + Rogue Second Wind, Mage + Rogue
+Crossfire (`Synergy.COMBOS`). Pair select names the pair's combo and each
+card's Dual role and trees; the party panel names the combo over the feed
+(landscape; portrait has no feed, only the shouts in the strip). A pair's
+combo fires once a clear, and a ward on a class without one reads WARD.
+The icons Tiny Dungeon has no tile
 for are drawn by `tools/build_skill_icons.py` (`Skills.icon_path`). After a
 stage each hero with a point gets their tree in turn, left board first.
 
@@ -164,6 +177,7 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              floats.gd (Floats: the strip's floating numbers and words)
              aggro.gd (Aggro: who the foe wants to hit in Dual; pure)
              dual_kit.gd (DualKit: the Dual trees' rules; pure)
+             synergy.gd (Synergy: Dual's resonances and pair combos; pure)
              foe_aim.gd (FoeAim: whom the next hits go to; the threat line)
              combat_feed.gd (CombatFeed: the last events; pure)
              campaign.gd (Campaign: enemies, areas, stages, scaling; data)

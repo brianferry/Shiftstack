@@ -246,9 +246,9 @@ func test_every_rule_is_a_no_op_for_a_party_of_one() -> void:
 
 
 # Phase 3 review F2: a Sanctuary ward on a class with no ward of its own.
-func test_a_ward_on_a_mage_or_rogue_reads_bubble() -> void:
-	assert_eq(PartyMember.buff_label(&"ward", 12, Classes.MAGE), "BUBBLE 12")
-	assert_eq(PartyMember.buff_label(&"ward", 12, Classes.ROGUE), "BUBBLE 12")
+func test_a_ward_on_a_mage_or_rogue_reads_ward() -> void:
+	assert_eq(PartyMember.buff_label(&"ward", 12, Classes.MAGE), "WARD 12")
+	assert_eq(PartyMember.buff_label(&"ward", 12, Classes.ROGUE), "WARD 12")
 	assert_eq(PartyMember.buff_label(&"ward", 12, Classes.KNIGHT), "SHIELD 12")
 	assert_eq(PartyMember.buff_label(&"ward", 12, Classes.HEALER), "BUBBLE 12")
 
@@ -259,3 +259,9 @@ func test_dual_buffs_have_words_for_the_panels() -> void:
 		assert_ne(DualKit.buff_now(id, 2), "", id)
 	assert_eq(DualKit.buff_now(&"renew", 2), "heals 2% HP/s")
 	assert_eq(DualKit.buff_now(&"rage", 2), "", "not a Dual buff")
+
+
+# Phase 4 review F5: a ward on a class with none of its own is a plain WARD.
+func test_a_ward_from_guard_or_sanctuary_reads_ward() -> void:
+	assert_eq(PartyMember.buff_label(&"ward", 4, Classes.ROGUE), "WARD 4")
+	assert_eq(PartyMember.buff_label(&"ward", 4, Classes.MAGE), "WARD 4")

@@ -744,3 +744,131 @@ func test_ignite_powers_the_mages_spells_while_the_knight_is_targeted() -> void:
 	foe_hp = battle.enemy.hp
 	battle._apply_effects([{"hit": 100, "kind": KIND.SPECIAL}], 1)
 	assert_eq(foe_hp - battle.enemy.hp, roundi(plain * Skills.IGNITE_MULT))
+
+
+# --- Synergies in a fight (the rules are in test_synergy.gd) ----------------
+
+
+func test_both_heroes_matching_hearts_heal_both_and_log_it() -> void:
+	enter_fight()
+	knight.hp = 10
+	mage.hp = 10
+	battle.feed(tiles(KIND.HEART, 3), 1, 0)
+	var k := knight.hp
+	var m := mage.hp
+	battle.feed(tiles(KIND.HEART, 3), 1, 1)  # Within the window.
+	assert_eq(knight.hp - k, roundi(knight.max_hp * Synergy.HEAL_SHARE), "at once, not by orb")
+	assert_eq(mage.hp - m, roundi(mage.max_hp * Synergy.HEAL_SHARE))
+	assert_string_contains(battle.events.entries()[0]["text"], "MEND")
+
+
+func test_iron_frost_stalls_the_foe_when_the_knight_is_targeted() -> void:
+	enter_fight()
+	battle.enemy.target = 0
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 0)
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 1)
+	assert_almost_eq(battle.enemy.frost, Synergy.IRON_FROST_STALL, 0.001)
+	var texts := battle.events.entries().map(func(e: Dictionary) -> String: return e["text"])
+	assert_has(texts, "IRON FROST!")
+	assert_true(battle.party[0].buffs.has(&"surge") and battle.party[1].buffs.has(&"surge"))
+
+
+func test_resonance_waits_out_the_window_in_wall_time() -> void:
+	enter_fight()
+	battle.feed(tiles(KIND.STAR, 3), 1, 0)
+	step(Synergy.WINDOW + 0.2)
+	battle.feed(tiles(KIND.STAR, 3), 1, 1)
+	assert_false(battle.party[1].buffs.has(&"insight"), "too late")
+
+
+func test_insight_raises_the_exp_from_star_orbs() -> void:
+	enter_fight()
+	var before := mage.xp
+	battle.feed(tiles(KIND.STAR, 1), 1, 1)
+	step(0.7)
+	var plain := mage.xp - before
+	battle.party[1].buffs.add(&"insight", 1, 5.0)
+	before = mage.xp
+	battle.feed(tiles(KIND.STAR, 1), 1, 1)
+	step(0.7)
+	var raw := Battle.EXP_PER_TILE * Campaign.exp_scale(3)
+	assert_eq(plain, roundi(raw))
+	assert_eq(mage.xp - before, roundi(raw * Synergy.INSIGHT_MULT), "rounded once")
+
+
+func test_holy_bulwark_softens_the_hit_on_its_target() -> void:
+	enter_fight()
+	battle.enemy.target = 1
+	var hp := mage.hp
+	next_attack()
+	var plain := hp - mage.hp
+	battle.party[1].buffs.add(&"holy", 1, 5.0)
+	hp = mage.hp
+	next_attack()
+	assert_eq(hp - mage.hp, maxi(1, roundi(plain * Synergy.HOLY_MULT)))
+
+
+func test_a_lone_hero_never_resonates() -> void:
+	battle.start_stage(3, knight)
+	enter_fight()
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 0)
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 0)
+	assert_false(battle.party[0].buffs.has(&"surge"))
+
+
+# Phase 4 review F2: an Opening crit isn't spent on a foe that can't be hit.
+func test_opening_crits_are_not_spent_on_a_dying_foe() -> void:
+	enter_fight()
+	battle.party[1].buffs.add(&"opening", 3, 10.0, 3)
+	battle.enemy.hp = 1
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 1)
+	step(1.0)
+	assert_eq(battle.phase, Battle.Phase.DYING)
+	assert_eq(battle.party[1].buffs.stacks(&"opening"), 2, "only the killing strike used one")
+
+
+# Phase 4 review F3: a retry forgets the last try's clears.
+func test_a_new_stage_forgets_the_clears_of_the_last() -> void:
+	enter_fight()
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 0)
+	battle.start_stage(3, knight, mage)
+	enter_fight()
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 1)
+	assert_false(battle.party[1].buffs.has(&"surge"))
+
+
+func test_a_lone_hero_never_touches_the_synergy_clock() -> void:
+	battle.start_stage(3, knight)
+	enter_fight()
+	battle.synergy._last[1][KIND.ATTACK] = battle.synergy.clock  # As if a partner had.
+	battle.feed(tiles(KIND.ATTACK, 3), 1, 0)
+	assert_false(battle.party[0].buffs.has(&"surge"))
+
+
+# Phase 4 review F7: one clear of two kinds logs one line and one combo.
+func test_a_two_kind_resonance_fires_the_combo_once() -> void:
+	var healer := Hero.at_level(6, Classes.HEALER)
+	battle.start_stage(3, knight, healer)
+	enter_fight()
+	var both := tiles(KIND.HEART, 3) + tiles(KIND.DEFENSE, 3)
+	battle.feed(both, 1, 0)
+	battle.feed(both, 1, 1)
+	var texts := battle.events.entries().map(func(e: Dictionary) -> String: return e["text"])
+	assert_eq(texts.count("HOLY BULWARK!"), 1)
+	var matched := texts.filter(func(t: String) -> bool: return t.contains("both matched"))
+	assert_eq(matched, ["MEND + GUARD! both matched"], "one line for both kinds")
+
+
+func test_surge_raises_a_swing() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	battle.party[0].auto_t = 0.0
+	var hp := battle.enemy.hp
+	battle.step(1.0 / 60.0)
+	var plain := hp - battle.enemy.hp
+	battle.party[0].buffs.add(&"surge", 1, 5.0)
+	battle.party[0].auto_t = 0.0
+	hp = battle.enemy.hp
+	battle.step(1.0 / 60.0)
+	assert_eq(hp - battle.enemy.hp, roundi(plain * Synergy.SURGE_MULT))

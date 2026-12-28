@@ -46,209 +46,261 @@
   },
   {
    "frame": 45,
-   "press": "swap"
+   "press": "cursor_right"
   },
   {
    "frame": 46,
-   "release": "swap"
+   "release": "cursor_right"
+  },
+  {
+   "frame": 47,
+   "press": "cursor_right"
   },
   {
    "frame": 48,
-   "prop": "screen",
-   "expect": 8
+   "release": "cursor_right"
+  },
+  {
+   "frame": 49,
+   "press": "cursor_right"
   },
   {
    "frame": 50,
+   "release": "cursor_right"
+  },
+  {
+   "frame": 52,
+   "screenshot": "pair_select_combo.png"
+  },
+  {
+   "frame": 53,
    "press": "cursor_left"
   },
   {
-   "frame": 51,
+   "frame": 54,
    "release": "cursor_left"
   },
   {
-   "frame": 54,
-   "screenshot": "pair_select_mecha.png"
+   "frame": 55,
+   "press": "cursor_left"
   },
   {
    "frame": 56,
-   "press": "swap"
+   "release": "cursor_left"
   },
   {
    "frame": 57,
+   "press": "cursor_left"
+  },
+  {
+   "frame": 58,
+   "release": "cursor_left"
+  },
+  {
+   "frame": 60,
+   "press": "swap"
+  },
+  {
+   "frame": 61,
    "release": "swap"
   },
   {
-   "frame": 59,
+   "frame": 63,
    "prop": "screen",
    "expect": 8
   },
   {
-   "frame": 60,
+   "frame": 65,
    "press": "cursor_left"
   },
   {
-   "frame": 61,
+   "frame": 66,
    "release": "cursor_left"
   },
   {
-   "frame": 62,
+   "frame": 69,
+   "screenshot": "pair_select_mecha.png"
+  },
+  {
+   "frame": 71,
    "press": "swap"
   },
   {
-   "frame": 63,
+   "frame": 72,
    "release": "swap"
   },
   {
-   "frame": 66,
+   "frame": 74,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 75,
+   "press": "cursor_left"
+  },
+  {
+   "frame": 76,
+   "release": "cursor_left"
+  },
+  {
+   "frame": 77,
+   "press": "swap"
+  },
+  {
+   "frame": 78,
+   "release": "swap"
+  },
+  {
+   "frame": 81,
    "prop": "screen",
    "expect": 1
   },
   {
-   "frame": 66,
+   "frame": 81,
    "prop": "dual",
    "expect": true
   },
   {
-   "frame": 66,
+   "frame": 81,
    "prop": "focused",
    "expect": 0
   },
   {
-   "frame": 170,
+   "frame": 185,
    "node": "Battle",
    "prop": "phase",
    "expect": 1
   },
   {
-   "frame": 200,
+   "frame": 215,
    "screenshot": "dual_start.png"
   },
   {
-   "frame": 201,
+   "frame": 216,
    "press": "switch_board"
   },
   {
-   "frame": 202,
+   "frame": 217,
    "release": "switch_board"
   },
   {
-   "frame": 204,
+   "frame": 219,
    "prop": "focused",
    "expect": 1
   },
   {
-   "frame": 204,
+   "frame": 219,
    "node": "BoardB",
    "prop": "cursor:y",
    "set": 8
   },
   {
-   "frame": 205,
+   "frame": 220,
    "press": "cursor_up"
   },
   {
-   "frame": 206,
+   "frame": 221,
    "release": "cursor_up"
   },
   {
-   "frame": 207,
+   "frame": 222,
    "node": "BoardB",
    "prop": "cursor:y",
    "expect": 7
   },
   {
-   "frame": 207,
+   "frame": 222,
    "node": "Board",
    "prop": "player_controlled",
    "expect": false
   },
   {
-   "frame": 210,
+   "frame": 225,
    "node": "Battle",
    "prop": "enemy:every",
    "set": 100.0
   },
   {
-   "frame": 210,
+   "frame": 225,
    "node": "Battle",
    "prop": "enemy:attacks",
    "set": 2
   },
   {
-   "frame": 210,
+   "frame": 225,
    "node": "Battle",
    "prop": "enemy:target",
    "set": 1
   },
   {
-   "frame": 210,
+   "frame": 225,
    "node": "Battle",
    "prop": "enemy:clock",
    "set": 99.5
   },
   {
-   "frame": 214,
+   "frame": 229,
    "screenshot": "dual_counter_window.png"
   },
   {
-   "frame": 215,
+   "frame": 230,
    "node": "Battle",
    "prop": "enemy:clock",
    "set": 100.0
   },
   {
-   "frame": 225,
+   "frame": 240,
    "screenshot": "dual_garbage.png"
   },
   {
-   "frame": 230,
+   "frame": 245,
    "press": "back"
   },
   {
-   "frame": 231,
+   "frame": 246,
    "release": "back"
   },
   {
-   "frame": 233,
+   "frame": 248,
    "prop": "screen",
    "expect": 7
   },
   {
-   "frame": 234,
+   "frame": 249,
    "press": "cursor_up"
   },
   {
-   "frame": 235,
+   "frame": 250,
    "release": "cursor_up"
   },
   {
-   "frame": 237,
+   "frame": 252,
    "press": "swap"
   },
   {
-   "frame": 238,
+   "frame": 253,
    "release": "swap"
   },
   {
-   "frame": 239,
+   "frame": 254,
    "prop": "screen",
    "expect": 7
   },
   {
-   "frame": 241,
+   "frame": 256,
    "press": "swap"
   },
   {
-   "frame": 242,
+   "frame": 257,
    "release": "swap"
   },
   {
-   "frame": 247,
+   "frame": 262,
    "prop": "screen",
    "expect": 0
   },
   {
-   "frame": 252,
+   "frame": 267,
    "screenshot": "menu_continue_dual.png"
   }
  ]

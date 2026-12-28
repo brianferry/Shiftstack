@@ -476,3 +476,34 @@ func test_the_partner_takes_over_a_board_the_player_leaves() -> void:
 	BoardBuilder.setup(b, ["001023"])
 	var row := run_partner(b, 5.0, game._step_partner)
 	assert_eq([row[2], row[3]], [0, 1], "the left board, once the player is on the right")
+
+
+# Phase 4 review F4: pair select names each card's Dual role and trees, and
+# the combo the second pick makes with the first; Normal select doesn't.
+func test_pair_select_shows_dual_roles_trees_and_the_pairs_combo() -> void:
+	var who := Profile.new()
+	who.normal_wins = 2
+	who.dual_wins = 1
+	who.wins_by_class = {Classes.KNIGHT: 1, Classes.MAGE: 1, Classes.HEALER: 1}
+	var select: ClassSelect = game.class_select
+	var knight: Dictionary = select._cards[Classes.ROSTER.find(Classes.KNIGHT)]
+	var mecha: Dictionary = select._cards[Classes.ROSTER.find(Classes.MECHA)]
+	select.open(who, 1)
+	assert_eq((knight["role"] as Label).text, Classes.info(Classes.KNIGHT)["role"])
+	assert_eq(select.dual_text(Classes.KNIGHT), "", "Normal: no Dual words")
+	select.open(who, 2)
+	assert_eq((knight["role"] as Label).text, "Tank")
+	assert_string_contains((knight["trees"] as Label).text, "Bulwark")
+	assert_string_contains((mecha["trees"] as Label).text, "Systems", "the Mecha keeps its own")
+	assert_eq(select.dual_text(Classes.KNIGHT), " Dual role: Tank.", "no combo before a pick")
+	select.picked = [Classes.KNIGHT] as Array[StringName]
+	assert_string_contains(select.dual_text(Classes.ROGUE), "With the Knight: Opening.")
+	select.index = Classes.ROSTER.find(Classes.ROGUE)
+	select._refresh()
+	assert_string_contains(select._detail.text, "With the Knight: Opening.", "on screen")
+	select.visible = false
+
+
+func test_the_party_panel_names_the_pairs_combo() -> void:
+	open_dual(Classes.KNIGHT, Classes.MAGE)
+	assert_eq(PartyPanel.combo_text(battle), "COMBO: IRON FROST")

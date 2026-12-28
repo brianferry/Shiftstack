@@ -1,0 +1,81 @@
+{
+ "scene": "res://game/main.tscn",
+ "steps": [
+  {
+   "frame": 2,
+   "prop": "force_portrait",
+   "set": true
+  },
+  {
+   "frame": 2,
+   "prop": "profile:normal_wins",
+   "set": 2
+  },
+  {
+   "frame": 2,
+   "prop": "profile:dual_wins",
+   "set": 1
+  },
+  {
+   "frame": 5,
+   "press": "cursor_down"
+  },
+  {
+   "frame": 6,
+   "release": "cursor_down"
+  },
+  {
+   "frame": 7,
+   "press": "swap"
+  },
+  {
+   "frame": 8,
+   "release": "swap"
+  },
+  {
+   "frame": 12,
+   "prop": "screen",
+   "expect": 8
+  },
+  {
+   "frame": 40,
+   "press": "swap"
+  },
+  {
+   "frame": 41,
+   "release": "swap"
+  },
+  {
+   "frame": 44,
+   "screenshot": "pair_select_second.png"
+  },
+  {
+   "frame": 45,
+   "press": "cursor_right"
+  },
+  {
+   "frame": 46,
+   "release": "cursor_right"
+  },
+  {
+   "frame": 47,
+   "press": "cursor_right"
+  },
+  {
+   "frame": 48,
+   "release": "cursor_right"
+  },
+  {
+   "frame": 49,
+   "press": "cursor_right"
+  },
+  {
+   "frame": 50,
+   "release": "cursor_right"
+  },
+  {
+   "frame": 52,
+   "screenshot": "pair_select_combo.png"
+  }
+ ]
+}

@@ -19,6 +19,33 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-021 · 2026-12-28 · The synergy numbers and names
+- **Decision:** D-017's resonances, named by kind:
+  - SURGE (Attack): +25% damage on both for 5 s.
+  - MEND (Heart): both heal 5% of max HP at once.
+  - GUARD (Defense): a 5% ward on both, up to 30%, never lowering one.
+  - BREAKER (Special): 2 Break points.
+  - INSIGHT (Star): +50% EXP from star orbs for 5 s.
+
+  The window is wall time, and each resonance uses up the two clears. The
+  combos:
+  - Holy Bulwark (shields or hearts): a 10% Shield on the Knight, and both
+    take 20% less for 5 s.
+  - Iron Frost and Opening (attacks, while the foe's next hit is on the
+    Knight): a 1 s stall; the Rogue's next 3 strikes crit.
+  - Clarity (hearts): the Mage's spells +50% for 5 s.
+  - Second Wind (hearts): the Rogue's next dodge is certain.
+  - Crossfire (attacks or specials): Chill, Toxin and 1 s of poison on the
+    foe.
+
+  Pair select shows each card's Dual role and trees and the combo with the
+  first pick; the party panel shows "COMBO: <name>".
+- **Why:** each resonance boosts what its tile already does, so it reads at
+  a glance. The Knight's combos reward the Tank holding the foe (D-016). The
+  numbers are first guesses for the phase 5 retune.
+- **Rejected:** a resonance by chain step; combos that need a learned skill.
+- **Status:** active.
+
 ## D-020 · 2026-12-28 · The Dual skill set
 - **Decision:** D-015's trees, 16 skills, 2 trees × 2 tiers a class (the table
   is in CLAUDE.md). Taunt now also lifts the Knight's aggro 20% past the

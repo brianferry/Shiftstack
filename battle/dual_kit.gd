@@ -9,6 +9,18 @@ extends RefCounted
 ## one every rule is a no-op (1.0, the slot itself, no effects), so Normal
 ## Mode plays as before. Tests: tests/unit/test_dual_kit.gd.
 
+## The Dual buffs in words: id -> [words, percent, true if per stack].
+const BUFF_NOW: Dictionary = {
+	&"provoke": ["more aggro, foe hits -%d%%", Skills.PROVOKE_SOFTEN * 100, true],
+	&"renew": ["heals %d%% HP/s", Skills.RENEW_PER_STACK * 100, true],
+	&"inspire": ["damage +%d%%", Skills.INSPIRE_PER_STACK * 100, true],
+	&"surge": ["damage +%d%%", (Synergy.SURGE_MULT - 1.0) * 100, false],
+	&"insight": ["EXP +%d%%", (Synergy.INSIGHT_MULT - 1.0) * 100, false],
+	&"holy": ["hits -%d%%", (1.0 - Synergy.HOLY_MULT) * 100, false],
+	&"opening": ["next strikes crit", 0.0, false],
+	&"clarity": ["spells +%d%%", (Synergy.CLARITY_MULT - 1.0) * 100, false],
+}
+
 
 ## A clear by the member in `slot`: `kinds` is {tile kind: tiles of it}. Sets
 ## off Taunt, Provoke, Renew, Inspire, Glacier and Vanish. `foe` may be null;
@@ -70,7 +82,8 @@ static func glacier_can_cancel(foe: Enemy, speed: float) -> bool:
 
 ## The multiplier on damage from the member in `slot` (a strike, swing or,
 ## with `spell`, a spell): Inspire, Ignite while the foe is after the
-## partner (`partner_next`), and Expose on a poisoned foe.
+## partner (`partner_next`), Expose on a poisoned foe, and the synergies'
+## Surge and Clarity.
 static func damage_mult(
 	party: Array[PartyMember], slot: int, foe: Enemy, partner_next: bool, spell: bool
 ) -> float:
@@ -78,6 +91,7 @@ static func damage_mult(
 		return 1.0
 	var m := party[slot]
 	var mult := 1.0 + Skills.INSPIRE_PER_STACK * m.buffs.stacks(&"inspire")
+	mult *= Synergy.damage_mult(m, spell)
 	if spell and partner_next and m.has(&"ignite"):
 		mult *= Skills.IGNITE_MULT
 	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"expose"):
@@ -85,9 +99,12 @@ static func damage_mult(
 	return mult
 
 
-## Whether a strike by member `m` crits by Backstab (while the foe is after
-## the partner). Rolls `dice` only when Backstab applies.
+## Whether a strike by member `m` that didn't crit by itself crits anyway:
+## by an Opening (the synergy; one is spent), or by Backstab (while the foe is
+## after the partner). Rolls `dice` only when Backstab applies.
 static func backstabs(m: PartyMember, partner_next: bool, dice: Dice) -> bool:
+	if Synergy.spend_opening(m):
+		return true
 	return (
 		m.has(&"backstab")
 		and partner_next
@@ -103,12 +120,12 @@ static func aggro_mult(m: PartyMember) -> float:
 	return mult * (Skills.FOCUS_MULT if m.has(&"focus") else 1.0)
 
 
-## The multiplier on the foe's hits on the party: Provoke softens them, and
-## Cripple, on a poisoned foe.
-static func hit_mult(party: Array[PartyMember], foe: Enemy) -> float:
+## The multiplier on the foe's hits on the member in `slot`: Provoke softens
+## them, Cripple on a poisoned foe, and the synergy Holy Bulwark.
+static func hit_mult(party: Array[PartyMember], foe: Enemy, slot: int = 0) -> float:
 	if party.size() < 2:
 		return 1.0
-	var mult := 1.0
+	var mult := Synergy.hit_mult(party[slot])
 	for m in party:
 		mult -= Skills.PROVOKE_SOFTEN * m.buffs.stacks(&"provoke")
 	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"cripple"):
@@ -179,14 +196,14 @@ static func renew_tick(m: PartyMember, secs: float) -> int:
 ## What the Dual buff `id` at `n` stacks does now, in words for the panels,
 ## or "" for another buff.
 static func buff_now(id: StringName, n: int) -> String:
-	match id:
-		&"provoke":
-			return "more aggro, foe hits -%d%%" % roundi(n * Skills.PROVOKE_SOFTEN * 100)
-		&"renew":
-			return "heals %d%% HP/s" % roundi(n * Skills.RENEW_PER_STACK * 100)
-		&"inspire":
-			return "damage +%d%%" % roundi(n * Skills.INSPIRE_PER_STACK * 100)
-	return ""
+	if not BUFF_NOW.has(id):
+		return ""
+	var row: Array = BUFF_NOW[id]
+	var words: String = row[0]
+	if not words.contains("%d"):
+		return words
+	var pct: float = row[1] * (n if row[2] else 1)
+	return words % roundi(pct)
 
 
 ## The slot of the member who has skill `id`, or -1.

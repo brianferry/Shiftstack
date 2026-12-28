@@ -167,7 +167,8 @@ static func _guard_orb(m: PartyMember, chain: int, mult: int, stall: float) -> A
 		Classes.HEALER:
 			out.append_array(_ward(m, BUBBLE_PER_ORB, BUBBLE_CAP, chain * mult, "BUBBLE"))
 		Classes.ROGUE:
-			var n := m.buffs.add(&"dodge", EVADE_CAP, EVADE_TIME, EVADE_PER_ORB * chain * mult)
+			var cap := maxi(EVADE_CAP, m.buffs.stacks(&"dodge"))  # Never lowers a sure dodge.
+			var n := m.buffs.add(&"dodge", cap, EVADE_TIME, EVADE_PER_ORB * chain * mult)
 			out.append({"say": "EVADE %d%%" % n})
 		Classes.MAGE:
 			out.append({"stall": STALL_PER_ORB * mult * stall})
