@@ -77,8 +77,8 @@ func set_hint(choose: String, rows: int) -> void:
 
 ## Shows `items` (in order) with the one at `index` selected. `texts` gives a
 ## row's words in place of its plain label (a saved run's details, the lock,
-## the replace question); `tip` is the bar's text.
-func refresh(items: Array[StringName], index: int, texts: Dictionary, tip: String) -> void:
+## the replace question); `tip_text` is the bar's text.
+func refresh(items: Array[StringName], index: int, texts: Dictionary, tip_text: String) -> void:
 	var ids := LABELS.keys()
 	for i in buttons.size():
 		var id: StringName = ids[i]
@@ -88,7 +88,7 @@ func refresh(items: Array[StringName], index: int, texts: Dictionary, tip: Strin
 		b.text = ("»  " if selected else "    ") + texts.get(id, LABELS[id])
 		b.theme_type_variation = &"SelectedButton" if selected else &""
 	if tip_label != null:
-		tip_label.text = tip
+		tip_label.text = tip_text
 	_show_hint(items.size())
 
 
@@ -107,6 +107,28 @@ func set_portrait(on: bool) -> void:
 ## The button for row `id`.
 func button(id: StringName) -> Button:
 	return buttons[LABELS.keys().find(id)]
+
+
+## The rows' texts that differ from LABELS: each Continue row names its
+## saved run (`load_run(mode)` reads it), a locked Dual Mode reads "? Mode",
+## and the `selected` row asks before replacing a run while `confirm` is set.
+static func row_texts(
+	items: Array[StringName],
+	load_run: Callable,
+	dual_unlocked: bool,
+	selected: StringName,
+	confirm: bool
+) -> Dictionary:
+	var texts := {}
+	for id: StringName in [&"continue", &"continue_dual"]:
+		if id in items:
+			var mode := Saves.DUAL if id == &"continue_dual" else Saves.NORMAL
+			texts[id] = continue_text(id, load_run.call(mode))
+	if not dual_unlocked:
+		texts[&"dual"] = "? Mode  (locked)"
+	if confirm and selected in [&"new", &"dual"]:
+		texts[selected] = confirm_text()
+	return texts
 
 
 ## A row's tip; a locked Dual Mode's says how to unlock it.

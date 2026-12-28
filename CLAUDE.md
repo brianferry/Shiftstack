@@ -123,7 +123,8 @@ engine knowledge and its `gd` tool for checks.
 ```
 game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
              layout.gd (Layout: landscape and portrait positions; data),
-             hud_view.gd (HudView: the HUD text drawn around the board),
+             hud_view.gd (HudView: the HUD text drawn around the board,
+             and the prompt texts for the device in use),
              profile.gd (Profile: unlocks; pure, saved to profile.save),
              saves.gd (Saves: best progress and a run save per mode; pure)
 board/       board.gd: StackBoard, every puzzle rule
@@ -140,13 +141,14 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              (PartyMember), buffs.gd (Buffs: timed stacks; pure)
              kit.gd (Kit: what each skill does on a clear; pure)
              battle_view.gd (BattleView: draws the strip)
+             floats.gd (Floats: the strip's floating numbers and words)
              combat_feed.gd (CombatFeed: the last events; pure)
              campaign.gd (Campaign: enemies, areas, stages, scaling; data)
              skills.gd (Skills: the skill trees' rules; pure)
 ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
              combat_panel.gd (CombatPanel: the live fight beside the board),
              party_panel.gd (PartyPanel: the same for Dual's two heroes),
-             main_menu.gd (MainMenu: the menu rows, labels and tips),
+             main_menu.gd (MainMenu: the menu rows, their texts and tips),
              pause_menu.gd (PauseMenu: Resume, Retry, Quit to menu),
              portrait_rects.gd (PortraitRects: a menu's portrait rects),
              touch_button.gd (TouchButton: the on-screen Raise and Menu),

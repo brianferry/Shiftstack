@@ -87,9 +87,9 @@ static func _draw_effects(canvas: Battle) -> void:
 		var glyphs := Classes.glyphs(canvas.party[o.get("slot", 0)].hero.role)
 		TileArt.draw_glyph(canvas, glyphs[o["kind"]], p, 0.5 + grow / 20.0, c.darkened(0.6))
 
-	for f in canvas._floats:
+	for f in canvas.floats.items:
 		var a: float = clampf(f["t"] / 0.3, 0.0, 1.0)
-		var size: int = maxi(Battle.FLOAT_MIN_SIZE, f.get("size", Battle.FLOAT_SIZE))
+		var size: int = maxi(Floats.MIN_SIZE, f.get("size", Floats.SIZE))
 		var w := (
 			ThemeDB.fallback_font.get_string_size(f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		)
@@ -293,16 +293,16 @@ static func _draw_break_bar(canvas: Battle, e: Enemy, pos: Vector2, w: float) ->
 ## skill-word line is up there, in the name's place.
 static func shows_label(canvas: Battle, slot: int) -> bool:
 	var key := "say%d" % slot
-	var says := canvas._floats.any(func(f: Dictionary) -> bool: return f["key"] == key)
+	var says := canvas.floats.items.any(func(f: Dictionary) -> bool: return f["key"] == key)
 	return canvas.party[slot].label != "" and not says
 
 
 ## Where float `f` is drawn now: its text's centre at the baseline. It rises
 ## as it fades, but never out of the strip, over the panels above it.
 static func float_pos(f: Dictionary) -> Vector2:
-	var size: int = maxi(Battle.FLOAT_MIN_SIZE, f.get("size", Battle.FLOAT_SIZE))
+	var size: int = maxi(Floats.MIN_SIZE, f.get("size", Floats.SIZE))
 	var top := ThemeDB.fallback_font.get_ascent(size) + 2.0
-	var pos: Vector2 = f["pos"] + Vector2(0, -(1.0 - f["t"]) * Battle.FLOAT_RISE)
+	var pos: Vector2 = f["pos"] + Vector2(0, -(1.0 - f["t"]) * Floats.RISE)
 	return Vector2(pos.x, maxf(pos.y, top))
 
 

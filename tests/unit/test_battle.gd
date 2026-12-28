@@ -466,7 +466,7 @@ func test_counter_and_break_shouts_do_not_overlap() -> void:
 	e.clock = e.every - 0.3
 	e.break_pts = e.break_max - 1
 	battle.on_clear(3, 2)
-	var shouts := battle._floats.filter(
+	var shouts := battle.floats.items.filter(
 		func(f: Dictionary) -> bool: return f["text"] in ["COUNTER!", "BREAK!"]
 	)
 	assert_eq(shouts.size(), 2)
@@ -587,12 +587,12 @@ func test_skill_words_share_one_line_and_stay_in_the_strip() -> void:
 	enter_fight()
 	battle._apply_effects([{"say": "A"}, {"say": "B"}], 0, 0)
 	battle._apply_effects([{"say": "C"}], 0, 0)  # Same frame, e.g. Reflect then feed.
-	var says := battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
+	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 	assert_eq(says[0]["text"], "A · B · C")
 	step(0.5)
 	battle._apply_effects([{"say": "D"}], 0, 0)  # Later: replaces the old line.
-	says = battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
+	says = battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 	assert_eq(says[0]["text"], "D")
 
@@ -611,11 +611,11 @@ func test_no_float_ever_rises_out_of_the_strip() -> void:
 	battle._say("TAUNT · RAGE ×3", 0)
 	battle._gain_exp(battle.party[0].hero.exp_to_next(), 0)
 	var font := ThemeDB.fallback_font
-	for f: Dictionary in battle._floats:
+	for f: Dictionary in battle.floats.items:
 		for t: float in [f["t"], 0.5, 0.01]:
 			var g := f.duplicate()
 			g["t"] = t
-			var size: int = maxi(Battle.FLOAT_MIN_SIZE, g["size"])
+			var size: int = maxi(Floats.MIN_SIZE, g["size"])
 			var top := BattleView.float_pos(g).y - font.get_ascent(size)
 			assert_gte(top, 0.0, "%s at t %.2f" % [g["text"], t])
 
@@ -641,8 +641,8 @@ func test_crit_numbers_float_apart_from_other_damage() -> void:
 	battle._hit_enemy(40, Color.GREEN)
 	var boxes := {}
 	var font := ThemeDB.fallback_font
-	for f: Dictionary in battle._floats:
-		var size: int = maxi(Battle.FLOAT_MIN_SIZE, f["size"])
+	for f: Dictionary in battle.floats.items:
+		var size: int = maxi(Floats.MIN_SIZE, f["size"])
 		var w := font.get_string_size(f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var p := BattleView.float_pos(f)
 		boxes[f["key"]] = Rect2(p.x - w / 2, p.y - size, w, size)
@@ -656,7 +656,7 @@ func test_a_crit_says_so_and_doubles_the_hit() -> void:
 	battle.enemy.hp = 99999
 	crits_always()
 	battle._strike(10, Color.RED, 0)
-	var texts := battle._floats.map(func(f: Dictionary) -> String: return f["text"])
+	var texts := battle.floats.items.map(func(f: Dictionary) -> String: return f["text"])
 	var raged := roundi(10 * Kit.rage_mult(battle.party[0]))
 	assert_has(texts, "%d CRIT" % roundi(raged * Skills.CRIT_MULT))
 
@@ -664,14 +664,14 @@ func test_a_crit_says_so_and_doubles_the_hit() -> void:
 ## The drawn box of float `f` (its full text, centred, ascent-high).
 func float_box(f: Dictionary) -> Rect2:
 	var font := ThemeDB.fallback_font
-	var size: int = maxi(Battle.FLOAT_MIN_SIZE, f["size"])
+	var size: int = maxi(Floats.MIN_SIZE, f["size"])
 	var w := font.get_string_size(f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var p := BattleView.float_pos(f)
 	return Rect2(p.x - w / 2, p.y - font.get_ascent(size), w, font.get_height(size))
 
 
 func assert_floats_apart(label: String) -> void:
-	var fs := battle._floats
+	var fs := battle.floats.items
 	for i in fs.size():
 		for j in range(i + 1, fs.size()):
 			var a := float_box(fs[i])
@@ -690,7 +690,7 @@ func test_a_level_up_joins_the_skill_word_line() -> void:
 	step(0.2)
 	battle._gain_exp(5, 0)
 	assert_floats_apart("level up after a Rage clear")
-	var says := battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
+	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 
 
@@ -701,7 +701,7 @@ func test_skill_words_join_only_within_the_first_words_moment() -> void:
 	for i in 4:
 		battle._say("WORD%d" % (i + 1), 0)
 		step(0.25)
-	var says := battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
+	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 	assert_eq(says[0]["text"].count("WORD"), 2, "a new line starts every 0.3 s: " + says[0]["text"])
 
@@ -874,14 +874,14 @@ func test_a_chain_in_flight_keeps_the_charge_for_its_own_shot() -> void:
 # Drive look: each Shield orb said its running total, so the line read
 # "SHIELD 12 · SHIELD 24 · SHIELD 36". The newest count replaces the older.
 func test_a_newer_count_of_a_word_replaces_the_older_one() -> void:
-	assert_eq(Battle.join_words("SHIELD 12", "SHIELD 24"), "SHIELD 24")
-	assert_eq(Battle.join_words("RAGE ×1 · SHIELD 12", "SHIELD 24"), "RAGE ×1 · SHIELD 24")
-	assert_eq(Battle.join_words("RAGE ×1", "TAUNT"), "RAGE ×1 · TAUNT")
-	assert_eq(Battle.join_words("RAGE ×1 · TAUNT", "RAGE ×2 · ZEAL"), "RAGE ×2 · TAUNT · ZEAL")
+	assert_eq(Floats.join_words("SHIELD 12", "SHIELD 24"), "SHIELD 24")
+	assert_eq(Floats.join_words("RAGE ×1 · SHIELD 12", "SHIELD 24"), "RAGE ×1 · SHIELD 24")
+	assert_eq(Floats.join_words("RAGE ×1", "TAUNT"), "RAGE ×1 · TAUNT")
+	assert_eq(Floats.join_words("RAGE ×1 · TAUNT", "RAGE ×2 · ZEAL"), "RAGE ×2 · TAUNT · ZEAL")
 	enter_fight()
 	battle._say("SHIELD 12", 0)
 	battle._say("SHIELD 24", 0)
-	var says := battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
+	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says[0]["text"], "SHIELD 24")
 
 
@@ -893,7 +893,7 @@ func test_a_raging_strike_hits_harder_without_saying_crit() -> void:
 	var hp0 := battle.enemy.hp
 	battle._strike(10, Color.RED, 0)
 	assert_eq(hp0 - battle.enemy.hp, roundi(10 * (1.0 + 2 * Skills.RAGE_DAMAGE_PER_STACK)))
-	var texts := battle._floats.map(func(f: Dictionary) -> String: return f["text"])
+	var texts := battle.floats.items.map(func(f: Dictionary) -> String: return f["text"])
 	assert_false(str(texts).contains("CRIT"), str(texts))
 
 

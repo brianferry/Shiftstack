@@ -6,6 +6,6 @@
  "purity_side_effects": 0,
  "purity_mutates_arg": 17,
  "duplicates": 3,
- "files_near_cap": 3,
- "analyzer": 21
+ "files_near_cap": 2,
+ "analyzer": 19
 }

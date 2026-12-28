@@ -459,12 +459,7 @@ func show_menu() -> void:
 	_focus_last_row()
 	_update_menu()
 	Sound.play_music(&"title")
-	var progress := "not started"
-	if best["stage"] >= Campaign.stage_count():
-		progress = "all stages clear!"
-	elif best["stage"] > 0:
-		progress = "cleared stage %d of %d" % [best["stage"], Campaign.stage_count()]
-	_best_label.text = "Best: %s   ·   score %d" % [progress, best["score"]]
+	_best_label.text = HudView.best_text(best)
 
 
 ## Puts the menu focus back on the row last chosen, or on that mode's
@@ -692,57 +687,16 @@ func _failed_text(reason: String) -> String:
 ## Banner = headline + what to press, named for the device in use. On touch
 ## the banner itself is the button, and the Menu button is on screen.
 func _refresh_banner() -> void:
-	var p := Settings.prompt
-	var lines: PackedStringArray = []
-	match screen:
-		Screen.STAGE_CLEAR:
-			if heroes.any(func(h: Hero) -> bool: return h.skill_points > 0):
-				lines.append("Skill point ready!")
-				lines.append("%s  choose skill" % p.call(&"swap"))
-			else:
-				lines.append("%s  continue" % p.call(&"swap"))
-		Screen.FAILED:
-			lines.append("%s  retry stage" % p.call(&"restart"))
-		Screen.VICTORY:
-			lines.append("%s  new run" % p.call(&"restart"))
-	if Settings.last_device != Settings.Device.TOUCH:
-		lines.append("%s  menu" % p.call(&"back"))
-	_banner.text = _banner_head + "\n\n" + "\n".join(lines)
+	var points := heroes.any(func(h: Hero) -> bool: return h.skill_points > 0)
+	_banner.text = _banner_head + "\n\n" + "\n".join(HudView.banner_lines(screen, points))
 
 
 ## Rewrites the on-screen key prompts from the current bindings.
 ## Called when bindings or the input device change.
 func _refresh_prompts() -> void:
-	var p := Settings.prompt
-	var controls := ""
-	var choose := ""
-	match Settings.last_device:
-		Settings.Device.TOUCH:
-			controls = (
-				"Drag a tile sideways, or tap two, to swap.\n"
-				+ (
-					"Tap Raise to start or stop lifting."
-					if Settings.raise_toggle
-					else "Hold Raise to lift the stack."
-				)
-			)
-			choose = "Tap an item to choose it"
-			dual_help = "Tap the other board to play it.\nDrag tiles to swap."
-		_:
-			var move := Settings.moves_prompt()
-			if Settings.last_device == Settings.Device.PAD:
-				move += " or stick"
-			controls = (
-				"%s  move\n%s  swap   %s  raise   %s  pause"
-				% [move, p.call(&"swap"), p.call(&"raise"), p.call(&"back")]
-			)
-			choose = "%s choose, %s select" % [Settings.moves_prompt(true), p.call(&"swap")]
-			dual_help = (
-				"%s  switch board   %s  pause\n%s  swap   %s  raise"
-				% [p.call(&"switch_board"), p.call(&"back"), p.call(&"swap"), p.call(&"raise")]
-			)
-	_help_label.text = controls + "\n" + HELP_TEXT
-	main_menu.set_hint(choose, menu_items().size())
+	dual_help = HudView.dual_help_text()
+	_help_label.text = HudView.controls_text() + "\n" + HELP_TEXT
+	main_menu.set_hint(HudView.choose_text(), menu_items().size())
 	if _banner.visible:
 		_refresh_banner()
 	if screen == Screen.MENU:
@@ -942,17 +896,10 @@ func _update_hud() -> void:
 
 func _update_menu() -> void:
 	var items := menu_items()
-	var texts := {}
-	for id: StringName in [&"continue", &"continue_dual"]:
-		if id in items:
-			var mode := Saves.DUAL if id == &"continue_dual" else Saves.NORMAL
-			texts[id] = MainMenu.continue_text(id, load_run(mode))
-	if not profile.dual_unlocked():
-		texts[&"dual"] = "? Mode  (locked)"
 	var selected: StringName = items[clampi(menu_index, 0, items.size() - 1)]
-	if confirm_new and selected in [&"new", &"dual"]:
-		texts[selected] = MainMenu.confirm_text()
-	main_menu.refresh(items, menu_index, texts, MainMenu.tip(selected, profile.dual_unlocked()))
+	var unlocked := profile.dual_unlocked()
+	var texts := MainMenu.row_texts(items, load_run, unlocked, selected, confirm_new)
+	main_menu.refresh(items, menu_index, texts, MainMenu.tip(selected, unlocked))
 
 
 # --- Saves -----------------------------------------------------------------

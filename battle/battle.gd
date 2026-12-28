@@ -98,13 +98,9 @@ const SPRITES: Dictionary = {
 
 const HP_GOOD := Color("#5cd67a")
 const HP_LOW := Color("#ff5b5b")
-const FLOAT_SIZE: int = 20
-## How far a float rises as it fades (BattleView keeps it in the strip).
-const FLOAT_RISE: float = 24.0
 ## Crit numbers float this far from the other damage numbers: lower
 ## left, clear of them and of the WEAK! tag.
 const CRIT_FLOAT_SHIFT := Vector2(-140, 60)
-const FLOAT_MIN_SIZE: int = 16
 
 ## Slot 0 is the campaign's hero; the dual mode adds slot 1.
 var party: Array[PartyMember] = [PartyMember.new(Hero.new())]
@@ -142,6 +138,8 @@ var width: float = WIDTH
 ## Scales the stage's foes: {hp, dmg, every}. Dual Mode's are
 ## Campaign.DUAL's, pushed down by the game.
 var foe_mult: Dictionary = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
+## Floating numbers and words (Floats), which BattleView draws.
+var floats := Floats.new()
 
 # BattleView, Battle's drawing half, reads these underscored fields.
 var _phase_t: float = 0.0
@@ -157,8 +155,6 @@ var _time: float = 0.0
 var _volleys: Dictionary = {}
 ## Orbs in flight: {kind, chain, slot, p0, p1, p2, delay, t}
 var _orbs: Array[Dictionary] = []
-## Floating text: {text, pos, t, color, key, n}
-var _floats: Array[Dictionary] = []
 ## Short-lived bursts: {pos, t, color, r}
 var _fx: Array[Dictionary] = []
 
@@ -218,7 +214,7 @@ func _begin(n: int) -> void:
 	stage_name = Campaign.stage_info(n)["name"]
 	foe_index = 0
 	_orbs.clear()
-	_floats.clear()
+	floats.clear()
 	_fx.clear()
 	events.clear()
 	_volleys.clear()
@@ -421,7 +417,8 @@ func stage_info() -> Dictionary:
 
 
 func foe_count() -> int:
-	return (Campaign.STAGES[stage - 1]["foes"] as Array).size()
+	var foes: Array = Campaign.STAGES[stage - 1]["foes"]
+	return foes.size()
 
 
 ## Advances the battle by delta seconds. Called from _process, or by tests.
@@ -439,9 +436,7 @@ func step(delta: float) -> void:
 		m.flash = maxf(0.0, m.flash - delta)
 		m.lunge = maxf(0.0, m.lunge - delta)
 	_enemy_flash_ready = maxf(0.0, _enemy_flash_ready - delta)
-	for f in _floats:
-		f["t"] -= delta
-	_floats = _floats.filter(func(f: Dictionary) -> bool: return f["t"] > 0.0)
+	floats.step(delta)
 	for f in _fx:
 		f["t"] -= delta
 	_fx = _fx.filter(func(f: Dictionary) -> bool: return f["t"] > 0.0)
@@ -759,7 +754,7 @@ func _strike(amount: int, color: Color, slot: int = 0) -> int:
 func _heal_hero(amount: int, slot: int = 0) -> int:
 	var healed := party[slot].hero.heal(amount)
 	if healed > 0:
-		_float_text("+%d", healed, _hero_center(slot) + Vector2(0, -50), HP_GOOD, "heal%d" % slot)
+		floats.number("+%d", healed, _hero_center(slot) + Vector2(0, -50), HP_GOOD, "heal%d" % slot)
 	return healed
 
 
@@ -792,7 +787,7 @@ func _hit_enemy(
 	var at := Vector2(enemy.x, GROUND_Y - 110)
 	if key != "dmg":
 		at += CRIT_FLOAT_SHIFT
-	_float_text(fmt, amount, at, color, key, enemy.max_hp)
+	floats.number(fmt, amount, at, color, key, enemy.max_hp)
 	if burst:
 		_fx.append({"pos": _enemy_center(), "t": 0.25, "color": color, "r": 26.0})
 	if enemy.hp <= 0:
@@ -828,7 +823,7 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var ko := h.take_damage(dealt)
 	if m.flash <= 0.0 and not reduce_flashing:
 		m.flash = HIT_FLASH
-	_float_text("-%d", dealt, _hero_center(slot) + Vector2(0, -50), HP_LOW, "hurt%d" % slot)
+	floats.number("-%d", dealt, _hero_center(slot) + Vector2(0, -50), HP_LOW, "hurt%d" % slot)
 	hero_hurt.emit(dealt)
 	if ko:
 		active = false
@@ -838,7 +833,7 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 
 func _gain_exp(amount: int, slot: int = 0) -> void:
 	var h := party[slot].hero
-	_float_text(
+	floats.number(
 		"+%d EXP",
 		amount,
 		_hero_center(slot) + Vector2(90 * party[slot].facing, -30),
@@ -870,83 +865,17 @@ func _impact(hold: float, shake: float) -> void:
 ## A big word over the foe, like "BREAK!".
 func _shout(text: String, color: Color) -> void:
 	var pos := Vector2(enemy_home_x, GROUND_Y - 150) if enemy == null else _enemy_center()
-	for f in _floats:  # A second word from the same clear goes below the first.
-		if f.get("shout", false) and f["t"] > 0.6:
-			pos.y += 34.0
-	_add_float(text, pos + Vector2(0, -70), 1.2, color, text, 30)["shout"] = true
+	floats.shout(text, pos, color)
 
 
 ## A short word near the foe, once per burst (e.g. "WEAK!").
 func _tag(text: String, color: Color) -> void:
-	for f in _floats:
-		if f["key"] == text and f["t"] > 0.4:
-			return
-	var pos := _enemy_center() + Vector2(-70, -60)
-	_add_float(text, pos, 0.9, color, text, 16)
+	floats.tag(text, _enemy_center() + Vector2(-70, -60), color)
 
 
-## Skill words (and LV UP!) over the member in `slot`, like "RAGE ×2": one
-## line, so words within 0.3 s of its first join it and later ones replace it.
+## Skill words (and LV UP!) over the member in `slot`, like "RAGE ×2".
 func _say(text: String, slot: int) -> void:
-	var key := "say%d" % slot
-	for f in _floats:
-		if f["key"] == key:
-			if f["t"] > 0.7:  # The window runs from the first word: it doesn't slide.
-				f["text"] = join_words(f["text"], text)
-			else:
-				f["text"] = text
-				f["t"] = 1.0
-			return
-	_add_float(text, _hero_center(slot) + Vector2(0, -96), 1.0, Color("#ffe066"), key, 18)
-
-
-## `line` with `text` joined on: a newer count of the same word ("SHIELD 24"
-## after "SHIELD 12") takes the older one's place instead of repeating it.
-static func join_words(line: String, text: String) -> String:
-	var parts := line.split(" · ")
-	for part in text.split(" · "):
-		var word := part.get_slice(" ", 0)
-		var at := -1
-		for i in parts.size():
-			if parts[i].get_slice(" ", 0) == word:
-				at = i
-		if at >= 0:
-			parts[at] = part
-		else:
-			parts.append(part)
-	return " · ".join(parts)
-
-
-## Adds a floating number, merging into a recent one of the same key so a
-## burst of orbs reads as one total.
-## With `size_ref` (a foe's max HP) the number grows with its share of it.
-func _float_text(
-	fmt: String, amount: int, pos: Vector2, color: Color, key: String, size_ref: int = 0
-) -> void:
-	for f in _floats:
-		if f["key"] == key and f["t"] > 0.75:
-			f["n"] += amount
-			f["text"] = fmt % f["n"]
-			f["t"] = 1.0
-			f["size"] = _float_size(f["n"], size_ref)
-			return
-	_add_float(fmt % amount, pos, 1.0, color, key, _float_size(amount, size_ref))["n"] = amount
-
-
-## Adds floating text for `t` seconds and returns its entry (to add fields to).
-func _add_float(
-	text: String, pos: Vector2, t: float, color: Color, key: String, size: int = FLOAT_SIZE
-) -> Dictionary:
-	var f := {"text": text, "pos": pos, "t": t, "color": color, "key": key, "n": 0, "size": size}
-	_floats.append(f)
-	return f
-
-
-## 16 px for a scratch up to 32 px for a third of the foe's HP or more.
-static func _float_size(amount: int, size_ref: int) -> int:
-	if size_ref <= 0:
-		return FLOAT_SIZE
-	return FLOAT_MIN_SIZE + roundi(16.0 * clampf(3.0 * amount / size_ref, 0.0, 1.0))
+	floats.say(text, "say%d" % slot, _hero_center(slot) + Vector2(0, -96))
 
 
 func _orb_point(o: Dictionary, t: float) -> Vector2:

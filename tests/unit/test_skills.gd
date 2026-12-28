@@ -266,7 +266,7 @@ func test_cleave_crits_show_where_they_land() -> void:
 	var base := damage_from(KIND.ATTACK)
 	fix_dice(true)
 	land(KIND.ATTACK, 3)  # One Rage stack, then the orbs land: each crits.
-	var texts: Array = battle._floats.map(func(f: Dictionary) -> String: return f["text"])
+	var texts: Array = battle.floats.items.map(func(f: Dictionary) -> String: return f["text"])
 	assert_true(texts.any(func(t: String) -> bool: return t.ends_with("CRIT")), str(texts))
 	var raged := roundi(base * Kit.rage_mult(battle.party[0]))  # The stack from that match.
 	assert_eq(damage_from(KIND.ATTACK), roundi(raged * Skills.CRIT_MULT))
@@ -439,7 +439,7 @@ func test_buffs_show_as_words() -> void:
 	enter_fight()
 	give([&"rage"])
 	land(KIND.ATTACK, 4)
-	var says := battle._floats.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
+	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 	assert_eq(says[0]["text"], "RAGE ×1")
 	for id: StringName in [&"ward", &"dodge", &"plating", &"rage", &"fortify", &"zeal", &"taunt"]:
