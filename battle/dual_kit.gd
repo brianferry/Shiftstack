@@ -1,10 +1,12 @@
 class_name DualKit
 extends RefCounted
 ## The Dual trees' rules (D-015): what each class's party-role skills do. The
-## Knight tanks (Taunt, Intervene, Shield Wall, Stalwart), the Healer sustains
-## and buffs (Renew, Triage, Inspire, Sanctuary), the Mage controls and bursts
-## (Frostbind, Glacier, Ignite, Meteor) and the Rogue weakens the foe (Vanish,
-## Backstab, Expose, Cripple). D-020, D-023. Like Kit: pure, it changes buffs, the
+## Knight tanks (Taunt, Intervene, Bastion; Shield Wall, Stalwart, Breakwater),
+## the Healer sustains and buffs (Renew, Triage, Lifeline; Inspire, Sanctuary,
+## Benediction), the Mage controls and bursts (Frostbind, Glacier, Deep Freeze;
+## Ignite, Meteor, Cataclysm) and the Rogue weakens the foe (Vanish, Backstab,
+## Assassinate; Expose, Cripple, Contagion). D-020, D-023, D-025. Like Kit:
+## pure, it changes buffs, the
 ## foe and Aggro and returns effects or numbers for Battle. With a party of
 ## one every rule is a no-op (1.0, the slot itself, no effects), so Normal
 ## Mode plays as before. Tests: tests/unit/test_dual_kit.gd.
@@ -23,8 +25,8 @@ const BUFF_NOW: Dictionary = {
 
 
 ## A clear by the member in `slot`: `kinds` is {tile kind: tiles of it}. Sets
-## off Taunt, Shield Wall, Renew, Inspire, Frostbind, Glacier, Meteor and
-## Vanish. `foe` may be null;
+## off Taunt, Shield Wall, Renew, Inspire (Benediction's longer), Frostbind,
+## Glacier, Deep Freeze, Meteor (Cataclysm's at ×2) and Vanish. `foe` may be null;
 ## `speed` is the game speed its clock runs at. Glacier's {spend_heavy} is
 ## carried out by Battle, as a counter is.
 static func on_clear(
@@ -60,7 +62,11 @@ static func on_clear(
 		var n := partner.buffs.add(&"renew", Skills.MAX_STACKS, Skills.BUFF_TIME)
 		out.append({"say": "RENEW ×%d" % n})
 	if m.has(&"inspire") and specials >= big:
-		var n := partner.buffs.add(&"inspire", Skills.MAX_STACKS, Skills.BUFF_TIME)
+		var blessed := m.has(&"benediction")
+		var cap := Skills.BENEDICTION_CAP if blessed else Skills.MAX_STACKS
+		var n := partner.buffs.add(
+			&"inspire", cap, Skills.LONG_TIME if blessed else Skills.BUFF_TIME
+		)
 		out.append({"say": "INSPIRE ×%d" % n})
 	if m.has(&"vanish") and guards >= big:
 		aggro.points[slot] *= 0.5
@@ -70,7 +76,8 @@ static func on_clear(
 	return out
 
 
-## The Mage's part of a clear by member `m`: Frostbind, Glacier and Meteor.
+## The Mage's part of a clear by member `m`: Frostbind, Glacier, Deep Freeze
+## and Meteor (at a ×2 chain with Cataclysm).
 ## `bolts` and `freezes` are true for a match of each.
 static func _mage_clear(
 	out: Array[Dictionary],
@@ -88,7 +95,11 @@ static func _mage_clear(
 	if m.has(&"frostbind") and freezes:
 		var slowed := foe.buffs.add(&"frostbind", Skills.MAX_STACKS, Skills.BUFF_TIME)
 		out.append({"say": "FROSTBIND ×%d" % slowed})
-	if m.has(&"meteor") and chain >= Skills.METEOR_CHAIN and bolts:
+		if m.has(&"deep_freeze") and chain >= 2 and slowed >= Skills.MAX_STACKS:
+			foe.buffs.remove(&"frostbind")  # Spent: the slow becomes a freeze.
+			out.append({"stall": Skills.DEEP_FREEZE_STALL, "say": "DEEP FREEZE!"})
+	var need := Skills.CATACLYSM_CHAIN if m.has(&"cataclysm") else Skills.METEOR_CHAIN
+	if m.has(&"meteor") and chain >= need and bolts:
 		out.append({"burst": m.hero.mag * Skills.METEOR_MULT, "kind": StackBoard.Kind.ATTACK})
 		out.append({"say": "METEOR!"})
 
@@ -135,7 +146,8 @@ static func glacier_can_cancel(foe: Enemy, speed: float) -> bool:
 
 ## The multiplier on damage from the member in `slot` (a strike, swing or,
 ## with `spell`, a spell): Inspire, Ignite on a stalled or staggered foe,
-## Expose on a poisoned foe, and the synergies' Surge and Clarity.
+## Assassinate on a foe under ASSASSINATE_SHARE of its HP, Expose on a
+## poisoned foe, and the synergies' Surge and Clarity.
 static func damage_mult(party: Array[PartyMember], slot: int, foe: Enemy, spell: bool) -> float:
 	if party.size() < 2:
 		return 1.0
@@ -144,6 +156,8 @@ static func damage_mult(party: Array[PartyMember], slot: int, foe: Enemy, spell:
 	mult *= Synergy.damage_mult(m, spell)
 	if spell and m.has(&"ignite") and foe != null and (foe.frost > 0.0 or foe.stagger > 0.0):
 		mult *= Skills.IGNITE_MULT
+	if not spell and m.has(&"assassinate") and foe != null and _low(foe):
+		mult *= Skills.ASSASSINATE_MULT
 	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"expose"):
 		mult *= Skills.EXPOSE_MULT
 	return mult
@@ -217,6 +231,54 @@ static func on_guard_orb(party: Array[PartyMember], slot: int, orbs: int) -> Arr
 	return out
 
 
+## A Shield orb of the member in `slot`, `orbs` orbs' worth: with Bastion,
+## while the foe's next hit is aimed at them (`aimed`), the Shield gets
+## BASTION_MULT's extra share on top, up to the Shield's cap. Before Kit's own
+## Shield, so its number counts both.
+static func bastion(party: Array[PartyMember], slot: int, aimed: int, orbs: int) -> void:
+	if party.size() < 2 or aimed != slot or not party[slot].has(&"bastion"):
+		return
+	var m := party[slot]
+	var cap := maxi(roundi(m.hero.max_hp * Kit.SHIELD_CAP), m.buffs.stacks(&"ward"))
+	var extra := m.hero.max_hp * Kit.SHIELD_PER_ORB * orbs * (Skills.BASTION_MULT - 1.0)
+	m.buffs.add(&"ward", cap, Kit.WARD_TIME, maxi(1, roundi(extra)))
+
+
+## A hit on the member in `slot` (`heavy` if a heavy one): with Breakwater,
+## while their Shield Wall is up, BREAKWATER_BREAK Break for the foe.
+static func breakwater(party: Array[PartyMember], slot: int, heavy: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var m := party[slot]
+	if party.size() > 1 and heavy and m.has(&"breakwater") and m.buffs.has(&"shield_wall"):
+		out.append({"break_fill": Skills.BREAKWATER_BREAK, "say": "BREAKWATER"})
+	return out
+
+
+## The damage a hit of `dealt` may do to the member in `slot`: with a
+## Lifeline in the party not yet spent this stage, a hit that would fell them
+## leaves them at 1 HP (spending it). Battle heals them after.
+static func lifeline(party: Array[PartyMember], slot: int, dealt: int) -> int:
+	var by := slot_with(party, &"lifeline")
+	var h := party[slot].hero
+	if party.size() < 2 or by < 0 or party[by].lifeline_spent or dealt < h.hp:
+		return dealt
+	party[by].lifeline_spent = true
+	return h.hp - 1
+
+
+## A new foe `next` after `fallen` in the same stage: with Contagion, the
+## poison on `fallen` passes on to it. True if it did.
+static func contagion(party: Array[PartyMember], fallen: Enemy, next: Enemy) -> bool:
+	if party.size() < 2 or fallen == null or fallen.poison <= 0.0:
+		return false
+	if not _anyone_has(party, &"contagion"):
+		return false
+	next.poison = fallen.poison
+	next.poison_tick = Kit.POISON_TICK
+	next.poison_slot = fallen.poison_slot
+	return true
+
+
 ## Member `m`'s Renew over `secs`: the HP it heals now (whole points; the
 ## rest carries over).
 static func renew_tick(m: PartyMember, secs: float) -> int:
@@ -249,6 +311,11 @@ static func slot_with(party: Array[PartyMember], id: StringName) -> int:
 		if party[i].has(id):
 			return i
 	return -1
+
+
+## True if `foe` is under ASSASSINATE_SHARE of its HP.
+static func _low(foe: Enemy) -> bool:
+	return foe.hp < foe.max_hp * Skills.ASSASSINATE_SHARE
 
 
 static func _anyone_has(party: Array[PartyMember], id: StringName) -> bool:

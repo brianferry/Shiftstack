@@ -113,3 +113,18 @@ func test_scaling_and_board_level_never_go_down() -> void:
 func test_every_area_track_exists() -> void:
 	for area: Dictionary in Campaign.AREAS:
 		assert_has(Sound.MUSIC, area["music"], area["name"])
+
+
+func test_dual_has_one_mid_boss_halfway_and_normal_none() -> void:
+	var at := Campaign.midboss_stage(true)
+	assert_eq(at, Campaign.stage_count(true) / 2, "halfway (D-025)")
+	assert_eq(Campaign.stage_info(at, true)["name"], "Frostfell II")
+	assert_true(Campaign.is_boss_stage(at, true), "drawn and fought as a boss")
+	assert_eq(Campaign.midboss_stage(false), 0, "Normal has none")
+	var kinds := []
+	for s: Dictionary in Campaign.stages(true):
+		kinds.append_array(s["foes"])
+	assert_eq(kinds.count("midboss"), 1, "only one")
+	assert_true("midboss" in Campaign.BOSS_KINDS)
+	var hp := func(kind: String) -> int: return Campaign.ENEMIES[kind]["hp"]
+	assert_between(hp.call("midboss"), hp.call("boss"), hp.call("final"), "between the two")

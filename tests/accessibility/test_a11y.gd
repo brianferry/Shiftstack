@@ -672,19 +672,21 @@ func test_every_skill_is_reachable_and_learnable_by_keyboard() -> void:
 	var tree: SkillTree = game.skill_tree
 	var hero := Hero.new()
 	hero.skill_points = 1
-	tree.open(hero)
-	var seen := {}
-	var branches := Skills.branches(hero.role)
-	for b in branches.size():
-		for t in SkillTree.CONTINUE_ROW:
-			seen[tree.selected()] = true
-			_press(tree, &"cursor_down")
-		_press(tree, &"cursor_right")
-	assert_true(seen.has(&""), "the Continue row is reachable")
-	seen.erase(&"")
-	assert_eq(seen.size(), branches.size() * Skills.TIERS, "arrows visit all skills")
-	for id: StringName in seen:
-		assert_true(Skills.belongs(hero.role, id), "%s is the hero's" % id)
+	for dual: bool in [true, false]:  # Dual's deeper trees, then Normal's.
+		tree.open(hero, "", dual)
+		var seen := {}
+		var branches := Skills.branches(hero.role, dual)
+		for b in branches.size():
+			for t in tree.continue_row():
+				seen[tree.selected()] = true
+				_press(tree, &"cursor_down")
+			_press(tree, &"cursor_right")
+		assert_true(seen.has(&""), "the Continue row is reachable")
+		seen.erase(&"")
+		var all := branches.size() * Skills.tiers(hero.role, dual)
+		assert_eq(seen.size(), all, "arrows visit all skills (dual %s)" % dual)
+		for id: StringName in seen:
+			assert_true(Skills.belongs(hero.role, id), "%s is the hero's" % id)
 	var first := Skills.at(hero.role, 0, 1)
 	assert_eq(tree.selected(), first, "and wrap around")
 	tree._lock = 0.0  # Past the just-opened guard.

@@ -24,7 +24,6 @@ const DIM_COLOR := Color(0.64, 0.64, 0.7)
 ## Learn and close keys are ignored this long after opening, so the Space
 ## that dismissed the stage-clear banner (or a mashed one) can't spend a point.
 const OPEN_LOCK: float = 0.5
-const CONTINUE_ROW: int = Skills.TIERS + 1
 ## Where its nodes go on a portrait phone (PortraitRects).
 const PORTRAIT_RECTS: Dictionary = {
 	".": Rect2(0, 0, 720, 1280),
@@ -45,7 +44,7 @@ var hero: Hero = Hero.new()
 var dual: bool = false
 ## Column index into the hero's branches (Skills.branches).
 var branch: int = 0
-## 1..Skills.TIERS for a skill, CONTINUE_ROW for the Continue row.
+## 1..the trees' depth for a skill, continue_row() for the Continue row.
 var tier: int = 1
 ## Shown on the Continue row, e.g. "Caverns".
 var next_stage_name: String = ""
@@ -56,6 +55,8 @@ var board_name: String = ""
 var _cells: Array = []
 ## The branch ids shown, one per column.
 var _branches: Array[int] = []
+## How deep those trees go (Skills.tiers).
+var _tiers: int = Skills.TIERS
 var _lock: float = 0.0
 
 @onready var _grid: GridContainer = $Grid
@@ -69,7 +70,7 @@ var _lock: float = 0.0
 func _ready() -> void:
 	_build()
 	_continue.mouse_filter = Control.MOUSE_FILTER_STOP
-	_continue.gui_input.connect(_on_cell_input.bind(0, CONTINUE_ROW))
+	_continue.gui_input.connect(_on_cell_input.bind(0, -1))
 	Settings.changed.connect(_refresh)
 	Settings.device_changed.connect(_refresh)
 	_refresh()
@@ -85,9 +86,9 @@ func open(who: Hero, next_name: String = "", in_dual: bool = false, board: Strin
 	next_stage_name = next_name
 	_build()
 	branch = 0
-	tier = CONTINUE_ROW
+	tier = continue_row()
 	var found := false
-	for t in range(1, Skills.TIERS + 1):
+	for t in range(1, _tiers + 1):
 		for b in _branches.size():
 			if not found and Skills.can_learn(hero, skill_at(b, t)):
 				branch = b
@@ -121,7 +122,12 @@ func leave() -> void:
 
 ## The selected skill, or &"" on the Continue row.
 func selected() -> StringName:
-	return skill_at(branch, tier) if tier <= Skills.TIERS else &""
+	return skill_at(branch, tier) if tier <= _tiers else &""
+
+
+## The Continue row's place, below the trees' last tier.
+func continue_row() -> int:
+	return _tiers + 1
 
 
 ## The hero's skill in column `b` at tier `t`.
@@ -136,6 +142,7 @@ func _build() -> void:
 		child.queue_free()
 	_cells = []
 	_branches = Skills.branches(hero.role, dual)
+	_tiers = Skills.tiers(hero.role, dual)
 	_grid.columns = _branches.size()
 	for b in _branches:
 		var header := Label.new()
@@ -145,7 +152,7 @@ func _build() -> void:
 		header.add_theme_font_size_override("font_size", HEADER_FONT_SIZE)
 		_grid.add_child(header)
 		_cells.append([])
-	for t in range(1, Skills.TIERS + 1):
+	for t in range(1, _tiers + 1):
 		for b in _branches.size():
 			var cell := _make_cell(b, skill_at(b, t))
 			cell.gui_input.connect(_on_cell_input.bind(b, t))
@@ -175,10 +182,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var handled := true
 	if event.is_action_pressed("cursor_up", true):
-		tier = posmod(tier - 2, CONTINUE_ROW) + 1
+		tier = posmod(tier - 2, continue_row()) + 1
 		Sound.play(&"menu_move")
 	elif event.is_action_pressed("cursor_down", true):
-		tier = posmod(tier, CONTINUE_ROW) + 1
+		tier = posmod(tier, continue_row()) + 1
 		Sound.play(&"menu_move")
 	elif event.is_action_pressed("cursor_left", true):
 		branch = posmod(branch - 1, _branches.size())
@@ -238,11 +245,13 @@ func _on_cell_input(event: InputEvent, b: int, t: int) -> void:
 	if not visible or not Settings.is_tap(event):
 		return
 	accept_event()
-	var already := (t == CONTINUE_ROW and tier == CONTINUE_ROW) or (b == branch and t == tier)
-	if t != CONTINUE_ROW:
+	var row := continue_row() if t < 0 else t  # -1: the Continue row.
+	var on_continue := row == continue_row()
+	var already := (on_continue and tier == row) or (b == branch and row == tier)
+	if not on_continue:
 		branch = b
-	tier = t
-	if t == CONTINUE_ROW or already:
+	tier = row
+	if on_continue or already:
 		if _lock <= 0.0:
 			learn_selected()
 	else:
@@ -269,7 +278,7 @@ func _refresh() -> void:
 	if board_name != "":
 		_title.text = "%s:  %s" % [board_name.to_upper(), _title.text]
 	for b in _branches.size():
-		for t in range(1, Skills.TIERS + 1):
+		for t in range(1, _tiers + 1):
 			var cell_id := skill_at(b, t)
 			var cell: Dictionary = _cells[b][t - 1]
 			var is_selected: bool = b == branch and t == tier

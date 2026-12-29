@@ -446,6 +446,8 @@ func _spawn_enemy() -> void:
 		Campaign.exp_scale(stage)
 	)
 	e.every *= foe_mult["every"]
+	if foe_index > 0 and DualKit.contagion(party, enemy, e):
+		_say("CONTAGION", e.poison_slot)  # The fallen foe's poison spreads.
 	e.x = enemy_enter_x
 	e.boss = kind in Campaign.BOSS_KINDS
 	if e.boss:
@@ -540,18 +542,13 @@ func _foe_attack() -> void:
 	if heavy and phase == Phase.FIGHT:  # Not if the hit's reflection killed the foe.
 		events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
 		garbage_attack.emit(DualKit.garbage_width(party, slot, e.garbage_w), slot)
+		_apply_effects(DualKit.breakwater(party, slot, heavy), slot)
 
 
 ## After an attack, the foe turns to whoever has the most aggro (a party of
 ## one: its only member).
 func _advance_target(e: Enemy) -> void:
 	e.target = aggro.top(e.target) if party.size() > 1 else 0
-
-
-## True if the foe's next hit is aimed at the partner of the member in
-## `slot` (Backstab).
-func _partner_next(slot: int) -> bool:
-	return enemy != null and party.size() > 1 and aimed_at() != slot
 
 
 ## Adds `amount` (damage dealt, or HP restored with `per` PER_HEAL) to the
@@ -613,6 +610,7 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 				return
 			if kind == StackBoard.Kind.DEFENSE and party.size() > 1:
 				aggro.on_guard(slot, m.hero.role, mult)
+				DualKit.bastion(party, slot, aimed_at(), chain * mult)
 				_apply_effects(DualKit.on_guard_orb(party, slot, chain * mult), 1 - slot, entry)
 			_apply_effects(Kit.on_orb(m, kind, chain, mult), slot, entry)
 		StackBoard.Kind.STAR:
@@ -703,6 +701,8 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 			events.credit(entry, "charge", party[slot].add_charge(fx["charge"]))
 		if fx.has("break_fill"):
 			_fill_break(fx["break_fill"])
+		if fx.has("heal"):
+			_heal_hero(fx["heal"], slot)
 		if fx.has("spend_heavy") and _enemy_targetable():
 			_spend_heavy(enemy)
 		if fx.has("cast"):
@@ -718,7 +718,7 @@ func _strike(amount: int, color: Color, slot: int = 0) -> int:
 	amount = roundi(amount * Kit.rage_mult(party[slot]))
 	amount = roundi(amount * DualKit.damage_mult(party, slot, enemy, false))
 	var mult := Kit.crit_mult(party[slot], dice)
-	var next := _partner_next(slot)
+	var next := enemy != null and party.size() > 1 and aimed_at() != slot  # Backstab's.
 	if mult <= 1.0 and _enemy_targetable() and DualKit.backstabs(party[slot], next, dice):
 		mult = Skills.CRIT_MULT
 	if mult <= 1.0:
@@ -743,8 +743,6 @@ func _resonate(slot: int, kinds: Dictionary, foe: Enemy) -> void:
 		elif fx.has("shout"):
 			_shout(fx["shout"], Color("#ffe066"))
 			events.add(fx["shout"])
-		elif fx.has("heal"):
-			_heal_hero(fx["heal"], fx["slot"])
 		else:
 			_apply_effects([fx], fx["slot"])
 
@@ -798,7 +796,7 @@ func _hit_enemy(
 
 ## A foe's hit on the member in `slot`: scaled by difficulty, maybe dodged
 ## (Evade), then softened by Plating and a Shield or Bubble (Kit.absorb).
-## Fortify and Reflect send part of it back.
+## Fortify and Reflect send part of it back; a Lifeline holds a fall at 1 HP.
 func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var m := party[slot]
 	var h := m.hero
@@ -815,11 +813,15 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 		_say("BLOCKED", slot)
 		events.add("Hit BLOCKED", {}, 1, 0, slot)
 		return
-	var ko := h.take_damage(dealt)
+	var held := DualKit.lifeline(party, slot, dealt)  # A Lifeline saves a fall.
+	var ko := h.take_damage(held)
+	if held < dealt:
+		events.add("LIFELINE! saved from falling", {}, 1, 0, slot)
+		_apply_effects([{"say": "LIFELINE", "heal": roundi(h.max_hp * Skills.LIFELINE_HEAL)}], slot)
 	if m.flash <= 0.0 and not reduce_flashing:
 		m.flash = HIT_FLASH
-	floats.number("-%d", dealt, _hero_center(slot) + Vector2(0, -50), HP_LOW, "hurt%d" % slot)
-	hero_hurt.emit(dealt)
+	floats.number("-%d", held, _hero_center(slot) + Vector2(0, -50), HP_LOW, "hurt%d" % slot)
+	hero_hurt.emit(held)
 	if ko:
 		active = false
 		phase = Phase.DONE

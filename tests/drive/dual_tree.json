@@ -4,6 +4,8 @@
   {"frame": 150, "prop": "step", "set": 1},
   {"frame": 200, "screenshot": "dual_panel.png"},
   {"frame": 202, "prop": "step", "set": 2},
-  {"frame": 215, "screenshot": "dual_role_tree.png"}
+  {"frame": 215, "screenshot": "dual_role_tree.png"},
+  {"frame": 217, "prop": "step", "set": 3},
+  {"frame": 402, "screenshot": "midboss_clear.png"}
  ]
 }

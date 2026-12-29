@@ -716,23 +716,24 @@ func _on_hero_hurt(_amount: int) -> void:
 func _on_stage_cleared() -> void:
 	if screen != Screen.PLAY:
 		return
-	if stage >= Campaign.stage_count(dual):
-		var before := profile.copy()
+	var before := profile.copy()
+	var won := stage >= Campaign.stage_count(dual)
+	var text := "STAGE %d CLEAR!\nScore %d  ·  %s" % [stage, score, _levels_text(heroes)]
+	if won:
 		if dual:
 			profile.dual_wins += 1
 		else:
 			profile.record_normal_win(hero.role)
+		text = "VICTORY!\nScore %d  ·  %s" % [score, _levels_text(heroes)]
+	elif dual and stage == Campaign.midboss_stage(true):
+		profile.dual_midboss = true  # Unlocks the Rogue (D-025).
+		text = "MID-BOSS DEFEATED!\n" + text
+	if won or profile.to_dict() != before.to_dict():
 		profile.save_to(profile_path)
-		var text := "VICTORY!\nScore %d  ·  %s" % [score, _levels_text(heroes)]
-		var opened := profile.newly_unlocked(before)
-		if not opened.is_empty():
-			text += "\nUnlocked: %s!" % ", ".join(opened)
-		_end_stage(Screen.VICTORY, text)
-	else:
-		_end_stage(
-			Screen.STAGE_CLEAR,
-			"STAGE %d CLEAR!\nScore %d  ·  %s" % [stage, score, _levels_text(heroes)]
-		)
+	var opened := profile.newly_unlocked(before)
+	if not opened.is_empty():
+		text += "\nUnlocked: %s!" % ", ".join(opened)
+	_end_stage(Screen.VICTORY if won else Screen.STAGE_CLEAR, text)
 
 
 ## "LV 7", or in Dual Mode both heroes' levels, "LV 7 / 6", of heroes `of`.
@@ -890,7 +891,11 @@ func _update_hud() -> void:
 	var foe := mini(battle.foe_index + 1, battle.foe_count())
 	var last := ""
 	if foe == battle.foe_count():
-		last = "  (boss)" if Campaign.is_boss_stage(stage, dual) else "  (elite)"
+		last = "  (elite)"
+		if stage == Campaign.midboss_stage(dual):
+			last = "  (mid-boss)"
+		elif Campaign.is_boss_stage(stage, dual):
+			last = "  (boss)"
 	_foe_label.text = "Foe %d / %d%s" % [foe, battle.foe_count(), last]
 	_score_label.text = "Score  %d" % score
 

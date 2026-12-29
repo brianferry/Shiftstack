@@ -82,7 +82,7 @@ func test_each_class_has_two_branches_of_two_tiers() -> void:
 	var dual_classes := Classes.PLAYABLE.filter(
 		func(r: StringName) -> bool: return r not in Classes.NORMAL_ONLY
 	)
-	var dual := dual_classes.size() * 2 * Skills.TIERS  # Two Dual trees each.
+	var dual := dual_classes.size() * 2 * Skills.DUAL_TIERS  # Two Dual trees each.
 	assert_eq(Skills.SKILLS.size(), Classes.PLAYABLE.size() * 2 * Skills.TIERS + dual)
 
 
@@ -98,7 +98,7 @@ func test_dual_mode_offers_each_class_its_two_dual_trees_instead() -> void:
 		for b in Skills.DUAL_TREES:
 			assert_ne(Skills.branch_name(role, b), "")
 			assert_false(Skills.branch_name(role, b) in Classes.info(role)["trees"], "new names")
-			for t in range(1, Skills.TIERS + 1):
+			for t in range(1, Skills.tiers(role, true) + 1):
 				var id := Skills.at(role, b, t)
 				assert_ne(id, &"", "%s Dual branch %d tier %d" % [role, b, t])
 				assert_true(Skills.is_dual(id))
@@ -139,11 +139,18 @@ func test_a_save_with_a_skill_the_audit_removed_gets_its_point_back() -> void:
 		assert_eq(h.skill_points, 1, "%s refunded" % id)
 
 
-func test_each_class_has_two_dual_trees_of_two_tiers() -> void:
+func test_each_class_has_two_dual_trees_of_three_tiers() -> void:
+	assert_eq(Skills.DUAL_TIERS, 3, "three deep (D-025)")
 	for role: StringName in [Classes.KNIGHT, Classes.HEALER, Classes.MAGE, Classes.ROGUE]:
+		assert_eq(Skills.tiers(role, true), Skills.DUAL_TIERS, role)
+		assert_eq(Skills.tiers(role, false), Skills.TIERS, "%s's Normal trees" % role)
 		for b in Skills.DUAL_TREES:
-			for t in range(1, Skills.TIERS + 1):
+			for t in range(1, Skills.DUAL_TIERS + 1):
 				assert_ne(Skills.at(role, b, t), &"", "%s tree %d tier %d" % [role, b, t])
+			assert_eq(Skills.at(role, b, Skills.DUAL_TIERS + 1), &"", "no deeper")
+	assert_eq(Skills.tiers(Classes.MECHA, true), Skills.TIERS, "Normal only: its own trees")
+	var lv := Hero.LEVELS_PER_POINT * Skills.DUAL_TIERS * Skills.DUAL_TREES.size()
+	assert_lt(lv, 34, "all six learned before a run's end (heroes reach LV 34 or more)")
 
 
 func test_every_skill_has_an_icon_and_text() -> void:
@@ -512,7 +519,7 @@ func test_a_choice_needs_a_point_and_a_skill_left_to_learn() -> void:
 		h.skill_points = 1
 		assert_true(Skills.has_choice(h, dual), "a point and a skill")
 		h.skill_points = 9
-		for t in range(1, Skills.TIERS + 1):
+		for t in range(1, Skills.tiers(h.role, dual) + 1):
 			for b in Skills.branches(h.role, dual):
 				assert_true(Skills.learn(h, Skills.at(h.role, b, t)))
 		assert_gt(h.skill_points, 0)

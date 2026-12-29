@@ -298,6 +298,185 @@ def cripple():  # A ball and chain.
     return g
 
 
+# The Dual trees' third tier (D-025).
+def bastion():  # A keep: battlements and a gate, holding the line.
+    return ascii_art(
+        [
+            "ll.ll.ll.ll.",
+            "lm.lm.lm.lm.",
+            "lmmlmmlmmlmm",
+            "lllllllllllm",
+            "lmmlllllmmlm",
+            "lllllllllllm",
+            "llllnnnnlllm",
+            "lllnddddnllm",
+            "lllnddddnllm",
+            "lllnddddnllm",
+            "lllnddddnllm",
+            "mmmnddddnmmm",
+        ],
+        2,
+        2,
+    )
+
+
+def breakwater():  # A wave breaking into foam against a shield's edge.
+    return ascii_art(
+        [
+            "......dddd....",
+            ".....dllmmd...",
+            "..ww.dllmmd...",
+            ".wCCwdllmmd...",
+            "wCBBCwlllmd...",
+            "CB..BCwllmd...",
+            "B....BCwlmd...",
+            ".....BBCwd....",
+            "....BBBBCw....",
+            "..BBBBBBBCw...",
+            ".BBBBBBBBBCCw.",
+            "BBBBBBBBBBBBBC",
+        ],
+        1,
+        2,
+    )
+
+
+def lifeline():  # A heart with a pulse line across it.
+    return ascii_art(
+        [
+            "..RRR...RRR...",
+            ".RPPRR.RPPRR..",
+            "RPPRRRRRRRRRR.",
+            "RPRRRRRRRRRRR.",
+            "RRRRRRwRRRRRR.",
+            "wwwwRwRwRwwwww",
+            "RRRRwRRRwRRRR.",
+            ".RRRRRRRRRRR..",
+            "..RRRRRRRRR...",
+            "...RRRRRRR....",
+            "....RRRRR.....",
+            ".....RRR......",
+            "......R.......",
+        ],
+        1,
+        2,
+    )
+
+
+def benediction():  # A halo over rays of light.
+    g = ascii_art(
+        [
+            "...tttttt...",
+            ".tt......tt.",
+            "t..........t",
+            ".tt......tt.",
+            "...tttttt...",
+        ],
+        2,
+        1,
+    )
+    return ascii_art(
+        [
+            "......w......",
+            "..w...w...w..",
+            "...w..w..w...",
+            "....w.i.w....",
+            ".....iii.....",
+            "wwwiiiwiiiwww",
+            ".....iii.....",
+            "....w.i.w....",
+            "...w..w..w...",
+        ],
+        1,
+        6,
+        g,
+    )
+
+
+def deep_freeze():  # A snowflake.
+    return ascii_art(
+        [
+            "......C......",
+            "...C.CwC.C...",
+            "....CCwCC....",
+            ".C...CwC...C.",
+            "CwC...w...CwC",
+            ".CwC..B..CwC.",
+            "..CwwwBwwwC..",
+            ".CwC..B..CwC.",
+            "CwC...w...CwC",
+            ".C...CwC...C.",
+            "....CCwCC....",
+            "...C.CwC.C...",
+            "......C......",
+        ],
+        1,
+        1,
+    )
+
+
+def cataclysm():  # A mountain bursting with fire.
+    return ascii_art(
+        [
+            "..P...R...P...",
+            "...R.PRP.R....",
+            "....RPtPR.....",
+            ".....RtR......",
+            ".....bRb......",
+            "....bbRbb.....",
+            "...bbbRRbb....",
+            "...bbRbbbbb...",
+            "..bbbbbbrbb...",
+            ".bbbrbbbbbrb..",
+            ".brbbbbrbbbbb.",
+            "rrbbbrrbbbrrbb",
+        ],
+        1,
+        2,
+    )
+
+
+def assassinate():  # A skull.
+    return ascii_art(
+        [
+            "...iiiiii...",
+            "..iiiiiiii..",
+            ".iiiiiiiiil.",
+            ".iiiiiiiiil.",
+            ".innniinnnl.",
+            ".innniinnnl.",
+            ".iinniinnil.",
+            "..iiiniiil..",
+            "...iinnil...",
+            "...ililil...",
+            "...l.l.l....",
+        ],
+        2,
+        2,
+    )
+
+
+def contagion():  # A drop of poison, and the drops it spreads to.
+    return ascii_art(
+        [
+            "....G.........",
+            "....G......G..",
+            "...GgG.....G..",
+            "...GgG....GgG.",
+            "..GggGG...GgG.",
+            "..GgwgG....G..",
+            ".GgwggGG......",
+            ".GggggGG..G...",
+            ".GgggGGG..G...",
+            ".GGgGGGG.GgG..",
+            "..GGGGG..GgG..",
+            "...GGG....G...",
+        ],
+        1,
+        2,
+    )
+
+
 ICONS = {
     "intervene": intervene,
     "shield_wall": shield_wall,
@@ -312,6 +491,14 @@ ICONS = {
     "backstab": backstab,
     "expose": expose,
     "cripple": cripple,
+    "bastion": bastion,
+    "breakwater": breakwater,
+    "lifeline": lifeline,
+    "benediction": benediction,
+    "deep_freeze": deep_freeze,
+    "cataclysm": cataclysm,
+    "assassinate": assassinate,
+    "contagion": contagion,
 }
 
 

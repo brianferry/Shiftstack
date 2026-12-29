@@ -21,7 +21,8 @@ const ATTACK_TIME_MULT: float = 0.94
 ## Enemy kinds. weak: the tile kind that does extra spell damage.
 ## garbage_every: every Nth attack is heavy and also sends a slab of garbage_w.
 ## exp: EXP for defeating it at stage 1. tint: optional sprite tint.
-## "boss" and "final" take their name, sprite and weakness from the stage.
+## "boss", "midboss" and "final" take their name, sprite and weakness from the
+## stage. Dual Mode's mid-boss (D-025) is between a boss and the final boss.
 ## break: optional Break gauge size (Enemy.BREAK_DEFAULT when absent).
 const ENEMIES: Dictionary = {
 	"slime":
@@ -292,6 +293,19 @@ const ENEMIES: Dictionary = {
 		"garbage_w": 6,
 		"sprite": "boss_demon"
 	},
+	"midboss":
+	{
+		"name": "Mid-boss",
+		"hp": 220,
+		"break": 12,
+		"dmg": 10,
+		"every": 4.4,
+		"exp": 30,
+		"weak": StackBoard.Kind.ATTACK,
+		"garbage_every": 2,
+		"garbage_w": 6,
+		"sprite": "golem"
+	},
 	"final":
 	{
 		"name": "Final boss",
@@ -308,7 +322,7 @@ const ENEMIES: Dictionary = {
 }
 
 ## Kinds drawn large.
-const BOSS_KINDS: Array[String] = ["boss", "final"]
+const BOSS_KINDS: Array[String] = ["boss", "midboss", "final"]
 
 const AREAS: Array[Dictionary] = [
 	{
@@ -412,8 +426,9 @@ const STAGES: Array[Dictionary] = [
 
 ## Dual Mode's campaign: Normal's first three stages, Ember Peak with a
 ## plain boss, then four areas of its own (D-024), each a stage that ends with
-## an elite and one that ends with the area's boss. Foes keep scaling by
-## stage number (hp_scale and the rest), as in Normal.
+## an elite and one that ends with the area's boss. Halfway, Frostfell's boss
+## is the mid-boss (D-025), whose defeat unlocks the Rogue. Foes keep scaling
+## by stage number (hp_scale and the rest), as in Normal.
 const DUAL_STAGES: Array[Dictionary] = [
 	STAGES[0],
 	STAGES[1],
@@ -434,7 +449,7 @@ const DUAL_STAGES: Array[Dictionary] = [
 	{
 		"area": 4,
 		"level": 5,
-		"foes": ["ice_bat", "rime_golem", "frost_slime", "armadillo", "boss"],
+		"foes": ["ice_bat", "rime_golem", "frost_slime", "armadillo", "midboss"],
 		"boss": "Frost Colossus",
 		"boss_sprite": "golem",
 		"boss_tint": Color("#a8d8ff"),
@@ -542,6 +557,15 @@ static func stage_in_area(n: int, dual: bool = false) -> int:
 static func is_boss_stage(n: int, dual: bool = false) -> bool:
 	var foes: Array = stages(dual)[n - 1]["foes"]
 	return foes[-1] in BOSS_KINDS
+
+
+## The stage that ends with the mid-boss in a mode, or 0 if it has none.
+static func midboss_stage(dual: bool = false) -> int:
+	var list := stages(dual)
+	for i in list.size():
+		if list[i]["foes"][-1] == "midboss":
+			return i + 1
+	return 0
 
 
 static func hp_scale(n: int) -> float:

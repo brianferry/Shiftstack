@@ -16,6 +16,8 @@ const MEMBER_BUFF_ROWS: int = 2
 const FEED_ROWS: int = 3
 const SIDE_TAGS: Array[String] = ["L", "R"]
 const AGGRO_W: float = 96.0  ## Room for "AGGRO 999" at the HP row's end.
+const FOE_NAME_SIZE: int = 18
+const FOE_NAME_MIN: int = 15  ## The foe's name shrinks this far before it is cut.
 
 ## The board (and hero) the player controls: 0 left, 1 right.
 var focused: int = 0
@@ -140,7 +142,8 @@ func _draw_party_foe(e: Enemy, y: float) -> void:
 	var w := size.x - 2 * PAD
 	var icons := BattleView.weak_roles(battle.party, e.weak).size()
 	var name_w := w - 100 - (ICON + 4) * (icons - 1)
-	_text(Vector2(PAD, y + 18), _fit("FOE  %s" % e.name, 18, name_w), 18, "text")
+	var line := foe_line(e.name, name_w)
+	_text(Vector2(PAD, y + 18), line[0], line[1], "text")
 	_weak_icons(e, y + 17, y + 12)
 	_text(Vector2(PAD, y + 40), "HP  %d / %d" % [e.hp, e.max_hp], 15, "panel")
 	_bar(Vector2(PAD + 120, y + 30), w - 120, float(e.hp) / e.max_hp, Battle.HP_LOW)
@@ -155,6 +158,17 @@ func _draw_party_foe(e: Enemy, y: float) -> void:
 	var gauge := "BREAK  %d / %d" % [e.break_pts, e.break_max]
 	_text(Vector2(PAD, y + 98), gauge, 15, "calm" if e.broken else "panel")
 	_draw_break_ticks(e, Vector2(PAD + 124, y + 86), w - 124)
+
+
+## The foe's name line and its font size, to fit `width` beside the "Weak to"
+## icons: "FOE  name" at 18 px, then smaller down to 15, then the name alone,
+## and only then cut short.
+func foe_line(foe_name: String, width: float) -> Array:
+	for words: String in ["FOE  " + foe_name, foe_name]:
+		for px in range(FOE_NAME_SIZE, FOE_NAME_MIN - 1, -1):
+			if _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+				return [words, px]
+	return [_fit(foe_name, FOE_NAME_MIN, width), FOE_NAME_MIN]
 
 
 ## The pair's combo (Synergy), for the feed's header: "COMBO: IRON FROST".

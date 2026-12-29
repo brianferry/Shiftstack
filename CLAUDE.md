@@ -34,7 +34,8 @@ Mage (magic bolt swing), Healer (stronger heals; a heart at full HP smites),
 Rogue (fast swing) or Mecha (charge cannon). Each has its own stats from the Knight's table. Only
 the Knight is open at first; the others unlock through `game/profile.gd`
 (`Profile`, saved apart from the run): the Mage on a Normal win, the Healer
-on playing Dual or two Normal wins, the Rogue on a Dual win or Normal wins
+on playing Dual or two Normal wins, the Rogue on beating Dual's mid-boss
+(`Profile.dual_midboss`, D-025; an older Dual win counts too) or Normal wins
 with the Knight, Mage and Healer. The Mecha unlocks with all of them and
 plays Normal Mode only (`Classes.NORMAL_ONLY`): it makes no swings of its
 own. Its attack orbs strike and also store Charge (`PartyMember.charge`,
@@ -49,7 +50,9 @@ in a tip bar at the bottom. Unlocked, it is **Dual Mode**: two boards at
 once, each feeding its own hero, on a longer road (`Campaign.DUAL_STAGES`,
 D-024): Normal's four areas, with a plain boss at Ember Peak, then four of
 its own (Frostfell, Gloomwood, Storm Spire, Starfall Rift), each a stage
-ending in an elite and one ending in its boss, 12 stages in all. Campaign's
+ending in an elite and one ending in its boss, 12 stages in all. Halfway,
+Frostfell's boss, the Frost Colossus, is the mid-boss (`"midboss"`,
+`Campaign.midboss_stage`), and beating it unlocks the Rogue. Campaign's
 stage functions take the mode (`Campaign.stages(dual)`, `stage_info(n,
 dual)`; Battle asks for Dual's with two heroes); foes keep scaling by stage
 number. The new foes reuse Tiny Dungeon sprites, tinted,
@@ -82,17 +85,25 @@ Their rules are in `battle/dual_kit.gd` (DualKit), a no-op for a party of one:
   Shield soaks the partner's hits too), Vanguard (Shield Wall: a bash match
   makes the foe's hits on both 30% weaker for 5 s → Stalwart: heavy hits on
   the Knight drop half their garbage).
+  Third tiers (D-025): Bastion (Shield orbs +50% while the foe is after the
+  Knight), Breakwater (a heavy hit under Shield Wall adds 3 Break).
 - Healer: Mending (Renew: heart matches heal both over time → Triage:
   hearts heal the lower hero, ×1.5 when low), Blessing (Inspire: smite
   matches add partner damage → Sanctuary: Bubbles cover the partner).
+  Third tiers: Lifeline (once a stage, a fall is held at 1 HP, then 30%
+  healed), Benediction (Inspire to 5 stacks, 10 s).
 - Mage, DPS control: Ice (Frostbind: freeze matches slow the foe's attack
   clock 15% a stack, `DualKit.clock_rate`, which the countdowns divide by →
   Glacier: a freeze chain cancels a heavy hit in its last 2.4 s), Arcane
   (Ignite: spells ×1.5 on a stalled or staggered foe → Meteor: a ×3 chain
-  with bolts, 5× MAG).
+  with bolts, 5× MAG). Third tiers: Deep Freeze (a freeze chain that
+  brings Frostbind to 3 stacks freezes the foe 2 s, spending them), Cataclysm (Meteor
+  at a ×2 chain).
 - Rogue, DPS debuffs: Stealth (Vanish: an evade match halves aggro →
   Backstab: 50% crits while the partner is next), Affliction (Expose: a
   poisoned foe takes 20% more from both → Cripple: its hits 25% weaker).
+  Third tiers: Assassinate (double on a foe under 25% HP), Contagion (a
+  foe that falls poisoned passes it on).
 
 The audit in D-023 keeps each skill to one job: one aggro skill (Taunt), and
 only the Rogue rewards not being the foe's target.
@@ -120,7 +131,8 @@ cursor, menus, text, buff timers or the hero's own swing.
 
 Every 5 hero levels gives a skill point (once every skill is learned, spare
 points wait and the tree no longer opens: `Skills.has_choice`), spent after the stage on the
-class's 2 trees × 2 tiers (`battle/skills.gd`; `Skills.TIERS`). The skills
+class's 2 trees × 2 tiers (`battle/skills.gd`; `Skills.TIERS`; a Dual
+tree is 3 deep, `Skills.DUAL_TIERS`, so `Skills.tiers(role, dual)`). The skills
 are combo-driven: any match of a skill's tile (`Skills.BIG_CLEAR`, 3), or a
 chain, adds timed stacks (`battle/buffs.gd`, 5 s, up to 3 unless the skill
 has a `"cap"`), as with the Knight's Rage: up to 5, each +50% to strikes and

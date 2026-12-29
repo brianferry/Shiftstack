@@ -45,6 +45,7 @@ var swings: int = 0  ## Swings this stage, for Ambush's every-3rd.
 var charge: int = 0  ## The Mecha's stored cannon damage.
 var charge_acc: float = 0.0  ## Idle Charge not yet a whole point.
 var renew_acc: float = 0.0  ## Renew's healing not yet a whole point.
+var lifeline_spent: bool = false  ## Lifeline used this stage.
 
 
 ## A member that looks like its hero's class.
@@ -131,4 +132,5 @@ func reset_for_stage() -> void:
 	charge = 0
 	charge_acc = 0.0
 	renew_acc = 0.0
+	lifeline_spent = false
 	buffs.clear()

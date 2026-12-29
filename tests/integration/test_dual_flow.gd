@@ -366,6 +366,38 @@ func test_clearing_ember_peak_goes_on_into_frostfell() -> void:
 	assert_string_contains(game.get_node("HUD/Side/Stage").text, "Stage 5  ·  Frostfell I")
 
 
+func test_beating_the_mid_boss_unlocks_the_rogue() -> void:
+	open_dual()
+	game.stage = Campaign.midboss_stage(true) - 1
+	game._start_stage()
+	clear_stage()
+	assert_false(game.profile.dual_midboss, "the stage before: not yet")
+	game.stage = Campaign.midboss_stage(true)
+	game._start_stage()
+	battle.foe_index = battle.foe_count() - 1
+	battle._spawn_enemy()
+	game._update_hud()
+	assert_string_contains(game.get_node("HUD/Side/Foe").text, "(mid-boss)")
+	assert_eq(battle.enemy.name, "Frost Colossus")
+	assert_true(battle.enemy.boss, "drawn large")
+	clear_stage()
+	assert_eq(game.screen, game.Screen.STAGE_CLEAR, "the road goes on")
+	assert_true(game.profile.dual_midboss)
+	assert_string_contains(banner(), "MID-BOSS DEFEATED!")
+	assert_string_contains(banner(), "Unlocked: Rogue")
+	assert_true(Profile.load_from(game.profile_path).dual_midboss, "saved at once")
+	assert_true(game.profile.unlocked(Classes.ROGUE))
+
+
+func test_normal_mode_has_no_mid_boss() -> void:
+	game.start_run(Classes.KNIGHT)
+	game.stage = 2
+	game._start_stage()
+	clear_stage()
+	assert_false(game.profile.dual_midboss)
+	assert_false(banner().contains("MID-BOSS"))
+
+
 func test_a_dual_save_past_normal_s_end_continues() -> void:
 	open_dual()
 	game.stage = 7
@@ -386,8 +418,8 @@ func test_a_level_up_names_a_point_only_if_it_can_be_spent() -> void:
 	h.skill_points = 1
 	game._on_leveled_up(5, 1, 1)
 	assert_string_contains(game.get_node("HUD/Side/Message").text, "Skill point earned")
-	h.skill_points = 5
-	for t in range(1, Skills.TIERS + 1):
+	h.skill_points = 7
+	for t in range(1, Skills.tiers(h.role, true) + 1):
 		for b in Skills.branches(h.role, true):
 			Skills.learn(h, Skills.at(h.role, b, t))
 	game._on_leveled_up(25, 1, 1)
@@ -400,8 +432,8 @@ func test_a_level_up_names_a_point_only_if_it_can_be_spent() -> void:
 func test_spare_points_with_every_skill_learned_skip_the_tree() -> void:
 	open_dual()
 	for h: Hero in game.heroes:
-		h.skill_points = 5
-		for t in range(1, Skills.TIERS + 1):
+		h.skill_points = 7
+		for t in range(1, Skills.tiers(h.role, true) + 1):
 			for b in Skills.branches(h.role, true):
 				Skills.learn(h, Skills.at(h.role, b, t))
 	clear_stage()
@@ -585,3 +617,19 @@ func test_pair_select_shows_dual_roles_trees_and_the_pairs_combo() -> void:
 func test_the_party_panel_names_the_pairs_combo() -> void:
 	open_dual(Classes.KNIGHT, Classes.MAGE)
 	assert_eq(PartyPanel.combo_text(battle), "COMBO: IRON FROST")
+
+
+func test_every_dual_boss_name_fits_the_party_panel_uncut() -> void:
+	open_dual(Classes.KNIGHT, Classes.MAGE)
+	var panel: PartyPanel = game.party_panel
+	var w := panel.size.x - 2 * CombatPanel.PAD
+	var name_w := w - 100 - (CombatPanel.ICON + 4)  # Two "Weak to" icons, the widest.
+	for n in Campaign.stage_count(true):
+		var info := Campaign.stage_info(n + 1, true)
+		if not info.has("boss"):
+			continue
+		var line: Array = panel.foe_line(info["boss"], name_w)
+		assert_string_contains(line[0], info["boss"], "%s is whole" % info["boss"])
+		assert_gte(line[1], PartyPanel.FOE_NAME_MIN)
+	var cut: Array = panel.foe_line("A Name Far Too Long To Ever Fit Here", name_w)
+	assert_string_ends_with(cut[0], "...", "only a name that can't fit is cut")

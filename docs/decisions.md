@@ -19,6 +19,54 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-025 · 2026-12-29 · Dual's mid-boss unlocks the Rogue; a third tier for the Dual trees
+- **Decision:** after D-024, the user asked for three things:
+  - **A mid-boss that unlocks the Rogue.** Through AskUserQuestion they
+    chose "Frost Colossus, stage 6": Frostfell's boss, halfway along the
+    road, is now the mid-boss (`"midboss"` in `Campaign.ENEMIES`: 220 HP
+    against a boss's 180 and the final boss's 260; `Campaign.midboss_stage`).
+    The HUD names it "(mid-boss)", and its stage clear says "MID-BOSS
+    DEFEATED!". Beating it sets `Profile.dual_midboss`, which unlocks the
+    Rogue (and so, with the rest, the Mecha). A Dual win from before still
+    counts, and the Normal route (wins as the Knight, Mage and Healer) stays.
+  - **A tier 3 for the skills.** Through AskUserQuestion they chose "Dual
+    trees only": each Dual tree is now three deep (`Skills.DUAL_TIERS`;
+    Normal stays at `Skills.TIERS`, 2). Each new skill builds on its tree's
+    one job (D-023):
+    - Knight, Bulwark: **Bastion**, Shield orbs give 50% more while the foe's
+      next hit is the Knight's.
+    - Knight, Vanguard: **Breakwater**, a heavy hit on the Knight under
+      Shield Wall adds 3 to the foe's Break.
+    - Healer, Mending: **Lifeline**, once a stage a hit that would fell either
+      hero leaves them at 1 HP, then heals 30%.
+    - Healer, Blessing: **Benediction**, Inspire stacks to 5 and lasts 10 s.
+    - Mage, Ice: **Deep Freeze**, a freeze chain that brings Frostbind to 3
+      stacks (its own stack counts) freezes the foe solid for 2 s and spends
+      them.
+    - Mage, Arcane: **Cataclysm**, Meteor needs only a ×2 chain.
+    - Rogue, Stealth: **Assassinate**, strikes and swings deal double to a
+      foe under 25% HP.
+    - Rogue, Affliction: **Contagion**, a foe that falls poisoned passes its
+      poison to the next.
+
+    Their icons are original, drawn by `tools/build_skill_icons.py`.
+  - **"Let's fix this":** a long boss name ("Frost Colossus", "Vault Mimic
+    King") was cut short in the landscape party panel beside two "Weak to"
+    icons. The name now shrinks from 18 px to 15 px, then drops its "FOE"
+    label, before it is cut (`PartyPanel.foe_line`).
+- **Why:** with 12 stages, the Rogue's unlock (a Dual win) had moved to the
+  end of a 15 to 20 minute road; halfway brings it back to about where it
+  was. The Dual heroes reach LV 34 or more, so six skills a hero (LV 30) all
+  get learned, and Dual's own areas bring new skills again. The sim held
+  without a retune: all 30 runs won, median 500 s (504 before), a hero under
+  half HP in 20, the right-hand Knight targeted 74%.
+- **Rejected:**
+  - For the mid-boss: Ember Warlock at stage 4 (only a third of the way in),
+    and a 13th stage with a new boss of its own.
+  - A third tier for the Normal trees too: Normal heroes rarely reach LV 25,
+    so it would mostly go unseen, for about twice the work.
+- **Status:** active. Settles D-024's open notes.
+
 ## D-024 · 2026-12-28 · Dual Mode's own road: four more areas
 - **Decision:** the user asked for about 10 more minutes of Dual Mode play.
   Through AskUserQuestion they chose:
@@ -50,7 +98,8 @@ conversations behind them. Each one names its source.
 - **Open for the user:** the Rogue's Dual-win unlock, and with it the
   Mecha's, now needs all 12 stages. Both heroes learn all 4 Dual skills by
   about LV 20, halfway along, so Dual's own areas bring no new skills.
-- **Status:** active. Updates D-006 (Dual played the same four stages).
+- **Status:** active. Updates D-006 (Dual played the same four stages). Its
+  open notes are settled by D-025.
 
 ## D-023 · 2026-12-28 · Dual skill audit: one job a skill
 - **Decision:** the user asked for an audit after noticing that Taunt and

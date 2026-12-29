@@ -40,7 +40,18 @@ func test_healer_by_two_normal_wins() -> void:
 	assert_true(p.unlocked(Classes.HEALER))
 
 
-func test_rogue_by_beating_dual() -> void:
+func test_rogue_by_beating_dual_modes_mid_boss() -> void:
+	p.dual_played = true
+	assert_false(p.unlocked(Classes.ROGUE), "playing Dual isn't enough")
+	p.dual_midboss = true
+	assert_true(p.unlocked(Classes.ROGUE), "the mid-boss is (D-025)")
+	assert_string_contains(Profile.unlock_text(Classes.ROGUE), "mid-boss")
+	var q := Profile.from_dict(p.to_dict())
+	assert_true(q.dual_midboss, "saved")
+	assert_true(q.unlocked(Classes.ROGUE))
+
+
+func test_a_dual_win_from_before_the_mid_boss_still_counts() -> void:
 	p.dual_wins = 1
 	assert_true(p.unlocked(Classes.ROGUE))
 

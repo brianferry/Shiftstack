@@ -294,6 +294,13 @@ func test_every_rule_is_a_no_op_for_a_party_of_one() -> void:
 	assert_eq(DualKit.intervene(alone, 0, 10), 10)
 	assert_eq(DualKit.heal_target(alone, 0), 0)
 	assert_eq(DualKit.on_guard_orb(alone, 0, 1), [] as Array[Dictionary])
+	DualKit.bastion(alone, 0, 0, 4)
+	assert_eq(k.buffs.stacks(&"ward"), 0, "no Bastion")
+	assert_eq(DualKit.breakwater(alone, 0, true), [] as Array[Dictionary])
+	assert_eq(DualKit.lifeline(alone, 0, k.hero.hp), k.hero.hp, "no Lifeline")
+	assert_false(DualKit.contagion(alone, e, foe()), "no Contagion")
+	e.hp = 1
+	assert_eq(DualKit.damage_mult(alone, 0, e, false), 1.0, "no Assassinate")
 
 
 # Phase 3 review F2: a Sanctuary ward on a class with no ward of its own.
@@ -332,3 +339,115 @@ func test_wall_secs_slow_only_while_frostbind_lasts() -> void:
 	e.buffs.add(&"frostbind", 3, 2.0, 2)  # Rate 0.7 for 2 s: 1.75 units at speed 1.25.
 	assert_almost_eq(DualKit.wall_secs(e, 1.4, 1.25), 1.4 / (1.25 * 0.7), 0.001, "inside it")
 	assert_almost_eq(DualKit.wall_secs(e, 3.0, 1.25), 2.0 + (3.0 - 1.75) / 1.25, 0.001, "after it")
+
+
+# --- The third tiers (D-025) ---------------------------------------------------
+
+
+func test_bastion_adds_shield_only_while_the_foe_is_after_the_knight() -> void:
+	var k := member(Classes.KNIGHT, [&"bastion"])
+	var party := pair(k, member(Classes.MAGE))
+	DualKit.bastion(party, 0, 1, 4)
+	assert_eq(k.buffs.stacks(&"ward"), 0, "the foe is after the partner")
+	DualKit.bastion(party, 0, 0, 4)
+	var half := roundi(k.hero.max_hp * Kit.SHIELD_PER_ORB * 4 * (Skills.BASTION_MULT - 1.0))
+	assert_eq(k.buffs.stacks(&"ward"), maxi(1, half))
+	for i in 200:
+		DualKit.bastion(party, 0, 0, 4)
+	assert_eq(k.buffs.stacks(&"ward"), roundi(k.hero.max_hp * Kit.SHIELD_CAP), "the Shield's cap")
+
+
+func test_breakwater_breaks_on_a_heavy_hit_under_shield_wall() -> void:
+	var k := member(Classes.KNIGHT, [&"breakwater"])
+	var party := pair(k, member(Classes.MAGE))
+	var none: Array[Dictionary] = []
+	assert_eq(DualKit.breakwater(party, 0, true), none, "no Shield Wall up")
+	for m in party:
+		m.buffs.add(&"shield_wall", 1, 5.0)
+	assert_eq(DualKit.breakwater(party, 0, false), none, "a plain hit")
+	var want: Array[Dictionary] = [{"break_fill": Skills.BREAKWATER_BREAK, "say": "BREAKWATER"}]
+	assert_eq(DualKit.breakwater(party, 0, true), want)
+	assert_eq(DualKit.breakwater(party, 1, true), none, "only on the Knight")
+
+
+func test_lifeline_saves_one_fall_a_stage_for_either_hero() -> void:
+	var h := member(Classes.HEALER, [&"lifeline"])
+	var k := member(Classes.KNIGHT)
+	var party := pair(h, k)
+	k.hero.hp = 10
+	assert_eq(DualKit.lifeline(party, 1, 9), 9, "not a fall")
+	assert_eq(DualKit.lifeline(party, 1, 50), 9, "a fall: left at 1 HP")
+	assert_eq(DualKit.lifeline(party, 0, h.hero.hp), h.hero.hp, "spent for the stage")
+	h.reset_for_stage()
+	assert_eq(DualKit.lifeline(party, 0, h.hero.hp + 5), h.hero.hp - 1, "the Healer's own too")
+
+
+func test_benediction_lets_inspire_stack_to_five_for_longer() -> void:
+	var h := member(Classes.HEALER, [&"inspire", &"benediction"])
+	var k := member(Classes.KNIGHT)
+	var party := pair(h, k)
+	for i in Skills.BENEDICTION_CAP + 1:
+		DualKit.on_clear(party, 0, {KIND.SPECIAL: 3}, 1, foe(), aggro(0, 0))
+	assert_eq(k.buffs.stacks(&"inspire"), Skills.BENEDICTION_CAP)
+	assert_almost_eq(k.buffs.left(&"inspire"), Skills.LONG_TIME, 0.001)
+	var want := 1.0 + Skills.INSPIRE_PER_STACK * Skills.BENEDICTION_CAP
+	assert_almost_eq(DualKit.damage_mult(party, 1, null, false), want, 0.001)
+
+
+func test_deep_freeze_spends_three_frostbind_stacks_on_a_freeze() -> void:
+	var m := member(Classes.MAGE, [&"frostbind", &"deep_freeze"])
+	var party := pair(member(Classes.KNIGHT), m)
+	var e := foe()
+	var g := aggro(0, 0)
+	DualKit.on_clear(party, 1, {KIND.SPECIAL: 3}, 2, e, g)
+	var out := DualKit.on_clear(party, 1, {KIND.SPECIAL: 3}, 1, e, g)
+	assert_eq(e.buffs.stacks(&"frostbind"), 2)
+	assert_false("DEEP FREEZE!" in says(out), "at 2 stacks, and not a chain")
+	out = DualKit.on_clear(party, 1, {KIND.SPECIAL: 3}, 1, e, g)
+	assert_eq(e.buffs.stacks(&"frostbind"), Skills.MAX_STACKS)
+	assert_false("DEEP FREEZE!" in says(out), "needs a chain")
+	e.buffs.remove(&"frostbind")
+	e.buffs.add(&"frostbind", Skills.MAX_STACKS, 5.0, 2)
+	out = DualKit.on_clear(party, 1, {KIND.SPECIAL: 3}, 2, e, g)
+	assert_true("DEEP FREEZE!" in says(out), "a chain whose own stack makes 3, as its text says")
+	assert_true(Skills.SKILLS[&"deep_freeze"]["text"].contains("brings the foe to 3"))
+	var stalls := out.filter(func(fx: Dictionary) -> bool: return fx.has("stall"))
+	assert_eq(stalls.map(func(fx: Dictionary) -> float: return fx["stall"]), [2.0])
+	assert_eq(e.buffs.stacks(&"frostbind"), 0, "spent")
+
+
+func test_cataclysm_brings_meteor_down_to_a_chain_of_two() -> void:
+	var m := member(Classes.MAGE, [&"meteor"])
+	var party := pair(member(Classes.KNIGHT), m)
+	var bursts := func(chain: int) -> int:
+		var out := DualKit.on_clear(party, 1, {KIND.ATTACK: 3}, chain, foe(), aggro(0, 0))
+		return out.filter(func(fx: Dictionary) -> bool: return fx.has("burst")).size()
+	assert_eq(bursts.call(2), 0, "Meteor alone: ×3")
+	m.hero.skills[&"cataclysm"] = true
+	assert_eq([bursts.call(1), bursts.call(2)], [0, 1], "with Cataclysm: ×2")
+
+
+func test_assassinate_doubles_strikes_and_swings_on_a_foe_under_a_quarter() -> void:
+	var r := member(Classes.ROGUE, [&"assassinate"])
+	var party := pair(member(Classes.KNIGHT), r)
+	var e := foe()
+	e.hp = 250
+	assert_eq(DualKit.damage_mult(party, 1, e, false), 1.0, "a quarter: not under")
+	e.hp = 249
+	assert_eq(DualKit.damage_mult(party, 1, e, false), Skills.ASSASSINATE_MULT)
+	assert_eq(DualKit.damage_mult(party, 1, e, true), 1.0, "not spells")
+	assert_eq(DualKit.damage_mult(party, 0, e, false), 1.0, "only the Rogue's")
+
+
+func test_contagion_passes_a_fallen_foes_poison_on() -> void:
+	var party := pair(member(Classes.KNIGHT), member(Classes.ROGUE, [&"contagion"]))
+	var fallen := foe()
+	var next := foe()
+	assert_false(DualKit.contagion(party, fallen, next), "not poisoned")
+	fallen.poison = 3.0
+	fallen.poison_slot = 1
+	assert_true(DualKit.contagion(party, fallen, next))
+	assert_eq([next.poison, next.poison_slot], [3.0, 1])
+	assert_eq(next.poison_tick, Kit.POISON_TICK)
+	var without := pair(member(Classes.KNIGHT), member(Classes.ROGUE))
+	assert_false(DualKit.contagion(without, fallen, foe()), "needs the skill")

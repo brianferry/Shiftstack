@@ -76,8 +76,8 @@ Made for this game, in Tiny Dungeon's palette. License: CC0 1.0. See
 |---|---|
 | `mecha.png` | The Mecha class |
 | `web_icon_144.png`, `web_icon_180.png`, `web_icon_512.png` | The web app's icons, drawn by `tools/build_icons.py` |
-| `skills/intervene.png`, `shield_wall.png`, `stalwart.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `ignite.png`, `meteor.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png` | The Dual skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
-| `foes/golem.png`, `sporecap.png`, `wisp.png` | Dual Mode's Rime and Iron Golems, Frost Colossus, Sporecap, Rotcap Elder, Storm and Void Wisps, drawn by `tools/build_foe_sprites.py` (license copy in `foes/`) |
+| `skills/intervene.png`, `shield_wall.png`, `stalwart.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `ignite.png`, `meteor.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png`, and the third tier's `bastion.png`, `breakwater.png`, `lifeline.png`, `benediction.png`, `deep_freeze.png`, `cataclysm.png`, `assassinate.png`, `contagion.png` | The Dual skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
+| `foes/golem.png`, `sporecap.png`, `wisp.png` | Dual Mode's Rime and Iron Golems, Frost Colossus (the mid-boss), Sporecap, Rotcap Elder, Storm and Void Wisps, drawn by `tools/build_foe_sprites.py` (license copy in `foes/`) |
 
 ## Sound effects
 

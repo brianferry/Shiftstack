@@ -5,8 +5,9 @@ extends RefCounted
 ## file; the game records results and asks what is open.
 ##
 ## Unlocks: the Knight from the start; the Mage by beating Normal; the Healer
-## by playing Dual or beating Normal twice; the Rogue by beating Dual, or
-## Normal with the Knight, Mage and Healer; the Mecha once all four are open.
+## by playing Dual or beating Normal twice; the Rogue by beating Dual Mode's
+## mid-boss (D-025; a Dual win from before it counts too), or Normal with the
+## Knight, Mage and Healer; the Mecha once all four are open.
 ## Dual mode opens with the first Normal win.
 
 var normal_wins: int = 0
@@ -14,6 +15,8 @@ var normal_wins: int = 0
 var wins_by_class: Dictionary = {}
 var dual_played: bool = false
 var dual_wins: int = 0
+## Dual Mode's mid-boss beaten (Campaign.midboss_stage).
+var dual_midboss: bool = false
 
 
 func dual_unlocked() -> bool:
@@ -29,7 +32,8 @@ func unlocked(role: StringName) -> bool:
 		Classes.HEALER:
 			return dual_played or normal_wins >= 2
 		Classes.ROGUE:
-			return dual_wins >= 1 or _won_with([Classes.KNIGHT, Classes.MAGE, Classes.HEALER])
+			var past_midboss := dual_midboss or dual_wins >= 1
+			return past_midboss or _won_with([Classes.KNIGHT, Classes.MAGE, Classes.HEALER])
 		Classes.MECHA:
 			var others := Classes.ROSTER.filter(func(r: StringName) -> bool: return r != role)
 			return others.all(func(r: StringName) -> bool: return unlocked(r))
@@ -54,7 +58,7 @@ static func unlock_text(role: StringName) -> String:
 		Classes.HEALER:
 			return "Play Dual Mode, or beat Normal Mode twice."
 		Classes.ROGUE:
-			return "Beat Dual Mode, or beat Normal Mode as the Knight, Mage and Healer."
+			return "Beat Dual Mode's mid-boss, or beat Normal Mode as the Knight, Mage and Healer."
 		Classes.MECHA:
 			return "Unlock every other class."
 	return ""
@@ -94,6 +98,7 @@ func to_dict() -> Dictionary:
 		"wins_by_class": by_class,
 		"dual_played": dual_played,
 		"dual_wins": dual_wins,
+		"dual_midboss": dual_midboss,
 	}
 
 
@@ -104,6 +109,8 @@ static func from_dict(d: Dictionary) -> Profile:
 		p.normal_wins = maxi(0, d["normal_wins"])
 	if typeof(d.get("dual_wins")) == TYPE_INT:
 		p.dual_wins = maxi(0, d["dual_wins"])
+	if typeof(d.get("dual_midboss")) == TYPE_BOOL:
+		p.dual_midboss = d["dual_midboss"]
 	if typeof(d.get("dual_played")) == TYPE_BOOL:
 		p.dual_played = d["dual_played"]
 	var by_class: Variant = d.get("wins_by_class", {})

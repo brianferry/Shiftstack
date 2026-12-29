@@ -1,6 +1,7 @@
 class_name Skills
 extends RefCounted
-## The skill trees: each class has two branches of two tiers, built around
+## The skill trees: each class has two branches of two tiers (three in its
+## Dual trees, D-025), built around
 ## combos (big clears of one kind, chains, counters). A skill costs one point
 ## and needs the tier above it in the same branch. The hero earns a point
 ## every Hero.LEVELS_PER_POINT levels and spends it after a stage. Pure rules;
@@ -9,7 +10,8 @@ extends RefCounted
 ## them; Break and Counter still need a chain or a 4+ clear.
 
 const NO_POINTS: String = "No skill points"  ## locked_reason when only a point is missing.
-const TIERS: int = 2
+const TIERS: int = 2  ## A Normal tree's depth.
+const DUAL_TIERS: int = 3  ## A Dual tree's depth (D-025).
 ## A skill's trigger: at least this many tiles of one kind in one clear, so
 ## any match of that tile.
 const BIG_CLEAR: int = 3
@@ -68,6 +70,15 @@ const METEOR_MULT: int = 5  ## A Meteor's damage, × MAG.
 const BACKSTAB_CHANCE: float = 0.5
 const EXPOSE_MULT: float = 1.2  ## Damage to a poisoned foe, from anyone.
 const CRIPPLE_MULT: float = 0.75  ## A poisoned foe's hits.
+## The Dual trees' third tier (D-025).
+const BASTION_MULT: float = 1.5  ## Shield orbs, while the foe's next hit is yours.
+const BREAKWATER_BREAK: int = 3  ## Break from a heavy hit taken under Shield Wall.
+const LIFELINE_HEAL: float = 0.3  ## Of max HP, healed after the hit it saves.
+const BENEDICTION_CAP: int = 5  ## Inspire's stacks, lasting LONG_TIME.
+const DEEP_FREEZE_STALL: float = 2.0  ## Seconds frozen solid (Kit.FROST_MAX caps it).
+const CATACLYSM_CHAIN: int = 2  ## Meteor's chain, with Cataclysm.
+const ASSASSINATE_SHARE: float = 0.25  ## The foe's HP share it works under.
+const ASSASSINATE_MULT: float = 2.0
 
 ## Where a skill's icon is: a Tiny Dungeon tile, or with "art": "original"
 ## one drawn for the game (tools/build_skill_icons.py).
@@ -77,7 +88,7 @@ const ICON_DIRS: Dictionary = {
 }
 
 ## id -> {name, class (Classes id), branch (0 or 1: the class's Normal trees;
-## DUAL_TREES: its Dual ones), tier (1-2), cap (most stacks; optional), text,
+## DUAL_TREES: its Dual ones), tier (1-2, a Dual tree's 1-3), cap (most stacks; optional), text,
 ## icon, art (where the icon is; optional), hint (how to set it off, for the
 ## combat panel)}
 const SKILLS: Dictionary = {
@@ -483,6 +494,102 @@ const SKILLS: Dictionary = {
 		"art": "original",
 		"hint": "Cripple: keep the foe poisoned",
 	},
+	&"bastion":
+	{
+		"name": "Bastion",
+		"class": Classes.KNIGHT,
+		"branch": 2,
+		"tier": 3,
+		"text": "While the foe's next hit is aimed at you, your Shield orbs give 50% more Shield.",
+		"icon": "bastion",
+		"art": "original",
+		"hint": "Bastion: shield while the foe is after you",
+	},
+	&"breakwater":
+	{
+		"name": "Breakwater",
+		"class": Classes.KNIGHT,
+		"branch": 3,
+		"tier": 3,
+		"text": "A heavy hit on you while Shield Wall is up adds 3 to the foe's Break.",
+		"icon": "breakwater",
+		"art": "original",
+		"hint": "Breakwater: take a HEAVY under Shield Wall",
+	},
+	&"lifeline":
+	{
+		"name": "Lifeline",
+		"class": Classes.HEALER,
+		"branch": 2,
+		"tier": 3,
+		"text":
+		(
+			"Once a stage, a hit that would fell either of you leaves them at 1 HP, then"
+			+ " heals 30% of their max HP."
+		),
+		"icon": "lifeline",
+		"art": "original",
+		"hint": "Lifeline: saves a fall once a stage",
+	},
+	&"benediction":
+	{
+		"name": "Benediction",
+		"class": Classes.HEALER,
+		"branch": 3,
+		"tier": 3,
+		"text": "Inspire stacks up to 5 (+100% damage) and lasts 10 s.",
+		"icon": "benediction",
+		"art": "original",
+		"hint": "Benediction: match smites",
+	},
+	&"deep_freeze":
+	{
+		"name": "Deep Freeze",
+		"class": Classes.MAGE,
+		"branch": 2,
+		"tier": 3,
+		"text":
+		(
+			"A freeze chain that brings the foe to 3 Frostbind stacks freezes it solid for 2 s,"
+			+ " spending them."
+		),
+		"icon": "deep_freeze",
+		"art": "original",
+		"hint": "Deep Freeze: chain freeze at 2+ Frostbind",
+	},
+	&"cataclysm":
+	{
+		"name": "Cataclysm",
+		"class": Classes.MAGE,
+		"branch": 3,
+		"tier": 3,
+		"text": "Meteor needs only a ×2 chain with a bolt match.",
+		"icon": "cataclysm",
+		"art": "original",
+		"hint": "Cataclysm: chain ×2 with bolts",
+	},
+	&"assassinate":
+	{
+		"name": "Assassinate",
+		"class": Classes.ROGUE,
+		"branch": 2,
+		"tier": 3,
+		"text": "Your strikes and swings deal double to a foe under 25% HP.",
+		"icon": "assassinate",
+		"art": "original",
+		"hint": "Assassinate: finish a foe under 25%",
+	},
+	&"contagion":
+	{
+		"name": "Contagion",
+		"class": Classes.ROGUE,
+		"branch": 3,
+		"tier": 3,
+		"text": "A foe that falls poisoned passes its poison on to the next foe.",
+		"icon": "contagion",
+		"art": "original",
+		"hint": "Contagion: finish a poisoned foe",
+	},
 }
 
 
@@ -492,6 +599,11 @@ static func branches(role: StringName, dual: bool = false) -> Array[int]:
 	if dual and has_dual(role):
 		return DUAL_TREES.duplicate()
 	return [0, 1]
+
+
+## How deep `role`'s trees go: a Dual tree's DUAL_TIERS, a Normal one's TIERS.
+static func tiers(role: StringName, dual: bool = false) -> int:
+	return DUAL_TIERS if dual and has_dual(role) else TIERS
 
 
 ## True if `role` has Dual trees (every class that can play Dual Mode).
@@ -573,7 +685,7 @@ static func locked_reason(hero: Hero, id: StringName) -> String:
 ## wait unused, and the tree no longer opens after each stage.
 static func has_choice(hero: Hero, dual: bool = false) -> bool:
 	for b in branches(hero.role, dual):
-		for t in range(1, TIERS + 1):
+		for t in range(1, tiers(hero.role, dual) + 1):
 			if can_learn(hero, at(hero.role, b, t)):
 				return true
 	return false
