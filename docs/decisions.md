@@ -19,6 +19,39 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-024 · 2026-12-28 · Dual Mode's own road: four more areas
+- **Decision:** the user asked for about 10 more minutes of Dual Mode play.
+  Through AskUserQuestion they chose:
+  - **"New Dual-only areas":** Dual plays Normal's four areas (Ember Peak
+    now ends with a plain boss), then four of its own: Frostfell, Gloomwood,
+    Storm Spire and Starfall Rift. Each has a stage ending in an elite and one
+    ending in its boss, so the road has 12 stages (`Campaign.DUAL_STAGES`).
+    The last ends with the final boss, the Rift Sovereign. Normal Mode keeps
+    its 4 stages (D-002).
+  - **"Tints + originals" for the art:** 10 new foes reuse Tiny Dungeon
+    sprites, tinted, plus three original sprites (golem, sporecap, wisp)
+    drawn by `tools/build_foe_sprites.py`. Nothing was downloaded.
+
+  Foes keep scaling by stage number, as in Normal. Steps that rose half as
+  fast (4.5 to 8) gave stages of about 30 s and +240 s in all. Once every
+  skill is learned, spare points wait and the tree no longer opens after each
+  stage (`Skills.has_choice`).
+- **Why:** the project measures a person at about half the bot's pace, so
+  10 minutes for a person is about 300 s of bot time. The sim's median went
+  from 197 s (4 stages) to 504 s (12 stages): +307 s. All 30 runs won
+  (10 a pair). A hero dipped under half HP in 22, and the foe aimed at the
+  right-hand Knight 75% of the fight. Most retries were top-outs in the later
+  stages, which rise faster (board levels 4 to 8). The partner alone lost
+  stage 1 in 10 of 10 seeds. No `Campaign.DUAL` retune was needed.
+- **Rejected:**
+  - More stages in each of the four areas (Meadow I to IV): less new to see.
+  - Longer stages (3x the foes): each stage drags, and a loss costs more.
+  - Downloading more Kenney CC0 sprites.
+- **Open for the user:** the Rogue's Dual-win unlock, and with it the
+  Mecha's, now needs all 12 stages. Both heroes learn all 4 Dual skills by
+  about LV 20, halfway along, so Dual's own areas bring no new skills.
+- **Status:** active. Updates D-006 (Dual played the same four stages).
+
 ## D-023 · 2026-12-28 · Dual skill audit: one job a skill
 - **Decision:** the user asked for an audit after noticing that Taunt and
   Provoke felt the same. Through AskUserQuestion they chose:
@@ -267,7 +300,8 @@ conversations behind them. Each one names its source.
 - **Decision:** a second mode, unlocked by the first Normal win and shown
   as "? Mode (locked)" until then. It plays the same four stages on two
   boards, each feeding its own hero, with foes scaled by `Campaign.DUAL`.
-- **Source:** 39a2926. **Status:** active (reworked by D-014 to D-017).
+- **Source:** 39a2926. **Status:** active (reworked by D-014 to D-017; its
+  road made longer by D-024).
 
 ## D-005 · 2026-12-26 · The board and battle run at 125%
 - **Decision:** `Campaign.GAME_SPEED` 1.25 speeds up the board and battle.

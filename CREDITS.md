@@ -24,16 +24,16 @@ License: CC0 1.0. See `assets/sprites/kenney_tiny_dungeon/License.txt`.
 |---|---|---|
 | `hero_knight.png` | tile_0097 | The hero |
 | `sword.png` | tile_0104 | The hero's sword |
-| `slime.png` | tile_0108 | Slime |
-| `bat.png` | tile_0120 | Bat |
+| `slime.png` | tile_0108 | Slime; tinted as Dual's Frost Slime |
+| `bat.png` | tile_0120 | Bat; tinted as the Cinder Bat and Dual's Ice Bat |
 | `cyclops.png` | tile_0109 | Cyclops |
 | `boss_demon.png` | tile_0110 | Meadow boss, Bramble Fiend; also the Ember Imp |
-| `boss_ghost.png` | tile_0121 | Caverns boss, Hollow Wraith |
-| `boss_mage.png` | tile_0111 | Final boss, Ember Warlock |
-| `rat.png` | tile_0123 | Rat |
-| `spider.png` | tile_0122 | Spider |
+| `boss_ghost.png` | tile_0121 | Caverns boss, Hollow Wraith; tinted as Dual's final boss, Rift Sovereign |
+| `boss_mage.png` | tile_0111 | Ember Peak's boss, Ember Warlock (Normal's final boss); tinted blue as Dual's Tempest Sage |
+| `rat.png` | tile_0123 | Rat; tinted as Dual's Shade Rat |
+| `spider.png` | tile_0122 | Spider; tinted as Dual's Thorn Spider |
 | `armadillo.png` | tile_0124 | Stonehide |
-| `mimic.png` | tile_0092 | Mimic; tinted gold as the Vault Mimic King |
+| `mimic.png` | tile_0092 | Mimic; tinted gold as the Vault Mimic King, violet as Dual's Rift Mimic |
 | `fire_mage.png` | tile_0084 | Fire Mage (tinted); tinted blue as the Mage class |
 | `healer.png` | tile_0099 | The Healer class |
 | `rogue.png` | tile_0112 | The Rogue class |
@@ -77,6 +77,7 @@ Made for this game, in Tiny Dungeon's palette. License: CC0 1.0. See
 | `mecha.png` | The Mecha class |
 | `web_icon_144.png`, `web_icon_180.png`, `web_icon_512.png` | The web app's icons, drawn by `tools/build_icons.py` |
 | `skills/intervene.png`, `shield_wall.png`, `stalwart.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `ignite.png`, `meteor.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png` | The Dual skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
+| `foes/golem.png`, `sporecap.png`, `wisp.png` | Dual Mode's Rime and Iron Golems, Frost Colossus, Sporecap, Rotcap Elder, Storm and Void Wisps, drawn by `tools/build_foe_sprites.py` (license copy in `foes/`) |
 
 ## Sound effects
 

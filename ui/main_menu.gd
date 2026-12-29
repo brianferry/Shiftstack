@@ -24,7 +24,7 @@ const TIPS: Dictionary = {
 	&"continue": "Pick up your saved Normal run where it left off.",
 	&"continue_dual": "Pick up your saved Dual run where it left off.",
 	&"new": "One hero, one board. Choose your class and fight through four areas.",
-	&"dual": "Two heroes, two boards: you play one, a partner AI the other. Switch any time.",
+	&"dual": "Two heroes, two boards, a longer road: you play one board, a partner AI the other.",
 	&"options": "Sound, controls, accessibility and difficulty.",
 }
 

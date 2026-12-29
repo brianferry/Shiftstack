@@ -416,16 +416,16 @@ func open_class_select(count: int = 1) -> void:
 
 
 ## Opens the skill tree of the first hero from `from` on with a point to
-## spend. Returns false if none has one.
+## spend and a skill to spend it on. Returns false if none has.
 func open_skill_tree(from: int = 0) -> bool:
 	for i in range(from, heroes.size()):
-		if heroes[i].skill_points <= 0:
+		if not Skills.has_choice(heroes[i], dual):
 			continue
 		_tree_slot = i
 		screen = Screen.SKILLS
 		_banner.visible = false
 		main_menu.visible = false
-		var next := "Stage %d  ·  %s" % [stage, Campaign.stage_info(stage)["name"]]
+		var next := "Stage %d  ·  %s" % [stage, Campaign.stage_info(stage, dual)["name"]]
 		skill_tree.open(heroes[i], next, dual, BOARD_NAMES[i] if dual else "")
 		return true
 	return false
@@ -539,7 +539,7 @@ func _start_stage() -> void:
 	apply_settings()
 	_apply_layout()  # Dual Mode or not changes where the boards go.
 	var seed_value := randi()
-	var level: int = Campaign.stage_info(stage)["level"]
+	var level: int = Campaign.stage_info(stage, dual)["level"]
 	for i in boards.size():
 		var b := boards[i]
 		var on := i < heroes.size()
@@ -693,7 +693,7 @@ func _failed_text(reason: String) -> String:
 ## Banner = headline + what to press, named for the device in use. On touch
 ## the banner itself is the button, and the Menu button is on screen.
 func _refresh_banner() -> void:
-	var points := heroes.any(func(h: Hero) -> bool: return h.skill_points > 0)
+	var points := heroes.any(func(h: Hero) -> bool: return Skills.has_choice(h, dual))
 	_banner.text = _banner_head + "\n\n" + "\n".join(HudView.banner_lines(screen, points))
 
 
@@ -716,7 +716,7 @@ func _on_hero_hurt(_amount: int) -> void:
 func _on_stage_cleared() -> void:
 	if screen != Screen.PLAY:
 		return
-	if stage >= Campaign.stage_count():
+	if stage >= Campaign.stage_count(dual):
 		var before := profile.copy()
 		if dual:
 			profile.dual_wins += 1
@@ -752,9 +752,11 @@ func _on_garbage_attack(width: int, slot: int) -> void:
 	_show_message("Garbage for the %s!" % _who(slot) if dual else "Incoming garbage!")
 
 
-func _on_leveled_up(lv: int, points: int) -> void:
+## A point is named only if it can be spent: once every skill is learned,
+## spare points wait unused (Skills.has_choice).
+func _on_leveled_up(lv: int, points: int, slot: int = 0) -> void:
 	Sound.play(&"level_up")
-	if points > 0:
+	if points > 0 and Skills.has_choice(heroes[slot], dual):
 		_show_message("LEVEL UP!  LV %d\nSkill point earned" % lv)
 	else:
 		_show_message("LEVEL UP!  LV %d" % lv)
@@ -888,7 +890,7 @@ func _update_hud() -> void:
 	var foe := mini(battle.foe_index + 1, battle.foe_count())
 	var last := ""
 	if foe == battle.foe_count():
-		last = "  (boss)" if Campaign.is_boss_stage(stage) else "  (elite)"
+		last = "  (boss)" if Campaign.is_boss_stage(stage, dual) else "  (elite)"
 	_foe_label.text = "Foe %d / %d%s" % [foe, battle.foe_count(), last]
 	_score_label.text = "Score  %d" % score
 

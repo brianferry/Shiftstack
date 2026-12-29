@@ -45,8 +45,15 @@ locked classes as black silhouettes with their unlock rule in text.
 
 The main menu has **Normal Mode** and a second row shown as **? Mode
 (locked)** until the first Normal win; focus, hover or a tap shows the rule
-in a tip bar at the bottom. Unlocked, it is **Dual Mode**: the same four
-stages with two boards at once, each feeding its own hero. Pair select
+in a tip bar at the bottom. Unlocked, it is **Dual Mode**: two boards at
+once, each feeding its own hero, on a longer road (`Campaign.DUAL_STAGES`,
+D-024): Normal's four areas, with a plain boss at Ember Peak, then four of
+its own (Frostfell, Gloomwood, Storm Spire, Starfall Rift), each a stage
+ending in an elite and one ending in its boss, 12 stages in all. Campaign's
+stage functions take the mode (`Campaign.stages(dual)`, `stage_info(n,
+dual)`; Battle asks for Dual's with two heroes); foes keep scaling by stage
+number. The new foes reuse Tiny Dungeon sprites, tinted,
+and three originals drawn by `tools/build_foe_sprites.py`. Pair select
 (`ClassSelect.open(profile, 2)`) picks the left board's class, then a
 different one for the right; the Mecha's card says "Normal Mode only". The
 boards sit either side of a shared party panel (`ui/party_panel.gd`), the
@@ -64,7 +71,7 @@ ACTIVE in the panel. A partner AI (`board/partner_ai.gd`, seeded by the
 stage) plays the board the player isn't on, and takes over whichever one
 the player leaves. Foes and rising are scaled by `Campaign.DUAL` (foe HP
 ×2.6, damage ×1.7), tuned by `tests/slow/test_dual_slow.gd`: a median run of
-about 3.3 min, and in Knight pairs the foe on the Knight most of the fight. A Dual win counts in `Profile.dual_wins`.
+about 8.4 min for the bot (a person takes about twice as long), and in Knight pairs the foe on the Knight most of the fight. A Dual win counts in `Profile.dual_wins`.
 
 In Dual each class has two Dual trees in place of its Normal ones
 (`Skills.DUAL_TREES`, branches 2 and 3, named by `Classes.info(role)
@@ -111,7 +118,8 @@ stage each hero with a point gets their tree in turn, left board first.
 The board and battle run at `Campaign.GAME_SPEED` (125%), but not the
 cursor, menus, text, buff timers or the hero's own swing.
 
-Every 5 hero levels gives a skill point, spent after the stage on the
+Every 5 hero levels gives a skill point (once every skill is learned, spare
+points wait and the tree no longer opens: `Skills.has_choice`), spent after the stage on the
 class's 2 trees × 2 tiers (`battle/skills.gd`; `Skills.TIERS`). The skills
 are combo-driven: any match of a skill's tile (`Skills.BIG_CLEAR`, 3), or a
 chain, adds timed stacks (`battle/buffs.gd`, 5 s, up to 3 unless the skill
@@ -206,7 +214,8 @@ tests/       unit/ integration/ accessibility/ e2e/ slow/ drive/ helpers/
 tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
              quality.sh and quality/ (the quality report and its ratchet),
              golden.sh (the behavior oracle for refactors),
-             build_icons.py (the web app icons), build_skill_icons.py
+             build_icons.py (the web app icons), build_foe_sprites.py
+             (Dual's original foes), build_skill_icons.py
              (the Dual skill icons),
              build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
 docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md,
@@ -259,7 +268,8 @@ These are summarized here; the full standard and its sources are in
   `Settings.save_path`, `game.save_path`, `game.run_path`,
   `game.dual_run_path` and `game.profile_path` at `user://test_*`. Set the game's paths before `add_child`, because `_ready`
   reads them.
-- **Campaign length:** edit `Campaign.STAGES`. Tests check the data's shape,
+- **Campaign length:** edit `Campaign.STAGES` (Dual's road:
+  `Campaign.DUAL_STAGES`, tuned by `test_dual_slow.gd`). Tests check the data's shape,
   not fixed counts. Retune with `--slow`, whose targets are constants at the
   top of `tests/slow/test_balance_slow.gd`.
 - **Accessibility must not regress:**

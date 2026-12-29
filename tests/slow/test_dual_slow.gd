@@ -1,14 +1,15 @@
 extends GutTest
 ## Balance of the Dual Mode campaign (slow). A bot that plays one board at a
 ## time, switching like a person would (tests/helpers/duo_bot.gd), plays all
-## four stages as three pairs of classes, retrying a failed stage like the
-## Normal sim, and spends skill points as they come (the trees Dual offers).
+## of Dual's stages (Campaign.DUAL_STAGES) as three pairs of classes,
+## retrying a failed stage like the Normal sim, and spends skill points as
+## they come (the trees Dual offers).
 ## The game's partner AI plays the board the bot isn't on.
 ## Targets:
 ##   - it wins nearly every run, and each pair most of its seeds
-##   - a run takes 3 to 4.3 minutes: somewhat longer than Normal's (the same
-##     bot plays Normal in about 2 to 4), since a person works one board at a
-##     time. A person plays about half the bot's pace.
+##   - a run takes 7.5 to 11 minutes: Normal's four areas and Dual's own four
+##     (D-024; the same bot plays Normal in about 2 to 4). A person plays
+##     about half the bot's pace, so Dual's own areas add about 10 minutes.
 ##   - it is a real fight: a hero dips low in at least half the runs
 ##   - the partner AI alone, with the player idle, loses stage 1 in most
 ##     seeds, so the player matters
@@ -30,10 +31,11 @@ const PAIRS: Array = [
 const MIN_WINS: int = 27  ## Of PAIRS.size() * SEEDS.size().
 const MIN_PAIR_WINS: int = 8
 ## Tuned at Campaign.DUAL hp 2.6, dmg 1.7 with the partner AI, aggro, the
-## Dual trees and synergies: median 197 s, low HP in 18 of 30, the foe on the
-## right-hand Knight 71% of the fight (median).
-const MEDIAN_SECONDS_MIN: float = 180.0
-const MEDIAN_SECONDS_MAX: float = 260.0
+## Dual trees and synergies: median 197 s over the first four stages (D-022);
+## with Dual's own areas (12 stages, D-024): median 504 s, all 30 won, low
+## HP in 22, the right-hand Knight targeted 75%.
+const MEDIAN_SECONDS_MIN: float = 450.0
+const MEDIAN_SECONDS_MAX: float = 660.0
 ## With the Knight on the right, the foe aims at the Knight for at least this
 ## much of the fight (the median run): the Tank holds aggro. Measured: 71%
 ## with the Tank rules, 59% with them switched off (Aggro.TANKS empty).
@@ -183,7 +185,7 @@ func play_run(pair: Array, run_seed: int) -> Array:
 	return [won, seconds, low, line, tank]
 
 
-func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
+func test_the_bot_wins_dual_runs_in_about_nine_minutes() -> void:
 	var wins := 0
 	var times: Array[float] = []
 	var low_runs := 0
@@ -220,7 +222,7 @@ func test_the_bot_wins_dual_runs_in_about_five_minutes() -> void:
 	assert_gte(wins, MIN_WINS, "nearly every run is won")
 	for i in PAIRS.size():
 		assert_gte(pair_wins[i], MIN_PAIR_WINS, "%s wins most seeds" % str(PAIRS[i]))
-	assert_between(median, MEDIAN_SECONDS_MIN, MEDIAN_SECONDS_MAX, "a bit longer than Normal")
+	assert_between(median, MEDIAN_SECONDS_MIN, MEDIAN_SECONDS_MAX, "about nine bot minutes")
 	assert_gte(low_runs * 2, n, "a hero dips to %.0f%% HP" % (LOW_HP * 100))
 	assert_gte(tank_median, MIN_TANK_SHARE, "the Knight holds the foe")
 

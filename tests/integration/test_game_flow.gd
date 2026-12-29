@@ -556,6 +556,7 @@ func test_retry_keeps_skills_learned_before_the_stage() -> void:
 
 func test_level_up_to_a_multiple_of_five_announces_the_point() -> void:
 	game.start_run()
+	game.hero.skill_points = 1  # The point the level-up earned.
 	game._on_leveled_up(5, 1)
 	assert_string_contains(game.get_node("HUD/Side/Message").text, "Skill point earned")
 	game._on_leveled_up(6, 0)

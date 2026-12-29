@@ -503,3 +503,18 @@ func test_every_skill_icon_is_a_different_picture() -> void:
 		var sum := FileAccess.get_md5(Skills.icon_path(id))
 		assert_false(seen.has(sum), "%s looks like %s" % [id, seen.get(sum, "")])
 		seen[sum] = id
+
+
+func test_a_choice_needs_a_point_and_a_skill_left_to_learn() -> void:
+	for dual in [false, true]:
+		var h := Hero.create(Classes.KNIGHT)
+		assert_false(Skills.has_choice(h, dual), "no point")
+		h.skill_points = 1
+		assert_true(Skills.has_choice(h, dual), "a point and a skill")
+		h.skill_points = 9
+		for t in range(1, Skills.TIERS + 1):
+			for b in Skills.branches(h.role, dual):
+				assert_true(Skills.learn(h, Skills.at(h.role, b, t)))
+		assert_gt(h.skill_points, 0)
+		assert_false(Skills.has_choice(h, dual), "every skill learned: nothing to choose")
+		assert_true(Skills.has_choice(h, not dual), "the other mode's trees are still open")

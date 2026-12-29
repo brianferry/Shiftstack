@@ -568,6 +568,17 @@ static func locked_reason(hero: Hero, id: StringName) -> String:
 	return ""
 
 
+## True if the hero has a point and a skill to spend it on, in the trees of
+## the mode (Dual's or Normal's). Once every skill is learned, spare points
+## wait unused, and the tree no longer opens after each stage.
+static func has_choice(hero: Hero, dual: bool = false) -> bool:
+	for b in branches(hero.role, dual):
+		for t in range(1, TIERS + 1):
+			if can_learn(hero, at(hero.role, b, t)):
+				return true
+	return false
+
+
 ## Spends a point on `id`. Returns false (and changes nothing) if it can't.
 static func learn(hero: Hero, id: StringName) -> bool:
 	if not can_learn(hero, id):

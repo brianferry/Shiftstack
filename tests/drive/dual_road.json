@@ -1,0 +1,168 @@
+{
+ "scene": "res://tests/drive/scenes/dual_road_preview.tscn",
+ "steps": [
+  {
+   "frame": 30,
+   "prop": "foe",
+   "set": 0
+  },
+  {
+   "frame": 31,
+   "prop": "stage",
+   "set": 5
+  },
+  {
+   "frame": 181,
+   "screenshot": "frostfell_1.png"
+  },
+  {
+   "frame": 186,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 187,
+   "prop": "stage",
+   "set": 5
+  },
+  {
+   "frame": 337,
+   "screenshot": "frostfell_elite.png"
+  },
+  {
+   "frame": 342,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 343,
+   "prop": "stage",
+   "set": 6
+  },
+  {
+   "frame": 493,
+   "screenshot": "frostfell_boss.png"
+  },
+  {
+   "frame": 498,
+   "prop": "foe",
+   "set": 0
+  },
+  {
+   "frame": 499,
+   "prop": "stage",
+   "set": 7
+  },
+  {
+   "frame": 649,
+   "screenshot": "gloomwood_1.png"
+  },
+  {
+   "frame": 654,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 655,
+   "prop": "stage",
+   "set": 8
+  },
+  {
+   "frame": 805,
+   "screenshot": "gloomwood_boss.png"
+  },
+  {
+   "frame": 810,
+   "prop": "foe",
+   "set": 0
+  },
+  {
+   "frame": 811,
+   "prop": "stage",
+   "set": 9
+  },
+  {
+   "frame": 961,
+   "screenshot": "storm_spire_1.png"
+  },
+  {
+   "frame": 966,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 967,
+   "prop": "stage",
+   "set": 9
+  },
+  {
+   "frame": 1117,
+   "screenshot": "storm_spire_elite.png"
+  },
+  {
+   "frame": 1122,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 1123,
+   "prop": "stage",
+   "set": 10
+  },
+  {
+   "frame": 1273,
+   "screenshot": "storm_spire_boss.png"
+  },
+  {
+   "frame": 1278,
+   "prop": "foe",
+   "set": 2
+  },
+  {
+   "frame": 1279,
+   "prop": "stage",
+   "set": 11
+  },
+  {
+   "frame": 1429,
+   "screenshot": "starfall_rift_mimic.png"
+  },
+  {
+   "frame": 1434,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 1435,
+   "prop": "stage",
+   "set": 12
+  },
+  {
+   "frame": 1585,
+   "screenshot": "starfall_rift_final.png"
+  },
+  {
+   "frame": 1590,
+   "prop": "portrait",
+   "set": true
+  },
+  {
+   "frame": 1596,
+   "screenshot": "starfall_rift_final_portrait.png"
+  },
+  {
+   "frame": 1599,
+   "prop": "foe",
+   "set": -1
+  },
+  {
+   "frame": 1600,
+   "prop": "stage",
+   "set": 6
+  },
+  {
+   "frame": 1750,
+   "screenshot": "frostfell_boss_portrait.png"
+  }
+ ]
+}

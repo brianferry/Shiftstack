@@ -78,7 +78,11 @@ static func load_run(path: String, mode: String) -> Dictionary:
 	var list: Variant = save.get("heroes")
 	if typeof(at) != TYPE_INT or typeof(pts) != TYPE_INT or not list is Array:
 		return {}
-	if at < 1 or at > Campaign.stage_count() or (list as Array).size() != PARTY_SIZE[mode]:
+	if (
+		at < 1
+		or at > Campaign.stage_count(mode == DUAL)
+		or (list as Array).size() != PARTY_SIZE[mode]
+	):
 		return {}
 	var heroes: Array[Hero] = []
 	for d: Variant in list:

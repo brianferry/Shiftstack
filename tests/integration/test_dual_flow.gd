@@ -335,6 +335,84 @@ func test_dual_asks_before_replacing_only_its_own_save() -> void:
 	assert_eq(game.screen, game.Screen.CLASS_SELECT, "Normal has no save: no question")
 
 
+func test_dual_goes_on_past_normal_s_last_stage() -> void:
+	open_dual()
+	game.stage = Campaign.stage_count()
+	game._start_stage()
+	assert_eq(game.battle.stage_info()["area_name"], "Ember Peak")
+	clear_stage()
+	assert_eq(game.screen, game.Screen.STAGE_CLEAR, "Ember Peak is not the end in Dual")
+	assert_eq(game.profile.dual_wins, 0)
+
+
+func test_clearing_ember_peak_goes_on_into_frostfell() -> void:
+	open_dual()
+	game.stage = Campaign.stage_count()
+	game._start_stage()
+	clear_stage()
+	game._lock = 0.0
+	game._banner_action()
+	while game.screen == game.Screen.SKILLS:
+		game.skill_tree.close()
+	assert_eq([game.screen, game.stage], [game.Screen.PLAY, Campaign.stage_count() + 1])
+	assert_eq(battle.stage_name, "Frostfell I")
+	assert_eq(battle.enemy.name, "Frost Slime")
+	assert_eq(game.boards[0].level, Campaign.DUAL_STAGES[Campaign.stage_count()]["level"])
+	battle.foe_index = battle.foe_count() - 1
+	battle._spawn_enemy()
+	game._update_hud()
+	var foe_text: String = game.get_node("HUD/Side/Foe").text
+	assert_string_contains(foe_text, "(elite)", "Frostfell I ends with an elite")
+	assert_string_contains(game.get_node("HUD/Side/Stage").text, "Stage 5  ·  Frostfell I")
+
+
+func test_a_dual_save_past_normal_s_end_continues() -> void:
+	open_dual()
+	game.stage = 7
+	game.save_run()
+	game.show_menu()
+	game._lock = 0.0
+	game.menu_index = game.menu_items().find(&"continue_dual")
+	press(&"swap")
+	while game.screen == game.Screen.SKILLS:
+		game.skill_tree.close()
+	assert_eq([game.screen, game.stage, game.dual], [game.Screen.PLAY, 7, true])
+	assert_eq(battle.stage_info()["area_name"], "Gloomwood")
+
+
+func test_a_level_up_names_a_point_only_if_it_can_be_spent() -> void:
+	open_dual()
+	var h: Hero = game.heroes[1]
+	h.skill_points = 1
+	game._on_leveled_up(5, 1, 1)
+	assert_string_contains(game.get_node("HUD/Side/Message").text, "Skill point earned")
+	h.skill_points = 5
+	for t in range(1, Skills.TIERS + 1):
+		for b in Skills.branches(h.role, true):
+			Skills.learn(h, Skills.at(h.role, b, t))
+	game._on_leveled_up(25, 1, 1)
+	assert_false(
+		game.get_node("HUD/Side/Message").text.contains("Skill point"),
+		"every skill learned: the point waits unused"
+	)
+
+
+func test_spare_points_with_every_skill_learned_skip_the_tree() -> void:
+	open_dual()
+	for h: Hero in game.heroes:
+		h.skill_points = 5
+		for t in range(1, Skills.TIERS + 1):
+			for b in Skills.branches(h.role, true):
+				Skills.learn(h, Skills.at(h.role, b, t))
+	clear_stage()
+	assert_eq(game.screen, game.Screen.STAGE_CLEAR)
+	assert_false(banner().contains("Skill point"), "no point to spend, so none is offered")
+	game._lock = 0.0
+	game._banner_action()
+	assert_eq(game.screen, game.Screen.PLAY, "straight on to the next stage")
+	assert_eq(game.stage, 2)
+
+
 func test_dual_runs_leave_normal_best_progress_alone() -> void:
 	open_dual()
 	clear_stage()
@@ -343,7 +421,7 @@ func test_dual_runs_leave_normal_best_progress_alone() -> void:
 
 func test_winning_dual_records_it_and_unlocks_the_rogue() -> void:
 	open_dual()
-	game.stage = Campaign.stage_count()
+	game.stage = Campaign.stage_count(true)
 	game._start_stage()
 	clear_stage()
 	assert_eq(game.screen, game.Screen.VICTORY)

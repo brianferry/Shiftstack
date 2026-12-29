@@ -54,6 +54,17 @@ func test_a_dual_run_keeps_both_heroes_in_order() -> void:
 	assert_eq(run["heroes"][1].skill_points, 1)
 
 
+func test_a_dual_run_can_be_saved_anywhere_on_its_longer_road() -> void:
+	var pair: Array[Hero] = [Hero.new(), Hero.new()]
+	for n in range(1, Campaign.stage_count(true) + 1):
+		Saves.save_run(PATH, Saves.DUAL, n, 0, pair)
+		assert_eq(Saves.load_run(PATH, Saves.DUAL).get("stage"), n, "Dual stage %d" % n)
+	Saves.save_run(PATH, Saves.DUAL, Campaign.stage_count(true) + 1, 0, pair)
+	assert_true(Saves.load_run(PATH, Saves.DUAL).is_empty(), "past Dual's last stage")
+	Saves.save_run(PATH, Saves.NORMAL, Campaign.stage_count() + 1, 0, [Hero.new()])
+	assert_true(Saves.load_run(PATH, Saves.NORMAL).is_empty(), "past Normal's last stage")
+
+
 func test_a_run_of_the_other_mode_is_not_read() -> void:
 	Saves.save_run(PATH, Saves.DUAL, 2, 0, [Hero.new(), Hero.new()])
 	assert_true(Saves.load_run(PATH, Saves.NORMAL).is_empty())

@@ -15,8 +15,9 @@ signal garbage_attack(width: int, slot: int)
 signal hero_defeated
 signal hero_hurt(amount: int)
 signal stage_cleared
-## points: skill points this level-up earned (it may span several levels).
-signal leveled_up(lv: int, points: int)
+## points: skill points this level-up earned (it may span several levels);
+## slot: whose level-up.
+signal leveled_up(lv: int, points: int, slot: int)
 signal enemy_defeated(index: int)
 ## Emitted once per orb as it reaches the hero, with its tile kind.
 signal orb_landed(kind: int)
@@ -91,6 +92,9 @@ const SPRITES: Dictionary = {
 	"armadillo": preload("res://assets/sprites/kenney_tiny_dungeon/armadillo.png"),
 	"mimic": preload("res://assets/sprites/kenney_tiny_dungeon/mimic.png"),
 	"fire_mage": preload("res://assets/sprites/kenney_tiny_dungeon/fire_mage.png"),
+	"golem": preload("res://assets/sprites/original/foes/golem.png"),
+	"sporecap": preload("res://assets/sprites/original/foes/sporecap.png"),
+	"wisp": preload("res://assets/sprites/original/foes/wisp.png"),
 }
 
 const HP_GOOD := Color("#5cd67a")
@@ -212,7 +216,7 @@ func _sx(x: float) -> float:
 
 func _begin(n: int) -> void:
 	stage = n
-	stage_name = Campaign.stage_info(n)["name"]
+	stage_name = stage_info()["name"]
 	foe_index = 0
 	_orbs.clear()
 	floats.clear()
@@ -363,12 +367,13 @@ func orbs_in_flight() -> int:
 	return _orbs.size()
 
 
+## The stage, from Dual Mode's campaign when there are two heroes.
 func stage_info() -> Dictionary:
-	return Campaign.stage_info(stage)
+	return Campaign.stage_info(stage, party.size() > 1)
 
 
 func foe_count() -> int:
-	var foes: Array = Campaign.STAGES[stage - 1]["foes"]
+	var foes: Array = Campaign.stages(party.size() > 1)[stage - 1]["foes"]
 	return foes.size()
 
 
@@ -431,7 +436,7 @@ func _finish_clear() -> void:
 
 
 func _spawn_enemy() -> void:
-	var info := Campaign.stage_info(stage)
+	var info := stage_info()
 	var kind: String = info["foes"][foe_index]
 	var e := Enemy.from_data(
 		kind,
@@ -834,7 +839,7 @@ func _gain_exp(amount: int, slot: int = 0) -> void:
 	var gained := h.add_exp(amount)
 	if gained > 0:
 		_say("LV UP!", slot)
-		leveled_up.emit(h.lv, h.skill_points - points_before)
+		leveled_up.emit(h.lv, h.skill_points - points_before, slot)
 
 
 ## Counts hit-stop down, then lets the shake die away.

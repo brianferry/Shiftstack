@@ -89,7 +89,18 @@ func test_stars_give_exp_and_can_level_up() -> void:
 	step(0.7)
 	assert_eq(battle.hero.xp, Battle.EXP_PER_TILE * 5)
 	assert_eq(battle.hero.lv, 2)
-	assert_signal_emitted_with_parameters(battle, "leveled_up", [2, 0])
+	assert_signal_emitted_with_parameters(battle, "leveled_up", [2, 0, 0])
+
+
+func test_a_level_up_says_whose_it_is() -> void:
+	battle.start_stage(1, Hero.new(), Hero.new())
+	enter_fight()
+	watch_signals(battle)
+	battle.feed(tiles(KIND.STAR, 5), 1, 1)
+	step(0.7)
+	assert_eq(battle.party[1].hero.lv, 2, "the right-hand hero levels up")
+	assert_eq(battle.party[0].hero.lv, 1)
+	assert_signal_emitted_with_parameters(battle, "leveled_up", [2, 0, 1])
 
 
 func test_a_mages_potion_stops_the_attack_clock() -> void:
