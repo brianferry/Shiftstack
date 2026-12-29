@@ -130,6 +130,22 @@ func test_a_save_with_the_old_autopilot_gets_its_point_back() -> void:
 	assert_eq(h.skill_points, 1, "refunded")
 
 
+# D-023: Provoke, Retaliate and Focus left the Dual trees.
+func test_a_save_with_a_skill_the_audit_removed_gets_its_point_back() -> void:
+	for id in ["provoke", "retaliate", "focus"]:
+		var role := "mage" if id == "focus" else "knight"
+		var h := Hero.from_dict({"role": role, "skill_points": 0, "skills": [id]}, true)
+		assert_false(h.has_skill(StringName(id)), id)
+		assert_eq(h.skill_points, 1, "%s refunded" % id)
+
+
+func test_each_class_has_two_dual_trees_of_two_tiers() -> void:
+	for role: StringName in [Classes.KNIGHT, Classes.HEALER, Classes.MAGE, Classes.ROGUE]:
+		for b in Skills.DUAL_TREES:
+			for t in range(1, Skills.TIERS + 1):
+				assert_ne(Skills.at(role, b, t), &"", "%s tree %d tier %d" % [role, b, t])
+
+
 func test_every_skill_has_an_icon_and_text() -> void:
 	for id: StringName in Skills.SKILLS:
 		var s: Dictionary = Skills.SKILLS[id]

@@ -20,7 +20,7 @@ const BUFF_WORDS: Dictionary = {
 	&"echo": "ECHO ×%d",
 	&"haste": "HASTE ×%d",
 	&"lock": "LOCK ×%d",
-	&"provoke": "PROVOKE ×%d",
+	&"shield_wall": "SHIELD WALL",
 	&"renew": "RENEW ×%d",
 	&"inspire": "INSPIRE ×%d",
 	&"surge": "SURGE",

@@ -476,7 +476,7 @@ func _swing_party(real: float) -> bool:
 				m.auto_t += m.swing_time()
 				m.lunge = LUNGE_TIME
 				var dmg := Kit.swing(m, enemy, dice)
-				dmg = roundi(dmg * DualKit.damage_mult(party, i, enemy, _partner_next(i), false))
+				dmg = roundi(dmg * DualKit.damage_mult(party, i, enemy, false))
 				_aggro(i, _hit_enemy(dmg, Color.WHITE))
 		if phase != Phase.FIGHT:
 			return false
@@ -515,7 +515,7 @@ func _tick_foe_clock(delta: float) -> void:
 	elif e.frost > 0.0:
 		e.frost -= delta
 	else:
-		e.clock += delta
+		e.clock += delta * DualKit.clock_rate(e)  # Frostbind slows it.
 
 
 ## The foe's attack lands: on its target, or on a partner whose Taunt draws it.
@@ -534,7 +534,7 @@ func _foe_attack() -> void:
 	_hurt_hero(e.dmg + (floori(e.dmg * HEAVY_EXTRA) if heavy else 0), slot)
 	if heavy and phase == Phase.FIGHT:  # Not if the hit's reflection killed the foe.
 		events.add("HEAVY hit: garbage dropped", {}, 1, 0, slot)
-		garbage_attack.emit(e.garbage_w, slot)
+		garbage_attack.emit(DualKit.garbage_width(party, slot, e.garbage_w), slot)
 
 
 ## After an attack, the foe turns to whoever has the most aggro (a party of
@@ -544,7 +544,7 @@ func _advance_target(e: Enemy) -> void:
 
 
 ## True if the foe's next hit is aimed at the partner of the member in
-## `slot` (Ignite, Backstab, Frostbind).
+## `slot` (Backstab).
 func _partner_next(slot: int) -> bool:
 	return enemy != null and party.size() > 1 and aimed_at() != slot
 
@@ -557,7 +557,7 @@ func _aggro(slot: int, amount: int, per: float = Aggro.PER_DAMAGE) -> int:
 		if per == Aggro.PER_HEAL:
 			aggro.on_heal(slot, role, amount)
 		else:
-			aggro.on_damage(slot, role, amount, DualKit.aggro_mult(party[slot]))
+			aggro.on_damage(slot, role, amount)
 	return amount
 
 
@@ -606,11 +606,10 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 		StackBoard.Kind.DEFENSE, StackBoard.Kind.SPECIAL:
 			if kind == StackBoard.Kind.SPECIAL and not _enemy_targetable():
 				return
-			var next := _partner_next(slot)
 			if kind == StackBoard.Kind.DEFENSE and party.size() > 1:
 				aggro.on_guard(slot, m.hero.role, mult)
 				_apply_effects(DualKit.on_guard_orb(party, slot, chain * mult), 1 - slot, entry)
-			_apply_effects(Kit.on_orb(m, kind, chain, mult, next), slot, entry)
+			_apply_effects(Kit.on_orb(m, kind, chain, mult), slot, entry)
 		StackBoard.Kind.STAR:
 			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage) * Synergy.exp_mult(m))
 			_gain_exp(xp, slot)
@@ -685,7 +684,7 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 		if fx.has("hit") and _enemy_targetable():
 			var kind: int = fx["kind"]
 			var spell := party[slot].spell_mult(enemy.buffs)
-			spell *= DualKit.damage_mult(party, slot, enemy, _partner_next(slot), true)
+			spell *= DualKit.damage_mult(party, slot, enemy, true)
 			var dmg := roundi(fx["hit"] * _weakness(kind) * spell)
 			events.credit(entry, "dmg", _aggro(slot, _hit_enemy(dmg, StackBoard.PALETTE[kind])))
 		if fx.has("stall") and _enemy_targetable():
@@ -712,9 +711,9 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 ## number then says so ("36 CRIT"). Returns the damage dealt.
 func _strike(amount: int, color: Color, slot: int = 0) -> int:
 	amount = roundi(amount * Kit.rage_mult(party[slot]))
-	var next := _partner_next(slot)
-	amount = roundi(amount * DualKit.damage_mult(party, slot, enemy, next, false))
+	amount = roundi(amount * DualKit.damage_mult(party, slot, enemy, false))
 	var mult := Kit.crit_mult(party[slot], dice)
+	var next := _partner_next(slot)
 	if mult <= 1.0 and _enemy_targetable() and DualKit.backstabs(party[slot], next, dice):
 		mult = Skills.CRIT_MULT
 	if mult <= 1.0:
@@ -803,7 +802,7 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 		_say("EVADED", slot)
 		events.add("Hit EVADED", {}, 1, 0, slot)
 		return
-	var back := Kit.reflected(m, hit) + DualKit.retaliated(m, hit)
+	var back := Kit.reflected(m, hit)
 	var dealt := Kit.absorb(m, DualKit.intervene(party, slot, hit))
 	if back > 0:
 		_aggro(slot, _hit_enemy(back, Color("#9fd8ff")))

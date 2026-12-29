@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0ixi5gy1k5cy"
-path="res://.godot/imported/retaliate.png-6913b8da6dfeac23e5d5b16e9130c2b6.ctex"
+uid="uid://cgae4fg2ibxyd"
+path="res://.godot/imported/meteor.png-82e8503f23009ca7f154f1b71bf7f10c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/kenney_tiny_dungeon/skills/retaliate.png"
-dest_files=["res://.godot/imported/retaliate.png-6913b8da6dfeac23e5d5b16e9130c2b6.ctex"]
+source_file="res://assets/sprites/original/skills/meteor.png"
+dest_files=["res://.godot/imported/meteor.png-82e8503f23009ca7f154f1b71bf7f10c.ctex"]
 
 [params]
 

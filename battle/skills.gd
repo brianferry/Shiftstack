@@ -54,18 +54,17 @@ const BARRAGE_MULT: float = 0.5  ## The second shot, of the first.
 ## "dual_trees", built on its party role (Classes.DUAL_ROLE). Their rules are
 ## in DualKit.
 const DUAL_TREES: Array[int] = [2, 3]
-const FROSTBIND_MULT: float = 1.5  ## Stalls last this much longer, the partner next.
+const FROSTBIND_SLOW: float = 0.15  ## The foe's attack clock this much slower, a stack.
 const TAUNT_LEAD: float = 0.2  ## Taunt: aggro this far over the partner's.
-const PROVOKE_CAP: int = 3
-const PROVOKE_AGGRO: float = 0.5  ## More aggro from damage, a Provoke stack.
-const PROVOKE_SOFTEN: float = 0.05  ## The foe's hits this much weaker, a stack.
-const RETALIATE_SHARE: float = 0.2  ## Of each hit taken, sent back.
+const SHIELD_WALL_MULT: float = 0.7  ## The foe's hits on either hero, Shield Wall up.
+const STALWART_SHARE: float = 0.5  ## Of a heavy hit's garbage, on the Knight's board.
 const RENEW_PER_STACK: float = 0.01  ## Of max HP healed a second, a stack.
 const TRIAGE_MULT: float = 1.5  ## On a hero under Hero.LOW_HP_SHARE.
 const INSPIRE_PER_STACK: float = 0.2  ## The partner's damage, a stack.
 const GLACIER_WINDOW: float = 2.4  ## Seconds before a heavy hit that it can be cancelled.
-const FOCUS_MULT: float = 0.5  ## Aggro from damage.
-const IGNITE_MULT: float = 1.5  ## Spells while the foe is after the partner.
+const IGNITE_MULT: float = 1.5  ## Spells on a stalled or staggered foe.
+const METEOR_CHAIN: int = 3
+const METEOR_MULT: int = 5  ## A Meteor's damage, × MAG.
 const BACKSTAB_CHANCE: float = 0.5
 const EXPOSE_MULT: float = 1.2  ## Damage to a poisoned foe, from anyone.
 const CRIPPLE_MULT: float = 0.75  ## A poisoned foe's hits.
@@ -318,31 +317,27 @@ const SKILLS: Dictionary = {
 		"art": "original",
 		"hint": "Intervene: keep a Shield up",
 	},
-	&"provoke":
+	&"shield_wall":
 	{
-		"name": "Provoke",
+		"name": "Shield Wall",
 		"class": Classes.KNIGHT,
 		"branch": 3,
 		"tier": 1,
-		"cap": PROVOKE_CAP,
-		"text":
-		(
-			"Each attack match adds Provoke (up to 3, 10 s): a stack makes your damage build"
-			+ " 50% more aggro and the foe's hits 5% weaker."
-		),
-		"icon": "provoke",
+		"text": "A bash match shields you both for 5 s: the foe's hits are 30% weaker.",
+		"icon": "shield_wall",
 		"art": "original",
-		"hint": "Provoke: match attacks",
+		"hint": "Shield Wall: match bashes",
 	},
-	&"retaliate":
+	&"stalwart":
 	{
-		"name": "Retaliate",
+		"name": "Stalwart",
 		"class": Classes.KNIGHT,
 		"branch": 3,
 		"tier": 2,
-		"text": "Each hit you take sends 20% back to the foe.",
-		"icon": "retaliate",
-		"hint": "Retaliate: take the hits",
+		"text": "Heavy hits that land on you drop half their garbage (rounded up).",
+		"icon": "stalwart",
+		"art": "original",
+		"hint": "Stalwart: take the heavy hits",
 	},
 	&"renew":
 	{
@@ -401,9 +396,10 @@ const SKILLS: Dictionary = {
 		"class": Classes.MAGE,
 		"branch": 2,
 		"tier": 1,
-		"text": "Your stalls last 50% longer while the foe's next hit is aimed at your partner.",
+		"cap": MAX_STACKS,
+		"text": "Each freeze match slows the foe's attacks 15% (up to 3 stacks, 5 s).",
 		"icon": "frostbind",
-		"hint": "Frostbind: potions while your partner is next",
+		"hint": "Frostbind: match freeze",
 	},
 	&"glacier":
 	{
@@ -420,27 +416,27 @@ const SKILLS: Dictionary = {
 		"art": "original",
 		"hint": "Glacier: chain freeze before a HEAVY",
 	},
-	&"focus":
-	{
-		"name": "Focus",
-		"class": Classes.MAGE,
-		"branch": 3,
-		"tier": 1,
-		"text": "Your damage builds half the aggro, so the foe stays on your partner.",
-		"icon": "focus",
-		"art": "original",
-		"hint": "Focus: always on",
-	},
 	&"ignite":
 	{
 		"name": "Ignite",
 		"class": Classes.MAGE,
 		"branch": 3,
-		"tier": 2,
-		"text": "Your spells hit 50% harder while the foe's next hit is aimed at your partner.",
+		"tier": 1,
+		"text": "Your spells hit 50% harder on a stalled or staggered foe.",
 		"icon": "ignite",
 		"art": "original",
-		"hint": "Ignite: cast while your partner is next",
+		"hint": "Ignite: cast on a stalled foe",
+	},
+	&"meteor":
+	{
+		"name": "Meteor",
+		"class": Classes.MAGE,
+		"branch": 3,
+		"tier": 2,
+		"text": "A chain of ×3 or more with a bolt match calls down a Meteor: 5× MAG.",
+		"icon": "meteor",
+		"art": "original",
+		"hint": "Meteor: chain ×3 with bolts",
 	},
 	&"vanish":
 	{

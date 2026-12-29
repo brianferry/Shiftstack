@@ -144,22 +144,18 @@ static func _mecha_clear(
 
 
 ## One orb of member `m`'s Defense or Special tile at chain step `chain`, cast
-## `mult` times: the class's guard or signature. `partner_next` is true when
-## the foe's next hit is aimed at the partner (Frostbind).
-static func on_orb(
-	m: PartyMember, kind: int, chain: int, mult: int = 1, partner_next: bool = false
-) -> Array[Dictionary]:
-	var stall := Skills.FROSTBIND_MULT if m.has(&"frostbind") and partner_next else 1.0
+## `mult` times: the class's guard or signature.
+static func on_orb(m: PartyMember, kind: int, chain: int, mult: int = 1) -> Array[Dictionary]:
 	if kind == StackBoard.Kind.DEFENSE:
-		return _guard_orb(m, chain, mult, stall)
+		return _guard_orb(m, chain, mult)
 	if kind == StackBoard.Kind.SPECIAL:
-		return _signature_orb(m, chain, mult, stall)
+		return _signature_orb(m, chain, mult)
 	var out: Array[Dictionary] = []
 	return out
 
 
-## A Defense orb: the class's guard. `stall` scales the Mage's Potion.
-static func _guard_orb(m: PartyMember, chain: int, mult: int, stall: float) -> Array[Dictionary]:
+## A Defense orb: the class's guard.
+static func _guard_orb(m: PartyMember, chain: int, mult: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match m.hero.role:
 		Classes.KNIGHT:
@@ -171,17 +167,15 @@ static func _guard_orb(m: PartyMember, chain: int, mult: int, stall: float) -> A
 			var n := m.buffs.add(&"dodge", cap, EVADE_TIME, EVADE_PER_ORB * chain * mult)
 			out.append({"say": "EVADE %d%%" % n})
 		Classes.MAGE:
-			out.append({"stall": STALL_PER_ORB * mult * stall})
+			out.append({"stall": STALL_PER_ORB * mult})
 		Classes.MECHA:
 			if m.has(&"reactor"):
 				out.append({"charge": m.charge_per_orb(chain) * mult})
 	return out
 
 
-## A Special orb: the class's signature. `stall` scales the Mage's Freeze.
-static func _signature_orb(
-	m: PartyMember, chain: int, mult: int, stall: float
-) -> Array[Dictionary]:
+## A Special orb: the class's signature.
+static func _signature_orb(m: PartyMember, chain: int, mult: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var h := m.hero
 	var kind := StackBoard.Kind.SPECIAL
@@ -197,7 +191,7 @@ static func _signature_orb(
 			out.append({"poison": POISON_PER_ORB * mult})
 		Classes.MAGE:
 			out.append({"hit": roundi(spell * FREEZE_MULT), "kind": kind})
-			out.append({"stall": FREEZE_STALL * mult * stall})
+			out.append({"stall": FREEZE_STALL * mult})
 		Classes.MECHA:
 			out.append({"charge": roundi(m.charge_per_orb(chain) * mult * CHARGE_MULT)})
 	return out

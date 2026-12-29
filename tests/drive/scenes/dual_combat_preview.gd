@@ -3,8 +3,10 @@ extends Node
 ## dual_threat.json): the real game in Dual Mode with a Knight (Taunt) and a
 ## Healer at level 6. Step 1: both match hearts within 5 s, so MEND and the
 ## pair's combo, Holy Bulwark, fire. Step 2: the Healer pulls the foe's
-## aggro. Step 3: the Knight's shield match taunts it back. Not part of the
-## game.
+## aggro. Step 3: the Knight's shield match taunts it back. Step 4
+## (dual_skills.json): the Knight's bash match raises a Shield Wall over both,
+## and the foe is slowed by Frostbind ×2. Steps 5 and 6: the Knight's Dual
+## tree, then (a new Mage + Knight run) the Mage's. Not part of the game.
 
 const MAIN := preload("res://game/main.tscn")
 const KIND := StackBoard.Kind
@@ -58,6 +60,22 @@ func _process(_delta: float) -> void:
 		3:
 			battle.feed(_tiles(KIND.DEFENSE, 3), 1, 0)
 			battle.enemy.target = battle.aggro.top(battle.enemy.target)
+		4:
+			_game.heroes[0].skills[&"shield_wall"] = true
+			battle.feed(_tiles(KIND.SPECIAL, 3), 1, 0)
+			battle.enemy.buffs.add(&"frostbind", Skills.MAX_STACKS, Skills.BUFF_TIME, 2)
+			battle.party[1].buffs.add(&"ward", 100, Kit.WARD_TIME, 18)  # A wide buff row...
+			battle.party[1].buffs.add(&"renew", 3, Skills.BUFF_TIME, 3)  # ...that wraps.
+		5:
+			_game.heroes[0].skill_points = 1
+			_game.open_skill_tree(0)
+		6:
+			_game.skill_tree.close()
+			_game.start_run(Classes.MAGE, Classes.KNIGHT)
+			_game.heroes[0].add_exp(Hero._total_for(6))
+			_game.heroes[0].skills[&"frostbind"] = true
+			_game.heroes[0].skill_points = 1
+			_game.open_skill_tree(0)
 
 
 func _tiles(kind: int, n: int) -> Array:

@@ -66,7 +66,7 @@ func test_attack_resonance_surges_both_heroes_damage() -> void:
 	Synergy.resonate(p, KIND.ATTACK, foe(), 0)
 	for m in p:
 		assert_eq(Synergy.damage_mult(m, false), Synergy.SURGE_MULT)
-		assert_almost_eq(DualKit.damage_mult(p, 0, null, false, false), Synergy.SURGE_MULT, 0.001)
+		assert_almost_eq(DualKit.damage_mult(p, 0, null, false), Synergy.SURGE_MULT, 0.001)
 
 
 func test_heart_resonance_heals_both() -> void:

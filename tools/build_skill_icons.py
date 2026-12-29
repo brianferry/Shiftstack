@@ -83,27 +83,60 @@ def intervene():  # A shield with a cross: guard the partner.
     )
 
 
-def provoke():  # A war banner.
+def shield_wall():  # Two shields side by side, overlapping: a wall over you both.
     g = ascii_art(
         [
-            "t..........",
-            "bRRRRRRRRR.",
-            "bRRRRRRRRR.",
-            "bRRttRRRRR.",
-            "bRRttRRRR..",
-            "bRRRRRRR...",
-            "bRRRRRRRR..",
-            "bRRRRRRRRR.",
-            "b..........",
-            "b..........",
-            "b..........",
-            "b..........",
-            "b..........",
+            "dddddd",
+            "dllmmd",
+            "dllmmd",
+            "dlBBmd",
+            "dlBBmd",
+            "dllmmd",
+            ".dlmd.",
+            "..dd..",
         ],
-        3,
+        1,
+        4,
+    )
+    return ascii_art(
+        [
+            "dddddddd",
+            "dlllmmmd",
+            "dlllmmmd",
+            "dllBBmmd",
+            "dllBBmmd",
+            "dlllmmmd",
+            "dlllmmmd",
+            ".dllmmd.",
+            "..dlmd..",
+            "...dd...",
+        ],
+        7,
+        2,
+        g,
+    )
+
+
+def stalwart():  # An anchor: it holds, whatever lands on it.
+    return ascii_art(
+        [
+            "....mmm....",
+            "...m...m...",
+            "....mmm....",
+            ".....l.....",
+            "..lllllll..",
+            ".....l.....",
+            ".....l.....",
+            ".....l.....",
+            ".l...l...l.",
+            ".ll..l..ll.",
+            "..ll.l.ll..",
+            "...lllll...",
+            "....mmm....",
+        ],
+        2,
         1,
     )
-    return g
 
 
 def triage():  # A medical kit.
@@ -175,18 +208,20 @@ def glacier():  # Ice shards on snow.
     return g
 
 
-def focus():  # A crystal orb on its stand.
-    g = disc(blank(), 8, 6.5, 4.8, "V", light="w")
-    return ascii_art(
-        [
-            "..tttt..",
-            ".bbbbbb.",
-            "bbbbbbbb",
-        ],
-        4,
-        11,
-        g,
-    )
+def meteor():  # A burning rock falling from the upper right, in a wide trail of fire.
+    g = blank()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            # Distance from the trail's axis (the diagonal toward the rock) and along it.
+            across = abs((x - 5.5) + (y - 10.5)) / math.sqrt(2)
+            along = ((x - 5.5) - (y - 10.5)) / math.sqrt(2)
+            width = 1.2 + along * 0.28
+            if 0 < along < 12 and across < width:
+                g[y][x] = "t" if across < width * 0.4 else ("P" if across < width * 0.75 else "R")
+    disc(g, 5.5, 10.5, 4.0, "b", shade="r", light="t")
+    for x, y in ((4, 9), (6, 11), (7, 9)):  # Craters.
+        g[y][x] = "r"
+    return g
 
 
 def ignite():  # A flame.
@@ -265,13 +300,14 @@ def cripple():  # A ball and chain.
 
 ICONS = {
     "intervene": intervene,
-    "provoke": provoke,
+    "shield_wall": shield_wall,
+    "stalwart": stalwart,
     "triage": triage,
     "inspire": inspire,
     "sanctuary": sanctuary,
     "glacier": glacier,
-    "focus": focus,
     "ignite": ignite,
+    "meteor": meteor,
     "vanish": vanish,
     "backstab": backstab,
     "expose": expose,

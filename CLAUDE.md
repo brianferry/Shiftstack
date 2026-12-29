@@ -72,18 +72,23 @@ In Dual each class has two Dual trees in place of its Normal ones
 Their rules are in `battle/dual_kit.gd` (DualKit), a no-op for a party of one:
 - Knight, Tank: Bulwark (Taunt: a shield match leaps 20% past the
   partner's aggro and draws the next hit and its garbage → Intervene: the
-  Shield soaks the partner's hits too), Vanguard (Provoke: attack matches
-  stack more aggro and weaker foe hits → Retaliate: 20% of each hit back).
+  Shield soaks the partner's hits too), Vanguard (Shield Wall: a bash match
+  makes the foe's hits on both 30% weaker for 5 s → Stalwart: heavy hits on
+  the Knight drop half their garbage).
 - Healer: Mending (Renew: heart matches heal both over time → Triage:
   hearts heal the lower hero, ×1.5 when low), Blessing (Inspire: smite
   matches add partner damage → Sanctuary: Bubbles cover the partner).
-- Mage, DPS control: Ice (Frostbind: stalls 50% longer while the partner is
-  next → Glacier: a freeze chain cancels a heavy hit in its last 2.4 s),
-  Arcane (Focus: half the aggro → Ignite: spells ×1.5 while the partner is
-  next).
+- Mage, DPS control: Ice (Frostbind: freeze matches slow the foe's attack
+  clock 15% a stack, `DualKit.clock_rate`, which the countdowns divide by →
+  Glacier: a freeze chain cancels a heavy hit in its last 2.4 s), Arcane
+  (Ignite: spells ×1.5 on a stalled or staggered foe → Meteor: a ×3 chain
+  with bolts, 5× MAG).
 - Rogue, DPS debuffs: Stealth (Vanish: an evade match halves aggro →
   Backstab: 50% crits while the partner is next), Affliction (Expose: a
   poisoned foe takes 20% more from both → Cripple: its hits 25% weaker).
+
+The audit in D-023 keeps each skill to one job: one aggro skill (Taunt), and
+only the Rogue rewards not being the foe's target.
 
 A save's skills from the other mode's trees, or removed ones, give their
 point back (`Hero.from_dict(d, dual)`).

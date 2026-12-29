@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvcvqkhns24ld"
-path="res://.godot/imported/provoke.png-e8162cd06de4cb85f71e01d094762f77.ctex"
+uid="uid://daosfcrs85klt"
+path="res://.godot/imported/stalwart.png-606d4fc10545bd020c3f4556c43a899e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/original/skills/provoke.png"
-dest_files=["res://.godot/imported/provoke.png-e8162cd06de4cb85f71e01d094762f77.ctex"]
+source_file="res://assets/sprites/original/skills/stalwart.png"
+dest_files=["res://.godot/imported/stalwart.png-606d4fc10545bd020c3f4556c43a899e.ctex"]
 
 [params]
 

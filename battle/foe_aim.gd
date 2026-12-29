@@ -39,7 +39,7 @@ static func threat(b: Battle, slot: int) -> Dictionary:
 	t["active"] = true
 	# Toward this member's hit: from empty right after a hit to full at it.
 	t["frac"] = 0.0 if k == NOT_DUE else clampf(1.0 - wait / (k * e.every), 0.0, 1.0)
-	t["in"] = wait / b.speed
+	t["in"] = DualKit.wall_secs(e, wait, b.speed)
 	t["heavy"] = k != NOT_DUE and (e.attacks + k) % e.garbage_every == 0
 	t["targeted"] = k == 1
 	t["staggered"] = e.stagger > 0.0

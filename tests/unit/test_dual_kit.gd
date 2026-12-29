@@ -49,7 +49,7 @@ func sure(win: bool) -> Dice:
 	return d
 
 
-# --- Knight: Bulwark (Taunt, Intervene), Vanguard (Provoke, Retaliate) ------
+# --- Knight: Bulwark (Taunt, Intervene), Vanguard (Shield Wall, Stalwart) ------
 
 
 func test_taunt_leaps_past_the_partners_aggro_and_draws_the_next_hit() -> void:
@@ -79,20 +79,29 @@ func test_intervene_soaks_the_partners_hit_with_the_knights_shield() -> void:
 	assert_eq(DualKit.intervene(party, 1, 40), 40, "without it, no")
 
 
-func test_provoke_stacks_on_attack_matches_builds_aggro_and_softens_hits() -> void:
-	var k := member(Classes.KNIGHT, [&"provoke"])
-	var party := pair(k, member(Classes.HEALER))
-	for i in Skills.PROVOKE_CAP + 1:
-		DualKit.on_clear(party, 0, {KIND.ATTACK: 3}, 1, null, aggro(0, 0))
-	assert_eq(k.buffs.stacks(&"provoke"), Skills.PROVOKE_CAP, "capped")
-	var n := Skills.PROVOKE_CAP
-	assert_almost_eq(DualKit.aggro_mult(k), 1.0 + Skills.PROVOKE_AGGRO * n, 0.001)
-	assert_almost_eq(DualKit.hit_mult(party, null), 1.0 - Skills.PROVOKE_SOFTEN * n, 0.001)
+func test_shield_wall_covers_both_heroes_on_a_bash_match_without_stacking() -> void:
+	var k := member(Classes.KNIGHT, [&"shield_wall"])
+	var h := member(Classes.HEALER)
+	var party := pair(k, h)
+	assert_eq(says(DualKit.on_clear(party, 0, {KIND.ATTACK: 3}, 1, null, aggro(0, 0))), [])
+	assert_eq(
+		says(DualKit.on_clear(party, 0, {KIND.SPECIAL: 3}, 1, null, aggro(0, 0))), ["SHIELD WALL"]
+	)
+	DualKit.on_clear(party, 0, {KIND.SPECIAL: 3}, 1, null, aggro(0, 0))
+	for m in party:
+		assert_eq(m.buffs.stacks(&"shield_wall"), 1, "refreshes, doesn't stack")
+	assert_almost_eq(DualKit.hit_mult(party, null, 0), Skills.SHIELD_WALL_MULT, 0.001)
+	assert_almost_eq(DualKit.hit_mult(party, null, 1), Skills.SHIELD_WALL_MULT, 0.001)
+	assert_eq(says(DualKit.on_clear(party, 1, {KIND.SPECIAL: 3}, 1, null, aggro(0, 0))), [], "his")
 
 
-func test_retaliate_sends_back_a_share_of_each_hit() -> void:
-	assert_eq(DualKit.retaliated(member(Classes.KNIGHT, [&"retaliate"]), 50), 10)
-	assert_eq(DualKit.retaliated(member(Classes.KNIGHT), 50), 0)
+func test_stalwart_halves_the_garbage_of_heavy_hits_on_the_knight() -> void:
+	var party := pair(member(Classes.KNIGHT, [&"stalwart"]), member(Classes.MAGE))
+	assert_eq(DualKit.garbage_width(party, 0, 4), 2)
+	assert_eq(DualKit.garbage_width(party, 0, 5), 3, "rounded up")
+	assert_eq(DualKit.garbage_width(party, 1, 5), 5, "not on the partner's board")
+	var plain := pair(member(Classes.KNIGHT), member(Classes.MAGE))
+	assert_eq(DualKit.garbage_width(plain, 0, 5), 5)
 
 
 # --- Healer: Mending (Renew, Triage), Blessing (Inspire, Sanctuary) ---------
@@ -140,7 +149,7 @@ func test_inspire_raises_the_partners_damage() -> void:
 	assert_eq(r.buffs.stacks(&"inspire"), 2)
 	assert_eq(h.buffs.stacks(&"inspire"), 0, "not the Healer")
 	var want := 1.0 + Skills.INSPIRE_PER_STACK * 2
-	assert_almost_eq(DualKit.damage_mult(party, 1, null, false, false), want, 0.001)
+	assert_almost_eq(DualKit.damage_mult(party, 1, null, false), want, 0.001)
 
 
 func test_sanctuary_gives_the_partner_a_bubble_too() -> void:
@@ -153,7 +162,7 @@ func test_sanctuary_gives_the_partner_a_bubble_too() -> void:
 	assert_eq(DualKit.on_guard_orb(pair(k, h), 0, 1), [] as Array[Dictionary], "the Healer's")
 
 
-# --- Mage: Ice (Frostbind, Glacier), Arcane (Focus, Ignite) -----------------
+# --- Mage: Ice (Frostbind, Glacier), Arcane (Ignite, Meteor) -----------------
 
 
 func test_glacier_cancels_a_heavy_hit_in_its_last_seconds() -> void:
@@ -179,16 +188,55 @@ func test_glacier_cancels_a_heavy_hit_in_its_last_seconds() -> void:
 	assert_false(DualKit.glacier_can_cancel(fast, 1.0))
 
 
-func test_focus_halves_the_aggro_from_damage() -> void:
-	assert_almost_eq(DualKit.aggro_mult(member(Classes.MAGE, [&"focus"])), Skills.FOCUS_MULT, 0.001)
-	assert_eq(DualKit.aggro_mult(member(Classes.MAGE)), 1.0)
+func test_frostbind_slows_the_foes_clock_a_stack_at_a_time() -> void:
+	var party := pair(member(Classes.MAGE, [&"frostbind"]), member(Classes.KNIGHT))
+	var e := foe()
+	assert_eq(DualKit.clock_rate(e), 1.0)
+	assert_eq(says(DualKit.on_clear(party, 0, {KIND.DEFENSE: 3}, 1, e, aggro(0, 0))), [], "freeze")
+	for i in Skills.MAX_STACKS + 1:
+		DualKit.on_clear(party, 0, {KIND.SPECIAL: 3}, 1, e, aggro(0, 0))
+	assert_eq(e.buffs.stacks(&"frostbind"), Skills.MAX_STACKS, "capped")
+	var slow := 1.0 - Skills.FROSTBIND_SLOW * Skills.MAX_STACKS
+	assert_almost_eq(DualKit.clock_rate(e), slow, 0.001)
+	assert_eq(DualKit.clock_rate(null), 1.0)
 
 
-func test_ignite_powers_spells_while_the_partner_is_next() -> void:
+# Glacier's window is wall time, so a slowed clock stretches it too.
+func test_glacier_counts_a_slowed_clock_in_wall_time() -> void:
+	var m := member(Classes.MAGE, [&"frostbind", &"glacier"])
+	var party := pair(m, member(Classes.KNIGHT))
+	var e := foe(Skills.GLACIER_WINDOW * 0.9)  # In the window at full speed.
+	e.buffs.add(&"frostbind", 3, 5.0, 2)  # Slowed: the same clock is now further off.
+	var out := DualKit.on_clear(party, 0, {KIND.SPECIAL: 3}, 2, e, aggro(0, 0))
+	assert_does_not_have(says(out), "GLACIER!", "out of the window at 70% speed")
+
+
+func test_ignite_powers_spells_on_a_stalled_or_staggered_foe() -> void:
 	var party := pair(member(Classes.MAGE, [&"ignite"]), member(Classes.KNIGHT))
-	assert_eq(DualKit.damage_mult(party, 0, null, true, true), Skills.IGNITE_MULT)
-	assert_eq(DualKit.damage_mult(party, 0, null, false, true), 1.0, "only then")
-	assert_eq(DualKit.damage_mult(party, 0, null, true, false), 1.0, "spells only")
+	var e := foe()
+	assert_eq(DualKit.damage_mult(party, 0, e, true), 1.0, "not on a foe that's free")
+	e.frost = 1.0
+	assert_eq(DualKit.damage_mult(party, 0, e, true), Skills.IGNITE_MULT, "stalled")
+	assert_eq(DualKit.damage_mult(party, 0, e, false), 1.0, "spells only")
+	e.frost = 0.0
+	e.stagger = 1.0
+	assert_eq(DualKit.damage_mult(party, 0, e, true), Skills.IGNITE_MULT, "staggered")
+	assert_eq(DualKit.damage_mult(party, 0, null, true), 1.0)
+
+
+func test_meteor_needs_a_chain_of_three_with_a_bolt_match() -> void:
+	var m := member(Classes.MAGE, [&"meteor"])
+	var party := pair(m, member(Classes.KNIGHT))
+	var e := foe()
+	var bolts := {KIND.ATTACK: 3}
+	assert_eq(says(DualKit.on_clear(party, 0, bolts, 2, e, aggro(0, 0))), [], "×3 chain")
+	assert_eq(says(DualKit.on_clear(party, 0, {KIND.HEART: 3}, 3, e, aggro(0, 0))), [], "bolts")
+	assert_eq(says(DualKit.on_clear(party, 0, bolts, 3, null, aggro(0, 0))), [], "a foe")
+	var out := DualKit.on_clear(party, 0, bolts, 3, e, aggro(0, 0))
+	assert_has(says(out), "METEOR!")
+	var bursts := out.filter(func(fx: Dictionary) -> bool: return fx.has("burst"))
+	assert_eq(bursts.size(), 1)
+	assert_eq(bursts[0]["burst"], m.hero.mag * Skills.METEOR_MULT)
 
 
 # --- Rogue: Stealth (Vanish, Backstab), Affliction (Expose, Cripple) --------
@@ -214,11 +262,11 @@ func test_expose_and_cripple_work_while_the_foe_is_poisoned() -> void:
 	var k := member(Classes.KNIGHT)
 	var party := pair(r, k)
 	var e := foe()
-	assert_eq(DualKit.damage_mult(party, 1, e, false, false), 1.0, "no poison yet")
+	assert_eq(DualKit.damage_mult(party, 1, e, false), 1.0, "no poison yet")
 	assert_eq(DualKit.hit_mult(party, e), 1.0)
 	e.poison = 2.0
-	assert_eq(DualKit.damage_mult(party, 1, e, false, false), Skills.EXPOSE_MULT, "the Knight's")
-	assert_eq(DualKit.damage_mult(party, 0, e, false, true), Skills.EXPOSE_MULT, "the Rogue's")
+	assert_eq(DualKit.damage_mult(party, 1, e, false), Skills.EXPOSE_MULT, "the Knight's")
+	assert_eq(DualKit.damage_mult(party, 0, e, true), Skills.EXPOSE_MULT, "the Rogue's")
 	assert_eq(DualKit.hit_mult(party, e), Skills.CRIPPLE_MULT)
 
 
@@ -232,14 +280,17 @@ func test_every_rule_is_a_no_op_for_a_party_of_one() -> void:
 			all.append(id)
 	var k := member(Classes.KNIGHT, all)
 	k.buffs.add(&"inspire", 3, 5.0, 3)
-	k.buffs.add(&"provoke", 3, 5.0, 3)
+	k.buffs.add(&"shield_wall", 1, 5.0)
 	var alone: Array[PartyMember] = [k]
 	var e := foe(1.0)
 	e.poison = 2.0
 	var kinds := {KIND.DEFENSE: 3, KIND.ATTACK: 3, KIND.HEART: 3, KIND.SPECIAL: 3}
 	assert_eq(DualKit.on_clear(alone, 0, kinds, 2, e, aggro(0, 0)), [] as Array[Dictionary])
-	assert_eq(DualKit.damage_mult(alone, 0, e, true, true), 1.0)
+	e.frost = 1.0
+	assert_eq(DualKit.damage_mult(alone, 0, e, true), 1.0)
 	assert_eq(DualKit.hit_mult(alone, e), 1.0)
+	assert_eq(DualKit.clock_rate(e), 1.0, "no Frostbind on the foe")
+	assert_eq(DualKit.garbage_width(alone, 0, 5), 5)
 	assert_eq(DualKit.intervene(alone, 0, 10), 10)
 	assert_eq(DualKit.heal_target(alone, 0), 0)
 	assert_eq(DualKit.on_guard_orb(alone, 0, 1), [] as Array[Dictionary])
@@ -254,10 +305,11 @@ func test_a_ward_on_a_mage_or_rogue_reads_ward() -> void:
 
 
 func test_dual_buffs_have_words_for_the_panels() -> void:
-	for id: StringName in [&"provoke", &"renew", &"inspire"]:
+	for id: StringName in [&"shield_wall", &"renew", &"inspire"]:
 		assert_true(PartyMember.BUFF_WORDS.has(id), id)
 		assert_ne(DualKit.buff_now(id, 2), "", id)
 	assert_eq(DualKit.buff_now(&"renew", 2), "heals 2% HP/s")
+	assert_eq(DualKit.buff_now(&"shield_wall", 1), "hits -30%")
 	assert_eq(DualKit.buff_now(&"rage", 2), "", "not a Dual buff")
 
 
@@ -265,3 +317,18 @@ func test_dual_buffs_have_words_for_the_panels() -> void:
 func test_a_ward_from_guard_or_sanctuary_reads_ward() -> void:
 	assert_eq(PartyMember.buff_label(&"ward", 4, Classes.ROGUE), "WARD 4")
 	assert_eq(PartyMember.buff_label(&"ward", 4, Classes.MAGE), "WARD 4")
+
+
+func test_a_slowed_foe_says_so_in_words() -> void:
+	var e := foe()
+	assert_eq(BattleView.foe_status(e), "")
+	e.buffs.add(&"frostbind", 3, 5.0, 2)
+	assert_eq(BattleView.foe_status(e), "slowed ×2", "on the strip's foe card")
+
+
+func test_wall_secs_slow_only_while_frostbind_lasts() -> void:
+	var e := foe()
+	assert_eq(DualKit.wall_secs(e, 5.0, 1.25), 4.0, "no slow")
+	e.buffs.add(&"frostbind", 3, 2.0, 2)  # Rate 0.7 for 2 s: 1.75 units at speed 1.25.
+	assert_almost_eq(DualKit.wall_secs(e, 1.4, 1.25), 1.4 / (1.25 * 0.7), 0.001, "inside it")
+	assert_almost_eq(DualKit.wall_secs(e, 3.0, 1.25), 2.0 + (3.0 - 1.75) / 1.25, 0.001, "after it")

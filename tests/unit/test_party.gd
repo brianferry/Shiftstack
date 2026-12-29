@@ -368,18 +368,44 @@ func test_a_taunt_held_by_the_target_leaves_the_partner_not_due() -> void:
 		assert_eq(mage.hp, before, "every %d: the Mage was never hit" % every)
 
 
-func test_frostbind_stalls_longer_while_the_partner_is_next() -> void:
-	enter_fight()
-	mage.skills[&"frostbind"] = true
-	battle.enemy.target = 0  # The Knight is next: the Mage's partner.
-	battle.feed(tiles(KIND.DEFENSE, 1), 1, 1)
-	step(0.7)
-	var bound := battle.enemy.frost
+## Steps until every orb in flight has landed.
+func land_orbs() -> void:
+	for i in 600:
+		if battle.orbs_in_flight() == 0:
+			return
+		battle.step(1.0 / 60.0)
+
+
+## The foe's clock after `secs` of fighting from empty, with no stall.
+func clock_after(secs: float) -> float:
 	battle.enemy.frost = 0.0
-	battle.enemy.target = 1  # Now the Mage is next.
-	battle.feed(tiles(KIND.DEFENSE, 1), 1, 1)
-	step(0.7)
-	assert_gt(bound, battle.enemy.frost + 0.05, "a longer stall while the partner is next")
+	battle.enemy.stagger = 0.0
+	battle.enemy.clock = 0.0
+	step(secs)
+	return battle.enemy.clock
+
+
+func test_frostbind_slows_the_foes_clock_and_its_countdown_says_so() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	mage.skills[&"frostbind"] = true
+	var plain := clock_after(0.5)
+	var plain_in: float = battle.threat(battle.aimed_at())["in"]
+	battle.feed(tiles(KIND.SPECIAL, 3), 1, 1)
+	assert_eq(battle.enemy.buffs.stacks(&"frostbind"), 1)
+	land_orbs()  # The freeze orbs land (and stall it).
+	var slowed := clock_after(0.5)
+	var rate := 1.0 - Skills.FROSTBIND_SLOW
+	assert_almost_eq(slowed, plain * rate, 0.001)
+	battle.enemy.clock = plain
+	var slowed_in: float = battle.threat(battle.aimed_at())["in"]
+	# Slowed while Frostbind lasts, then at full speed (review F2).
+	var wait := plain_in * battle.speed
+	var left := battle.enemy.buffs.left(&"frostbind")
+	var want := left + (wait - left * battle.speed * rate) / battle.speed
+	assert_gt(slowed_in, plain_in, "the countdown stretches")
+	assert_almost_eq(slowed_in, want, 0.01, "but only while Frostbind lasts")
 
 
 func test_triage_hearts_heal_the_partner_lower_on_hp() -> void:
@@ -555,27 +581,45 @@ func test_intervene_soaks_a_hit_on_the_partner_with_the_knights_shield() -> void
 	assert_lt(battle.party[0].buffs.stacks(&"ward"), 1000)
 
 
-func test_retaliate_sends_back_part_of_each_hit_as_the_knights_aggro() -> void:
+func test_a_knights_bash_match_raises_a_shield_wall_that_cuts_hits_on_both() -> void:
 	enter_fight()
-	knight.skills[&"retaliate"] = true
-	battle.enemy.target = 0
-	var foe_hp := battle.enemy.hp
+	battle.enemy.max_hp = 100000  # The Bashes must not end the fight.
+	battle.enemy.hp = 100000
+	knight.skills[&"shield_wall"] = true
+	battle.enemy.garbage_every = 1000  # Plain hits only, to compare.
+	battle.feed(tiles(KIND.SPECIAL, 3), 1, 0)
+	for m in battle.party:
+		assert_true(m.buffs.has(&"shield_wall"), m.hero.role)
+	land_orbs()  # The Bash orbs land (and stun it).
+	battle.enemy.frost = 0.0
+	battle.enemy.stagger = 0.0
+	for m in battle.party:
+		m.buffs.remove(&"shield_wall")
+	battle.enemy.target = 1
+	var hp := mage.hp
 	next_attack()
-	var back := foe_hp - battle.enemy.hp
-	assert_gt(back, 0)
-	assert_almost_eq(battle.aggro.points[0], back * Aggro.TANK_MULT, 0.001)
+	var plain := hp - mage.hp
+	for m in battle.party:
+		m.buffs.add(&"shield_wall", 1, 5.0)
+	battle.enemy.target = 1
+	hp = mage.hp
+	next_attack()
+	assert_eq(hp - mage.hp, maxi(1, roundi(plain * Skills.SHIELD_WALL_MULT)), "the Mage too")
 
 
-func test_provoke_softens_the_foes_hits() -> void:
+func test_stalwart_halves_the_garbage_of_a_heavy_hit_on_the_knight() -> void:
 	enter_fight()
-	battle.enemy.target = 0
-	var hp := knight.hp
+	knight.skills[&"stalwart"] = true
+	watch_signals(battle)
+	var w := battle.enemy.garbage_w
+	battle.enemy.attacks = battle.enemy.garbage_every - 1  # Next hit is heavy...
+	battle.enemy.target = 0  # ...and at the Knight.
 	next_attack()
-	var plain := hp - knight.hp
-	battle.party[0].buffs.add(&"provoke", Skills.PROVOKE_CAP, 10.0, Skills.PROVOKE_CAP)
-	hp = knight.hp
+	assert_signal_emitted_with_parameters(battle, "garbage_attack", [ceili(w * 0.5), 0])
+	battle.enemy.attacks = battle.enemy.garbage_every - 1
+	battle.enemy.target = 1
 	next_attack()
-	assert_lt(hp - knight.hp, plain)
+	assert_eq(get_signal_parameters(battle, "garbage_attack"), [w, 1], "the Mage's: whole")
 
 
 func test_renew_heals_both_heroes_over_time_as_the_healers_aggro() -> void:
@@ -628,7 +672,7 @@ func test_glacier_works_in_the_last_seconds_the_panel_shows() -> void:
 	battle.enemy.garbage_every = 3
 	battle.enemy.attacks = 2
 	battle.enemy.clock = battle.enemy.every - 2.2 * battle.speed
-	assert_almost_eq(battle.threat(0)["in"], 2.2, 0.01)
+	assert_almost_eq(battle.threat(battle.aimed_at())["in"], 2.2, 0.01)
 	battle.feed(tiles(KIND.SPECIAL, 3), 2, 1)
 	assert_eq(battle.enemy.attacks, 3, "cancelled at 2.2 s on the panel")
 
@@ -683,18 +727,26 @@ func test_a_triage_heart_heals_the_partner_instead_of_smiting() -> void:
 	assert_lt(battle.enemy.hp, foe_hp, "both full: it smites")
 
 
-# Phase 3 review F7: Provoke and Focus change the aggro a hit builds.
-func test_provoke_and_focus_scale_the_aggro_from_damage() -> void:
+func test_damage_builds_aggro_by_class_alone() -> void:
 	enter_fight()
 	battle.enemy.max_hp = 100000
 	battle.enemy.hp = 100000
-	mage.skills[&"focus"] = true
-	battle.party[0].buffs.add(&"provoke", Skills.PROVOKE_CAP, 10.0, 2)
 	battle._apply_effects([{"burst": 20, "kind": KIND.SPECIAL}], 0)
 	battle._apply_effects([{"burst": 20, "kind": KIND.SPECIAL}], 1)
-	var provoked := 20 * Aggro.TANK_MULT * (1.0 + 2 * Skills.PROVOKE_AGGRO)
-	assert_almost_eq(battle.aggro.points[0], provoked, 0.001)
-	assert_almost_eq(battle.aggro.points[1], 20 * Skills.FOCUS_MULT, 0.001)
+	assert_almost_eq(battle.aggro.points[0], 20 * Aggro.TANK_MULT, 0.001)
+	assert_almost_eq(battle.aggro.points[1], 20.0, 0.001)
+
+
+func test_a_meteor_falls_on_a_chain_of_three_with_bolts() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	mage.skills[&"meteor"] = true
+	var foe_hp := battle.enemy.hp
+	battle.feed(tiles(KIND.ATTACK, 3), 2, 1)
+	assert_eq(battle.enemy.hp, foe_hp, "a ×2 chain: no Meteor")
+	battle.feed(tiles(KIND.ATTACK, 3), 3, 1)
+	assert_eq(foe_hp - battle.enemy.hp, mage.mag * Skills.METEOR_MULT, "at once, before its orbs")
 
 
 func test_inspire_and_expose_raise_the_partners_strikes() -> void:
@@ -731,16 +783,15 @@ func test_backstab_crits_while_the_partner_is_targeted() -> void:
 	assert_eq(foe_hp - battle.enemy.hp, roundi(100 * Skills.CRIT_MULT))
 
 
-func test_ignite_powers_the_mages_spells_while_the_knight_is_targeted() -> void:
+func test_ignite_powers_the_mages_spells_on_a_stalled_foe() -> void:
 	enter_fight()
 	battle.enemy.max_hp = 100000
 	battle.enemy.hp = 100000
 	mage.skills[&"ignite"] = true
-	battle.enemy.target = 1
 	var foe_hp := battle.enemy.hp
 	battle._apply_effects([{"hit": 100, "kind": KIND.SPECIAL}], 1)
 	var plain := foe_hp - battle.enemy.hp
-	battle.enemy.target = 0
+	battle.enemy.frost = 1.0  # The Knight's Bash, a Potion or a Freeze stalled it.
 	foe_hp = battle.enemy.hp
 	battle._apply_effects([{"hit": 100, "kind": KIND.SPECIAL}], 1)
 	assert_eq(foe_hp - battle.enemy.hp, roundi(plain * Skills.IGNITE_MULT))
@@ -872,3 +923,69 @@ func test_surge_raises_a_swing() -> void:
 	hp = battle.enemy.hp
 	battle.step(1.0 / 60.0)
 	assert_eq(hp - battle.enemy.hp, roundi(plain * Synergy.SURGE_MULT))
+
+
+# Audit review F1: Glacier needs Frostbind, whose stack from the same clear
+# must not shrink the window the panel showed.
+func test_glacier_with_frostbind_works_in_the_window_the_panel_shows() -> void:
+	enter_fight()
+	mage.skills[&"frostbind"] = true
+	mage.skills[&"glacier"] = true
+	battle.speed = Campaign.GAME_SPEED
+	battle.enemy.garbage_every = 3
+	battle.enemy.attacks = 2
+	battle.enemy.clock = battle.enemy.every - 2.2 * battle.speed
+	var shown: float = battle.threat(battle.aimed_at())["in"]
+	battle.feed(tiles(KIND.SPECIAL, 3), 2, 1)
+	assert_eq(battle.enemy.attacks, 3, "cancelled at %.1f s on the panel" % shown)
+
+
+# Audit review F2: Frostbind wears off, so the countdown slows only while it lasts.
+func test_the_countdown_under_frostbind_matches_when_the_hit_lands() -> void:
+	enter_fight()
+	battle.enemy.max_hp = 100000
+	battle.enemy.hp = 100000
+	battle.speed = Campaign.GAME_SPEED
+	battle.enemy.every = 6.0
+	battle.enemy.clock = 0.0
+	battle.enemy.buffs.add(&"frostbind", 3, 1.0, 3)  # 1 s of Frostbind ×3 left.
+	var said: float = battle.threat(battle.aimed_at())["in"]
+	var t := 0.0
+	var attacks := battle.enemy.attacks
+	while battle.enemy.attacks == attacks and t < 20.0:
+		battle.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	assert_almost_eq(t, said, 0.1)
+
+
+# Audit review F4 (rounds 0 and 1): a hero's buff rows keep clear of the foe
+# and its card, wrapping to more lines on a narrow (portrait) strip.
+func test_buff_rows_keep_clear_of_the_foe_and_its_card() -> void:
+	for w: float in [Battle.WIDTH, 720.0]:
+		battle.set_width(w)
+		for boss: bool in [false, true]:
+			battle.enemy.boss = boss
+			var e := battle.enemy
+			var half := 8.0 * (Battle.BOSS_SCALE if boss else Battle.SPRITE_SCALE)
+			var card_right := e.x + half + BattleView.CARD_GAP + BattleView.card_width()
+			var right := BattleView.row_span(battle, battle.party[1])
+			var left := BattleView.row_span(battle, battle.party[0])
+			var at := "width %d, boss %s" % [w, boss]
+			assert_gt(right.x, card_right, "the right hero's rows start after the card, " + at)
+			assert_lte(right.y, w, at)
+			assert_lt(left.y, e.x - half, "the left hero's end before the foe, " + at)
+			assert_gt(right.y - right.x, 80.0, "room for a label, " + at)
+
+
+func test_a_buff_row_wraps_to_fit_its_room() -> void:
+	var widths: Array[float] = [80.0, 60.0, 50.0]
+	assert_eq(BattleView.wrap_row(widths, 10.0, 1000.0), [[0, 1, 2]] as Array[Array])
+	assert_eq(BattleView.wrap_row(widths, 10.0, 150.0), [[0, 1], [2]] as Array[Array])
+	assert_eq(BattleView.wrap_row(widths, 10.0, 70.0), [[0], [1], [2]] as Array[Array], "1 a line")
+
+
+func test_a_lone_heros_buff_row_has_the_whole_strip() -> void:
+	battle.start_stage(3, knight)
+	var span := BattleView.row_span(battle, battle.party[0])
+	assert_eq(span.x, -INF)
+	assert_eq(span.y, INF)

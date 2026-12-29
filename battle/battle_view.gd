@@ -8,6 +8,12 @@ const MIN_TEXT_SIZE: int = 14  ## No drawn text is smaller.
 const CARD_TEXT_SIZE: int = 16
 const SMALL_TEXT_SIZE: int = 14
 const BUFF_COLOR := Color("#ffe066")
+const BUFF_GAP: float = 10.0  ## Between two buff labels.
+const BUFF_LINE: float = 18.0  ## A buff row's line height, when it wraps.
+const BUFF_ROW_PAD: float = 4.0  ## From the strip's ends.
+const CARD_GAP: float = 12.0  ## From the foe's sprite to its card.
+const CARD_BAR: float = 110.0  ## The card's bars' width.
+
 ## The Mecha's charge ring: steady, its size and opacity following Charge.
 const CHARGE_COLOR := Color("#9fd8ff")
 
@@ -160,21 +166,69 @@ static func _draw_buffs(canvas: Battle, m: PartyMember, at: Vector2) -> void:
 		ids.append(id)
 	if words.is_empty():
 		return
-	var font := ThemeDB.fallback_font
-	var gap := 10.0
 	var widths: Array[float] = []
-	var total := -gap
 	for w in words:
-		var width := font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_TEXT_SIZE).x
-		widths.append(width)
-		total += width + gap
-	var x := at.x - total / 2.0
-	for i in words.size():
-		text(canvas, Vector2(x, at.y), words[i], SMALL_TEXT_SIZE, BUFF_COLOR)
-		var frac := m.buffs.fraction(ids[i])
-		canvas.draw_rect(Rect2(x, at.y + 3, widths[i], 3), Color(0, 0, 0, 0.6))
-		canvas.draw_rect(Rect2(x, at.y + 3, widths[i] * frac, 3), BUFF_COLOR)
-		x += widths[i] + gap
+		widths.append(_small_width(w))
+	var span := row_span(canvas, m)
+	var y := at.y
+	for line in wrap_row(widths, BUFF_GAP, span.y - span.x):
+		var total := -BUFF_GAP
+		for i: int in line:
+			total += widths[i] + BUFF_GAP
+		# Centred on the hero, kept in its span (on the strip if it can't fit).
+		var x := minf(maxf(at.x - total / 2.0, span.x), span.y - total)
+		for i: int in line:
+			text(canvas, Vector2(x, y), words[i], SMALL_TEXT_SIZE, BUFF_COLOR)
+			var frac := m.buffs.fraction(ids[i])
+			canvas.draw_rect(Rect2(x, y + 3, widths[i], 3), Color(0, 0, 0, 0.6))
+			canvas.draw_rect(Rect2(x, y + 3, widths[i] * frac, 3), BUFF_COLOR)
+			x += widths[i] + BUFF_GAP
+		y += BUFF_LINE
+
+
+## The strip's x range (from, to) a party member's buff rows may use, clear
+## of the foe and its card: a left hero's ends before the foe, a right
+## hero's starts after the card. A lone hero's rows stay centred as ever.
+static func row_span(canvas: Battle, m: PartyMember) -> Vector2:
+	if canvas.party.size() < 2:
+		return Vector2(-INF, INF)
+	var span := Vector2(BUFF_ROW_PAD, canvas.width - BUFF_ROW_PAD)
+	var foe_x := canvas.enemy_home_x
+	var half := 8.0 * Battle.SPRITE_SCALE
+	if canvas.enemy != null:
+		foe_x = canvas.enemy.x
+		half = 8.0 * (Battle.BOSS_SCALE if canvas.enemy.boss else Battle.SPRITE_SCALE)
+	if m.x < foe_x:
+		span.y = foe_x - half - BUFF_GAP
+	else:
+		span.x = foe_x + half + CARD_GAP + card_width() + BUFF_GAP
+	return span
+
+
+## How far the foe's card reaches right of its left edge: its bars, or the
+## STAGGER word beside them.
+static func card_width() -> float:
+	return maxf(CARD_BAR + 14.0, CARD_BAR + 6.0 + _small_width("STAGGER"))
+
+
+## Splits a row of labels `widths` wide (with `gap` between) into lines that
+## fit `room`: arrays of indices, in order. A label wider than `room` gets a
+## line of its own.
+static func wrap_row(widths: Array[float], gap: float, room: float) -> Array[Array]:
+	var lines: Array[Array] = [[]]
+	var used := -gap
+	for i in widths.size():
+		if not lines[-1].is_empty() and used + gap + widths[i] > room:
+			lines.append([])
+			used = -gap
+		lines[-1].append(i)
+		used += gap + widths[i]
+	return lines
+
+
+static func _small_width(words: String) -> float:
+	var font := ThemeDB.fallback_font
+	return font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_TEXT_SIZE).x
 
 
 ## The roles whose glyph for tile `kind` to show for a foe's weakness: one
@@ -233,7 +287,7 @@ static func _draw_enemy(canvas: Battle, e: Enemy) -> void:
 		Battle.SPRITES[e.sprite], Rect2(base + Vector2(-size.x / 2, -size.y), size), false, tint
 	)
 	if canvas.phase != Battle.Phase.DYING:
-		_draw_card(canvas, e, e.x + size.x / 2 + 12.0, target)
+		_draw_card(canvas, e, e.x + size.x / 2 + CARD_GAP, target)
 
 
 ## The info card to the foe's right: name, HP, attack clock, Break gauge,
@@ -242,7 +296,7 @@ static func _draw_card(canvas: Battle, e: Enemy, left: float, target: PartyMembe
 	var top := 34.0
 	text(canvas, Vector2(left, top), e.name, CARD_TEXT_SIZE, Color.WHITE, 5)
 	var hp_color := Battle.HP_LOW.lerp(Color("#ff9f43"), 0.3)
-	_draw_bar(canvas, Vector2(left, top + 8), 110, float(e.hp) / e.max_hp, hp_color)
+	_draw_bar(canvas, Vector2(left, top + 8), CARD_BAR, float(e.hp) / e.max_hp, hp_color)
 	# Attack clock: fills toward the next attack; red with "!" when it sends garbage.
 	var heavy := e.next_is_heavy()
 	var clock_color := Color("#ffd166")
@@ -250,12 +304,18 @@ static func _draw_card(canvas: Battle, e: Enemy, left: float, target: PartyMembe
 		clock_color = Color("#9fd8ff")
 	elif heavy:
 		clock_color = Color("#ff5b5b")
-	_draw_bar(canvas, Vector2(left, top + 20), 110, e.clock / e.every, clock_color, 5.0)
-	_draw_break_bar(canvas, e, Vector2(left, top + 29), 110)
+	_draw_bar(canvas, Vector2(left, top + 20), CARD_BAR, e.clock / e.every, clock_color, 5.0)
+	_draw_break_bar(canvas, e, Vector2(left, top + 29), CARD_BAR)
 	if e.stagger > 0.0:
-		text(canvas, Vector2(left + 116, top + 38), "STAGGER", SMALL_TEXT_SIZE, Color("#9fd8ff"))
+		text(
+			canvas,
+			Vector2(left + CARD_BAR + 6.0, top + 38),
+			"STAGGER",
+			SMALL_TEXT_SIZE,
+			Color("#9fd8ff")
+		)
 	elif heavy:
-		text(canvas, Vector2(left + 114, top + 28), "!", 18, Color("#ff5b5b"))
+		text(canvas, Vector2(left + CARD_BAR + 4.0, top + 28), "!", 18, Color("#ff5b5b"))
 	var wc := Vector2(left + 11, top + 50)
 	for role in weak_roles(canvas.party, e.weak):  # Each hero's own symbol for it.
 		var glyph: StringName = Classes.glyphs(role)[e.weak]
@@ -263,17 +323,25 @@ static func _draw_card(canvas: Battle, e: Enemy, left: float, target: PartyMembe
 		TileArt.draw_glyph(canvas, glyph, wc, 0.6, StackBoard.PALETTE[e.weak].lightened(0.2))
 		wc.x += 24
 	text(canvas, wc + Vector2(-8, 5), "weak", SMALL_TEXT_SIZE, Color.WHITE)
+	var status := foe_status(e)
+	if status != "":
+		text(canvas, Vector2(left, top + 70), status, SMALL_TEXT_SIZE, Color("#9be36b"))
+	if canvas.party.size() > 1:  # Who the next hit is for, in words.
+		var next := "next: %s" % target.label
+		text(canvas, Vector2(left, top + 88), next, SMALL_TEXT_SIZE, Color.WHITE)
+
+
+## The foe's poison, chill and slow in words, as the card shows them, or "".
+static func foe_status(e: Enemy) -> String:
 	var status: PackedStringArray = []
 	if e.poison > 0.0:
 		var toxin := e.buffs.stacks(&"toxin")
 		status.append("poison ×%d" % toxin if toxin > 1 else "poison")
 	if e.buffs.has(&"chill"):
 		status.append("chill ×%d" % e.buffs.stacks(&"chill"))
-	if not status.is_empty():
-		text(canvas, Vector2(left, top + 70), "  ".join(status), SMALL_TEXT_SIZE, Color("#9be36b"))
-	if canvas.party.size() > 1:  # Who the next hit is for, in words.
-		var next := "next: %s" % target.label
-		text(canvas, Vector2(left, top + 88), next, SMALL_TEXT_SIZE, Color.WHITE)
+	if e.buffs.has(&"frostbind"):
+		status.append("slowed ×%d" % e.buffs.stacks(&"frostbind"))
+	return "  ".join(status)
 
 
 ## The Break gauge: one tick per point, so its fill reads by length and

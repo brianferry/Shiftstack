@@ -1,0 +1,46 @@
+{
+ "scene": "res://tests/drive/scenes/dual_combat_preview.tscn",
+ "steps": [
+  {
+   "frame": 200,
+   "prop": "step",
+   "set": 4
+  },
+  {
+   "frame": 215,
+   "screenshot": "shield_wall.png"
+  },
+  {
+   "frame": 217,
+   "prop": "portrait",
+   "set": true
+  },
+  {
+   "frame": 221,
+   "screenshot": "shield_wall_portrait.png"
+  },
+  {
+   "frame": 223,
+   "prop": "portrait",
+   "set": false
+  },
+  {
+   "frame": 226,
+   "prop": "step",
+   "set": 5
+  },
+  {
+   "frame": 240,
+   "screenshot": "knight_tree.png"
+  },
+  {
+   "frame": 242,
+   "prop": "step",
+   "set": 6
+  },
+  {
+   "frame": 420,
+   "screenshot": "mage_tree.png"
+  }
+ ]
+}

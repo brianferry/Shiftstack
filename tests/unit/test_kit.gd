@@ -87,9 +87,6 @@ func test_the_rogues_evade_may_dodge_the_next_hit_and_is_spent() -> void:
 func test_the_mages_potion_stalls_the_foe() -> void:
 	var m := member(Classes.MAGE)
 	assert_eq(with_key(orb(m, KIND.DEFENSE), "stall")[0]["stall"], Kit.STALL_PER_ORB)
-	var bound := member(Classes.MAGE, [&"frostbind"])
-	var fx := Kit.on_orb(bound, KIND.DEFENSE, 1, 1, true)
-	assert_eq(fx[0]["stall"], Kit.STALL_PER_ORB * Skills.FROSTBIND_MULT, "Frostbind, partner next")
 
 
 func test_mecha_plates_come_from_plate_matches() -> void:

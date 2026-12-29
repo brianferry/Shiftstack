@@ -19,6 +19,35 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-023 · 2026-12-28 · Dual skill audit: one job a skill
+- **Decision:** the user asked for an audit after noticing that Taunt and
+  Provoke felt the same. Through AskUserQuestion they chose:
+  - **Knight, "Party damage cut":** Bulwark stays Taunt → Intervene.
+    Vanguard becomes Shield Wall (a bash match: the foe's hits on both 30%
+    weaker for 5 s) → Stalwart (heavy hits on the Knight drop half their
+    garbage). Provoke and Retaliate are gone.
+  - **Mage, "Control → burst":** Frostbind slows the foe's attack clock
+    (freeze matches, 15% a stack, up to 3); Glacier stays. Arcane becomes
+    Ignite (spells ×1.5 on a stalled or staggered foe) → Meteor (a ×3 chain
+    with bolts: 5× MAG). Focus is gone.
+  - Healer and Rogue are unchanged: each skill was already on-role.
+
+  A save holding a removed skill gets its point back.
+- **Why:** Provoke repeated Taunt's job (pull the foe), on a Knight who already
+  builds aggro ×2. Retaliate copied Fortify and Reflect (hits sent back),
+  personal damage rather than a tank's job. The Mage's Arcane tree (Focus:
+  half aggro → Ignite while the partner is next) had the same shape as the
+  Rogue's Stealth tree, and Frostbind's "while the partner is next" was an
+  arbitrary condition, nearly always true beside a Knight. Now one skill is
+  about aggro (Taunt), and only the Rogue rewards not being the target.
+- **Rejected:**
+  - For the Knight: "Parry + garbage" (Riposte: a longer counter window
+    that gives a Shield), and a minimal fix that kept both trees.
+  - For the Mage: a light touch (Frostbind with no condition, Focus as a
+    spell buff), and leaving the Mage as it was.
+- **Status:** active. Supersedes part of D-020 (Provoke, Retaliate, Focus,
+  and the old Frostbind and Ignite).
+
 ## D-022 · 2026-12-28 · Dual retuned for the partner AI, aggro, trees and synergies
 - **Decision:** `Campaign.DUAL` foe HP ×1.9 → ×2.6 and damage ×1.5 → ×1.7
   (`every` and `rise_mult` unchanged). Measured by `test_dual_slow`
@@ -89,7 +118,8 @@ conversations behind them. Each one names its source.
   user's OK.
 - **Rejected:** keeping Kinship as a third tree; a Taunt that only moved
   one hit (the foe turned back at once under the aggro rule, D-019).
-- **Status:** active; the numbers were first guesses, kept by D-022.
+- **Status:** active; the numbers were first guesses, kept by D-022. Partly
+  superseded by D-023 (Provoke, Retaliate, Focus, Frostbind, Ignite).
 
 ## D-019 · 2026-12-28 · The threat meter is called "Aggro"
 - **Decision:** D-016's meter is named Aggro in the code (`Aggro`) and on

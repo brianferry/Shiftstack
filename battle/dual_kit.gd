@@ -1,17 +1,17 @@
 class_name DualKit
 extends RefCounted
 ## The Dual trees' rules (D-015): what each class's party-role skills do. The
-## Knight tanks (Taunt, Intervene, Provoke, Retaliate), the Healer sustains
-## and buffs (Renew, Triage, Inspire, Sanctuary), the Mage controls (Frostbind
-## is in Kit.on_orb; Glacier, Focus, Ignite) and the Rogue weakens the foe
-## (Vanish, Backstab, Expose, Cripple). Like Kit: pure, it changes buffs, the
+## Knight tanks (Taunt, Intervene, Shield Wall, Stalwart), the Healer sustains
+## and buffs (Renew, Triage, Inspire, Sanctuary), the Mage controls and bursts
+## (Frostbind, Glacier, Ignite, Meteor) and the Rogue weakens the foe (Vanish,
+## Backstab, Expose, Cripple). D-020, D-023. Like Kit: pure, it changes buffs, the
 ## foe and Aggro and returns effects or numbers for Battle. With a party of
 ## one every rule is a no-op (1.0, the slot itself, no effects), so Normal
 ## Mode plays as before. Tests: tests/unit/test_dual_kit.gd.
 
 ## The Dual buffs in words: id -> [words, percent, true if per stack].
 const BUFF_NOW: Dictionary = {
-	&"provoke": ["more aggro, foe hits -%d%%", Skills.PROVOKE_SOFTEN * 100, true],
+	&"shield_wall": ["hits -%d%%", (1.0 - Skills.SHIELD_WALL_MULT) * 100, false],
 	&"renew": ["heals %d%% HP/s", Skills.RENEW_PER_STACK * 100, true],
 	&"inspire": ["damage +%d%%", Skills.INSPIRE_PER_STACK * 100, true],
 	&"surge": ["damage +%d%%", (Synergy.SURGE_MULT - 1.0) * 100, false],
@@ -23,7 +23,8 @@ const BUFF_NOW: Dictionary = {
 
 
 ## A clear by the member in `slot`: `kinds` is {tile kind: tiles of it}. Sets
-## off Taunt, Provoke, Renew, Inspire, Glacier and Vanish. `foe` may be null;
+## off Taunt, Shield Wall, Renew, Inspire, Frostbind, Glacier, Meteor and
+## Vanish. `foe` may be null;
 ## `speed` is the game speed its clock runs at. Glacier's {spend_heavy} is
 ## carried out by Battle, as a counter is.
 static func on_clear(
@@ -50,9 +51,10 @@ static func on_clear(
 		var lead := aggro.points[1 - slot] * (1.0 + Skills.TAUNT_LEAD)
 		aggro.points[slot] = maxf(aggro.points[slot], lead)
 		out.append({"say": "TAUNT"})
-	if m.has(&"provoke") and attacks >= big:
-		var n := m.buffs.add(&"provoke", Skills.PROVOKE_CAP, Skills.LONG_TIME)
-		out.append({"say": "PROVOKE ×%d" % n})
+	if m.has(&"shield_wall") and specials >= big:
+		for p in party:
+			p.buffs.add(&"shield_wall", 1, Skills.BUFF_TIME)
+		out.append({"say": "SHIELD WALL"})
 	if m.has(&"renew") and hearts >= big:
 		m.buffs.add(&"renew", Skills.MAX_STACKS, Skills.BUFF_TIME)
 		var n := partner.buffs.add(&"renew", Skills.MAX_STACKS, Skills.BUFF_TIME)
@@ -63,36 +65,84 @@ static func on_clear(
 	if m.has(&"vanish") and guards >= big:
 		aggro.points[slot] *= 0.5
 		out.append({"say": "VANISH"})
-	if m.has(&"glacier") and chain >= 2 and specials >= big and glacier_can_cancel(foe, speed):
-		out.append({"spend_heavy": true, "say": "GLACIER!"})
+	if foe != null:
+		_mage_clear(out, m, attacks >= big, specials >= big, chain, foe, speed)
 	return out
+
+
+## The Mage's part of a clear by member `m`: Frostbind, Glacier and Meteor.
+## `bolts` and `freezes` are true for a match of each.
+static func _mage_clear(
+	out: Array[Dictionary],
+	m: PartyMember,
+	bolts: bool,
+	freezes: bool,
+	chain: int,
+	foe: Enemy,
+	speed: float
+) -> void:
+	# Glacier first: the window the panel showed is the one before this
+	# clear's own Frostbind stack.
+	if m.has(&"glacier") and chain >= 2 and freezes and glacier_can_cancel(foe, speed):
+		out.append({"spend_heavy": true, "say": "GLACIER!"})
+	if m.has(&"frostbind") and freezes:
+		var slowed := foe.buffs.add(&"frostbind", Skills.MAX_STACKS, Skills.BUFF_TIME)
+		out.append({"say": "FROSTBIND ×%d" % slowed})
+	if m.has(&"meteor") and chain >= Skills.METEOR_CHAIN and bolts:
+		out.append({"burst": m.hero.mag * Skills.METEOR_MULT, "kind": StackBoard.Kind.ATTACK})
+		out.append({"say": "METEOR!"})
+
+
+## How fast `foe`'s attack clock runs: slower by each Frostbind stack.
+static func clock_rate(foe: Enemy) -> float:
+	if foe == null:
+		return 1.0
+	return 1.0 - Skills.FROSTBIND_SLOW * foe.buffs.stacks(&"frostbind")
+
+
+## The wall seconds `foe`'s clock takes to run `units` further at game
+## `speed`: slowed while its Frostbind lasts, at full speed after.
+static func wall_secs(foe: Enemy, units: float, speed: float) -> float:
+	var rate := clock_rate(foe)
+	if rate >= 1.0:
+		return units / speed
+	var left := foe.buffs.left(&"frostbind")
+	var slowed := left * speed * rate  # Clock units run while it lasts.
+	if units <= slowed:
+		return units / (speed * rate)
+	return left + (units - slowed) / speed
+
+
+## The width of a heavy hit's garbage (`width`) on the board of the member in
+## `slot`: Stalwart halves it, rounded up.
+static func garbage_width(party: Array[PartyMember], slot: int, width: int) -> int:
+	if party.size() < 2 or not party[slot].has(&"stalwart"):
+		return width
+	return ceili(width * Skills.STALWART_SHARE)
 
 
 ## Whether `foe`'s coming hit is a heavy one, not stalled by a stagger, in
 ## its last GLACIER_WINDOW seconds of wall time (as the panels count them:
-## the foe's clock runs at `speed`).
+## the foe's clock runs at `speed`, Frostbind included).
 static func glacier_can_cancel(foe: Enemy, speed: float) -> bool:
 	return (
 		foe != null
 		and foe.next_is_heavy()
 		and foe.stagger <= 0.0
-		and (foe.every - foe.clock) / speed <= Skills.GLACIER_WINDOW
+		and wall_secs(foe, foe.every - foe.clock, speed) <= Skills.GLACIER_WINDOW
 	)
 
 
 ## The multiplier on damage from the member in `slot` (a strike, swing or,
-## with `spell`, a spell): Inspire, Ignite while the foe is after the
-## partner (`partner_next`), Expose on a poisoned foe, and the synergies'
-## Surge and Clarity.
-static func damage_mult(
-	party: Array[PartyMember], slot: int, foe: Enemy, partner_next: bool, spell: bool
-) -> float:
+## with `spell`, a spell): Inspire, Ignite on a stalled or staggered foe,
+## Expose on a poisoned foe, and the synergies' Surge and Clarity.
+static func damage_mult(party: Array[PartyMember], slot: int, foe: Enemy, spell: bool) -> float:
 	if party.size() < 2:
 		return 1.0
 	var m := party[slot]
 	var mult := 1.0 + Skills.INSPIRE_PER_STACK * m.buffs.stacks(&"inspire")
 	mult *= Synergy.damage_mult(m, spell)
-	if spell and partner_next and m.has(&"ignite"):
+	if spell and m.has(&"ignite") and foe != null and (foe.frost > 0.0 or foe.stagger > 0.0):
 		mult *= Skills.IGNITE_MULT
 	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"expose"):
 		mult *= Skills.EXPOSE_MULT
@@ -113,21 +163,14 @@ static func backstabs(m: PartyMember, partner_next: bool, dice: Dice) -> bool:
 	)
 
 
-## The multiplier on the aggro member `m`'s damage builds: Focus halves it,
-## each Provoke stack adds half.
-static func aggro_mult(m: PartyMember) -> float:
-	var mult := 1.0 + Skills.PROVOKE_AGGRO * m.buffs.stacks(&"provoke")
-	return mult * (Skills.FOCUS_MULT if m.has(&"focus") else 1.0)
-
-
-## The multiplier on the foe's hits on the member in `slot`: Provoke softens
-## them, Cripple on a poisoned foe, and the synergy Holy Bulwark.
+## The multiplier on the foe's hits on the member in `slot`: a Shield Wall,
+## Cripple on a poisoned foe, and the synergy Holy Bulwark.
 static func hit_mult(party: Array[PartyMember], foe: Enemy, slot: int = 0) -> float:
 	if party.size() < 2:
 		return 1.0
 	var mult := Synergy.hit_mult(party[slot])
-	for m in party:
-		mult -= Skills.PROVOKE_SOFTEN * m.buffs.stacks(&"provoke")
+	if party[slot].buffs.has(&"shield_wall"):
+		mult *= Skills.SHIELD_WALL_MULT
 	if foe != null and foe.poison > 0.0 and _anyone_has(party, &"cripple"):
 		mult *= Skills.CRIPPLE_MULT
 	return mult
@@ -139,12 +182,6 @@ static func intervene(party: Array[PartyMember], slot: int, amount: int) -> int:
 	if party.size() < 2 or not party[1 - slot].has(&"intervene"):
 		return amount
 	return amount - party[1 - slot].buffs.consume(&"ward", amount)
-
-
-## How much of a hit of `amount` on member `m` goes back to the foe by
-## Retaliate.
-static func retaliated(m: PartyMember, amount: int) -> int:
-	return roundi(amount * Skills.RETALIATE_SHARE) if m.has(&"retaliate") else 0
 
 
 ## Whom the heart orbs of the member in `slot` heal: with Triage, whichever

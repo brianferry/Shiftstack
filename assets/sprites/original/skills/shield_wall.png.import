@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgh6iaet8gx25"
-path="res://.godot/imported/focus.png-a14acdc2e98f9cb345264e6796cb6432.ctex"
+uid="uid://bnua8si8vtuki"
+path="res://.godot/imported/shield_wall.png-c976cdab02e6a6c9cdd37ba23dfdd7d9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/original/skills/focus.png"
-dest_files=["res://.godot/imported/focus.png-a14acdc2e98f9cb345264e6796cb6432.ctex"]
+source_file="res://assets/sprites/original/skills/shield_wall.png"
+dest_files=["res://.godot/imported/shield_wall.png-c976cdab02e6a6c9cdd37ba23dfdd7d9.ctex"]
 
 [params]
 
