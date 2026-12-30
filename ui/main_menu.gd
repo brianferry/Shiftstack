@@ -10,34 +10,30 @@ signal row_pressed(id: StringName)
 ## The pointer moved onto a row.
 signal row_hovered(id: StringName)
 
-## Row id -> its label. The Continue rows only show while that mode has a
-## saved run; "dual" reads "? Mode  (locked)" until Profile.dual_unlocked().
+## Row id -> its label. Continue only shows while a run is saved.
 const LABELS: Dictionary = {
-	&"continue": "Continue Normal",
-	&"continue_dual": "Continue Dual",
-	&"new": "Normal Mode",
-	&"dual": "Dual Mode",
+	&"continue": "Continue",
+	&"new": "New Run",
 	&"options": "Options",
 }
 ## Row id -> the tip along the bottom while it is selected.
 const TIPS: Dictionary = {
-	&"continue": "Pick up your saved Normal run where it left off.",
-	&"continue_dual": "Pick up your saved Dual run where it left off.",
-	&"new": "One hero, one board. Choose your class and fight through four areas.",
-	&"dual": "Two heroes, two boards, a longer road: you play one board, a partner AI the other.",
+	&"continue": "Pick up your saved run where it left off.",
+	&"new":
+	"Pick two heroes and fight through 12 stages: you play one board, a partner AI the other.",
 	&"options": "Sound, controls, accessibility and difficulty.",
 }
 
 ## Main menu blurb; the last line names the current keys.
 const MENU_HINT: String = (
 	"Swap tiles to make lines of 3+. Every cleared tile\n"
-	+ "flies down to your hero: red strikes, pink heals,\n"
-	+ "blue guards, yellow is your special, stars give EXP.\n"
-	+ "Beat four areas of foes. Every 5 levels, learn a skill.\n"
+	+ "flies down to its board's hero: red weapons strike, pink\n"
+	+ "hearts heal, blue guards, yellow is the special, stars give EXP.\n"
+	+ "Two boards, two heroes: play one, a partner AI the other.\n"
 	+ "%s"
 )
-## With this many menu rows or more (both Continue rows), the hint keeps only
-## its controls line, so the menu stays above the battle strip.
+## With this many menu rows or more, the hint keeps only its controls line,
+## so the menu stays above the battle strip.
 const MENU_ROWS_FOR_SHORT_HINT: int = 5
 ## Row sizes in landscape and on a portrait phone (taller, for thumbs).
 const ROW_SIZE := Vector2(380, 48)
@@ -52,13 +48,7 @@ var portrait: bool = false
 var _choose: String = ""
 
 ## Row buttons, in LABELS order.
-@onready var buttons: Array[Button] = [
-	$Continue,
-	$ContinueDual,
-	$Start,
-	$Dual,
-	$Options,
-]
+@onready var buttons: Array[Button] = [$Continue, $Start, $Options]
 
 
 func _ready() -> void:
@@ -109,33 +99,16 @@ func button(id: StringName) -> Button:
 	return buttons[LABELS.keys().find(id)]
 
 
-## The rows' texts that differ from LABELS: each Continue row names its
-## saved run (`load_run(mode)` reads it), a locked Dual Mode reads "? Mode",
-## and the `selected` row asks before replacing a run while `confirm` is set.
-static func row_texts(
-	items: Array[StringName],
-	load_run: Callable,
-	dual_unlocked: bool,
-	selected: StringName,
-	confirm: bool
-) -> Dictionary:
+## The rows' texts that differ from LABELS: Continue names the saved run
+## (`run`, from Saves.load_run), and New Run asks before replacing it while
+## `confirm` is set.
+static func row_texts(items: Array[StringName], run: Dictionary, confirm: bool) -> Dictionary:
 	var texts := {}
-	for id: StringName in [&"continue", &"continue_dual"]:
-		if id in items:
-			var mode := Saves.DUAL if id == &"continue_dual" else Saves.NORMAL
-			texts[id] = continue_text(id, load_run.call(mode))
-	if not dual_unlocked:
-		texts[&"dual"] = "? Mode  (locked)"
-	if confirm and selected in [&"new", &"dual"]:
-		texts[selected] = confirm_text()
+	if &"continue" in items and not run.is_empty():
+		texts[&"continue"] = continue_text(run)
+	if confirm:
+		texts[&"new"] = confirm_text()
 	return texts
-
-
-## A row's tip; a locked Dual Mode's says how to unlock it.
-static func tip(id: StringName, dual_unlocked: bool) -> String:
-	if id == &"dual" and not dual_unlocked:
-		return "Locked: %s" % Profile.dual_unlock_text()
-	return TIPS[id]
 
 
 ## The row text while it asks before replacing a saved run, in the last
@@ -148,10 +121,9 @@ static func confirm_text() -> String:
 	)
 
 
-## "Continue Normal  (Knight, stage 3)" or "Continue Dual  (Knight + Mage,
-## stage 2)", for a saved run {stage, heroes}.
-static func continue_text(id: StringName, run: Dictionary) -> String:
+## "Continue  (Knight + Mage, stage 2)", for a saved run {stage, heroes}.
+static func continue_text(run: Dictionary) -> String:
 	var names: PackedStringArray = []
 	for h: Hero in run["heroes"]:
 		names.append(Classes.display_name(h.role))
-	return "%s  (%s, stage %d)" % [LABELS[id], " + ".join(names), run["stage"]]
+	return "%s  (%s, stage %d)" % [LABELS[&"continue"], " + ".join(names), run["stage"]]

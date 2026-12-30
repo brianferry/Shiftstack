@@ -71,7 +71,8 @@ cleanups and optimizations, with a different proof:
    auditor reports measured wins only.
 3. **Fix in batches,** each one checked by `tools/golden.sh <base>`. It copies
    the base commit and the working tree to `/tmp` and replays:
-   - a per-stage hash of board and battle state for every class
+   - a per-stage hash of both boards and the battle, for pairs that cover
+     every class
      (`tests/golden/`)
    - the seeded balance sims
 

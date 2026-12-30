@@ -1,88 +1,77 @@
 class_name Profile
 extends RefCounted
-## The player's lasting progress: wins in each mode and with each class, and
-## what those unlock (classes and the dual mode). Pure rules plus a save
-## file; the game records results and asks what is open.
+## The player's lasting progress: the furthest stage cleared and the wins,
+## and the classes those unlock (D-026). Pure rules plus a save file; the
+## game records each clear and asks what is open.
 ##
-## Unlocks: the Knight from the start; the Mage by beating Normal; the Healer
-## by playing Dual or beating Normal twice; the Rogue by beating Dual Mode's
-## mid-boss (D-025; a Dual win from before it counts too), or Normal with the
-## Knight, Mage and Healer; the Mecha once all four are open.
-## Dual mode opens with the first Normal win.
+## Unlocks, by the stage cleared (UNLOCK_STAGE): the Knight and the Healer
+## from the start; the Mage by beating Ember Peak's boss (stage 4); the Rogue
+## by beating the mid-boss (Campaign.midboss_stage); the Mecha by winning a
+## run (the last stage). A profile from before D-026 keeps every class it had
+## open (from_dict reads its old fields into best_stage).
 
-var normal_wins: int = 0
-## Classes id -> Normal wins with it.
-var wins_by_class: Dictionary = {}
-var dual_played: bool = false
-var dual_wins: int = 0
-## Dual Mode's mid-boss beaten (Campaign.midboss_stage).
-var dual_midboss: bool = false
+## Class -> the stage whose clear opens it (0: open from the start). The
+## Rogue's and the Mecha's follow the road (unlock_stage).
+const UNLOCK_STAGE: Dictionary = {
+	Classes.KNIGHT: 0,
+	Classes.HEALER: 0,
+	Classes.MAGE: 4,
+	Classes.ROGUE: -1,  ## The mid-boss's stage.
+	Classes.MECHA: -2,  ## The last stage.
+}
+
+## The furthest stage cleared, in any run.
+var best_stage: int = 0
+## Runs won.
+var wins: int = 0
 
 
-func dual_unlocked() -> bool:
-	return normal_wins >= 1
+## The stage whose clear opens `role`, or 0 if it is open from the start.
+static func unlock_stage(role: StringName) -> int:
+	match UNLOCK_STAGE.get(role, 0):
+		-1:
+			return Campaign.midboss_stage()
+		-2:
+			return Campaign.stage_count()
+	return UNLOCK_STAGE.get(role, 0)
 
 
 func unlocked(role: StringName) -> bool:
-	match role:
-		Classes.KNIGHT:
-			return true
-		Classes.MAGE:
-			return normal_wins >= 1
-		Classes.HEALER:
-			return dual_played or normal_wins >= 2
-		Classes.ROGUE:
-			var past_midboss := dual_midboss or dual_wins >= 1
-			return past_midboss or _won_with([Classes.KNIGHT, Classes.MAGE, Classes.HEALER])
-		Classes.MECHA:
-			var others := Classes.ROSTER.filter(func(r: StringName) -> bool: return r != role)
-			return others.all(func(r: StringName) -> bool: return unlocked(r))
-	return false
-
-
-## True if Normal has been won with every class in `roles`.
-func _won_with(roles: Array[StringName]) -> bool:
-	return roles.all(func(r: StringName) -> bool: return wins_by_class.get(r, 0) >= 1)
+	return Classes.is_playable(role) and best_stage >= unlock_stage(role)
 
 
 ## Unlocked and with content to play.
 func playable(role: StringName) -> bool:
-	return unlocked(role) and Classes.is_playable(role)
+	return unlocked(role)
 
 
 ## How to unlock `role`, for its locked card.
 static func unlock_text(role: StringName) -> String:
-	match role:
-		Classes.MAGE:
-			return "Beat Normal Mode once."
-		Classes.HEALER:
-			return "Play Dual Mode, or beat Normal Mode twice."
-		Classes.ROGUE:
-			return "Beat Dual Mode's mid-boss, or beat Normal Mode as the Knight, Mage and Healer."
-		Classes.MECHA:
-			return "Unlock every other class."
-	return ""
+	var at := unlock_stage(role)
+	if at <= 0:
+		return ""
+	if at == Campaign.stage_count():
+		return "Win a run (clear all %d stages)." % at
+	if at == Campaign.midboss_stage():
+		return "Beat the mid-boss (stage %d)." % at
+	var info := Campaign.stage_info(at)
+	return "Beat %s's boss (stage %d)." % [info["area_name"], at]
 
 
-static func dual_unlock_text() -> String:
-	return "Beat Normal Mode once to unlock this mode."
-
-
-## What a run's win opened: class names, and "Dual Mode", in that order.
+## What a clear opened: class names, in roster order.
 func newly_unlocked(before: Profile) -> PackedStringArray:
 	var out: PackedStringArray = []
 	for r in Classes.ROSTER:
 		if unlocked(r) and not before.unlocked(r):
 			out.append(Classes.display_name(r))
-	if dual_unlocked() and not before.dual_unlocked():
-		out.append("Dual Mode")
 	return out
 
 
-## A Normal win with `role`.
-func record_normal_win(role: StringName) -> void:
-	normal_wins += 1
-	wins_by_class[role] = wins_by_class.get(role, 0) + 1
+## Stage `n` cleared; the last stage is also a win.
+func record_clear(n: int) -> void:
+	best_stage = maxi(best_stage, n)
+	if n >= Campaign.stage_count():
+		wins += 1
 
 
 func copy() -> Profile:
@@ -90,37 +79,41 @@ func copy() -> Profile:
 
 
 func to_dict() -> Dictionary:
-	var by_class := {}
-	for r: StringName in wins_by_class:
-		by_class[String(r)] = wins_by_class[r]
-	return {
-		"normal_wins": normal_wins,
-		"wins_by_class": by_class,
-		"dual_played": dual_played,
-		"dual_wins": dual_wins,
-		"dual_midboss": dual_midboss,
-	}
+	return {"best_stage": best_stage, "wins": wins}
 
 
 ## Rebuilds from to_dict() data; anything missing or damaged counts as none.
+## A profile from before D-026 (Normal wins, Dual wins, the mid-boss) keeps
+## every class it had open, and its Dual wins (the runs of today's game;
+## Normal's are not) become `wins`.
 static func from_dict(d: Dictionary) -> Profile:
 	var p := Profile.new()
-	if typeof(d.get("normal_wins")) == TYPE_INT:
-		p.normal_wins = maxi(0, d["normal_wins"])
-	if typeof(d.get("dual_wins")) == TYPE_INT:
-		p.dual_wins = maxi(0, d["dual_wins"])
-	if typeof(d.get("dual_midboss")) == TYPE_BOOL:
-		p.dual_midboss = d["dual_midboss"]
-	if typeof(d.get("dual_played")) == TYPE_BOOL:
-		p.dual_played = d["dual_played"]
-	var by_class: Variant = d.get("wins_by_class", {})
-	if by_class is Dictionary:
-		for r: Variant in by_class:
-			var n: Variant = by_class[r]
-			var is_name := typeof(r) in [TYPE_STRING, TYPE_STRING_NAME]
-			if is_name and Classes.is_playable(StringName(r)) and typeof(n) == TYPE_INT:
-				p.wins_by_class[StringName(r)] = maxi(0, n)
+	if typeof(d.get("best_stage")) == TYPE_INT:
+		p.best_stage = clampi(d["best_stage"], 0, Campaign.stage_count())
+	if typeof(d.get("wins")) == TYPE_INT:
+		p.wins = maxi(0, d["wins"])
+	elif typeof(d.get("dual_wins")) == TYPE_INT:
+		p.wins = maxi(0, d["dual_wins"])
+	p.best_stage = maxi(p.best_stage, _old_best_stage(d))
 	return p
+
+
+## The best_stage that keeps an old (pre-D-026) profile's classes open. Its
+## Rogue (a Dual win, the mid-boss, or Normal wins as the Knight, Mage and
+## Healer) always came with every other class, the Mecha included: the whole
+## road. A Normal win alone opened the Mage: stage 4.
+static func _old_best_stage(d: Dictionary) -> int:
+	var raw: Variant = d.get("wins_by_class")
+	var by_class: Dictionary = raw if raw is Dictionary else {}
+	var won_with := func(role: String) -> bool:
+		return typeof(by_class.get(role)) == TYPE_INT and by_class[role] > 0
+	var dual_won: bool = typeof(d.get("dual_wins")) == TYPE_INT and d["dual_wins"] > 0
+	var midboss: bool = typeof(d.get("dual_midboss")) == TYPE_BOOL and d["dual_midboss"]
+	if dual_won or midboss or ["knight", "mage", "healer"].all(won_with):
+		return Campaign.stage_count()
+	if typeof(d.get("normal_wins")) == TYPE_INT and d["normal_wins"] > 0:
+		return unlock_stage(Classes.MAGE)
+	return 0
 
 
 static func load_from(path: String) -> Profile:

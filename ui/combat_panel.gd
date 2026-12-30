@@ -130,6 +130,8 @@ static func buff_text(id: StringName, n: int, m: PartyMember) -> String:
 static func charge_text(m: PartyMember, in_reach: bool) -> String:
 	if m.charge >= m.charge_cap():
 		return "CHARGE FULL  ·  " + ("firing" if in_reach else "holding")
+	if m.charge < m.charge_to_fire():
+		return "CHARGE %d / %d  ·  fires at %d" % [m.charge, m.charge_cap(), m.charge_to_fire()]
 	return "CHARGE %d / %d  ·  chain to fire" % [m.charge, m.charge_cap()]
 
 

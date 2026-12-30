@@ -88,13 +88,20 @@ func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> v
 	)
 	_text_right(Vector2(right, y + 40), aggro_text(battle, i), 15, "level" if top else "dim")
 	var row := y + 50
-	var lines := buff_lines(m)
+	var rows := MEMBER_BUFF_ROWS
+	if m.uses_cannon():  # The Mecha's Charge always shows, on the first row.
+		var in_reach := fighting and battle.phase == Battle.Phase.FIGHT
+		_text(Vector2(left, row + 15), _fit(charge_text(m, in_reach), 15, w), 15, "calm")
+		_bar(Vector2(left, row + 18), w, float(m.charge) / m.charge_cap(), COLORS["calm"], 3.0)
+		row += 22
+		rows -= 1
+	var lines := buff_lines(m, rows)
 	for line: Dictionary in lines:
 		_text(Vector2(left, row + 15), _fit(line["text"], 15, w - 48), 15, "buff")
 		_text_right(Vector2(right, row + 15), "%.1f s" % line["left"], 15, "panel")
 		_bar(Vector2(left, row + 18), w, line["fraction"], COLORS["buff"], 3.0)
 		row += 22
-	if lines.is_empty():
+	if lines.is_empty() and rows > 0:
 		_text(Vector2(left, row + 15), _fit(_hint(m), 15, w), 15, "dim")
 
 
@@ -104,15 +111,15 @@ static func aggro_text(b: Battle, slot: int) -> String:
 
 
 ## Member `m`'s buff rows, {text, left, fraction} each: one per buff, but
-## with more buffs than MEMBER_BUFF_ROWS the last row names the rest
+## with more buffs than `rows` the last row names the rest
 ## ("FORTIFY ×1  ·  TAUNT"), timed by the soonest to run out.
-static func buff_lines(m: PartyMember) -> Array[Dictionary]:
+static func buff_lines(m: PartyMember, rows: int = MEMBER_BUFF_ROWS) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var ids := m.buffs.ids()
 	for i in ids.size():
 		var id := ids[i]
 		var n := m.buffs.stacks(id)
-		if ids.size() <= MEMBER_BUFF_ROWS or i < MEMBER_BUFF_ROWS - 1:
+		if ids.size() <= rows or i < rows - 1:
 			out.append(
 				{
 					"text": buff_text(id, n, m),
@@ -122,7 +129,7 @@ static func buff_lines(m: PartyMember) -> Array[Dictionary]:
 			)
 			continue
 		var label := buff_name(id, n, m)
-		if out.size() < MEMBER_BUFF_ROWS:
+		if out.size() < rows:
 			out.append({"text": label, "left": m.buffs.left(id), "fraction": m.buffs.fraction(id)})
 			continue
 		var last: Dictionary = out[-1]

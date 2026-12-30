@@ -30,7 +30,6 @@ func make_game() -> Node2D:
 	var g: Node2D = MAIN.instantiate()
 	g.save_path = "user://test_review_q.save"
 	g.run_path = "user://test_review_run.save"
-	g.dual_run_path = "user://test_review_dual.save"
 	g.profile_path = "user://test_review_profile.save"
 	add_child_autofree(g)
 	g.board.set_process(false)

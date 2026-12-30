@@ -276,10 +276,11 @@ static func fires_cannon(m: PartyMember, chain: int) -> bool:
 
 ## Member `m` fires its cannon from chain step `chain`: all its Charge ×
 ## the chain's multiplier, more with Lock stacks (spent), and with Barrage a
-## half-size second shot on a long chain. Empties the Charge.
+## half-size second shot on a long chain. Empties the Charge. Nothing under
+## PartyMember.charge_to_fire (half a full Charge).
 static func cannon(m: PartyMember, chain: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if m.charge <= 0:
+	if m.charge <= 0 or m.charge < m.charge_to_fire():
 		return out
 	var lock := 1.0 + Skills.LOCK_PER_STACK * m.buffs.stacks(&"lock")
 	var shot := roundi(m.charge * Classes.cannon_mult(chain) * lock)

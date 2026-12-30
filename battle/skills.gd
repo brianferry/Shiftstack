@@ -79,6 +79,11 @@ const DEEP_FREEZE_STALL: float = 2.0  ## Seconds frozen solid (Kit.FROST_MAX cap
 const CATACLYSM_CHAIN: int = 2  ## Meteor's chain, with Cataclysm.
 const ASSASSINATE_SHARE: float = 0.25  ## The foe's HP share it works under.
 const ASSASSINATE_MULT: float = 2.0
+## The Mecha's Dual trees (D-026): Siege (Break) and Uplink (the partner's tempo).
+const BOMBARD_MULT: float = 1.5  ## Cannon shots on a staggered foe.
+const PAYLOAD_STALL: float = 1.5  ## Seconds, from the full-Charge shot.
+const SYNC_FIRE_CHAIN: int = 3  ## The partner's chain that fires the cannon.
+const OVERDRIVE_PER_STACK: float = 0.15  ## The partner's swings this much faster, a stack.
 
 ## Where a skill's icon is: a Tiny Dungeon tile, or with "art": "original"
 ## one drawn for the game (tools/build_skill_icons.py).
@@ -589,6 +594,72 @@ const SKILLS: Dictionary = {
 		"icon": "contagion",
 		"art": "original",
 		"hint": "Contagion: finish a poisoned foe",
+	},
+	&"shell_shock":
+	{
+		"name": "Shell Shock",
+		"class": Classes.MECHA,
+		"branch": 2,
+		"tier": 1,
+		"text": "Each cannon shot adds Break equal to its chain step (a full-Charge shot: 1).",
+		"icon": "shell_shock",
+		"art": "original",
+		"hint": "Shell Shock: fire the cannon",
+	},
+	&"bombard":
+	{
+		"name": "Bombard",
+		"class": Classes.MECHA,
+		"branch": 2,
+		"tier": 2,
+		"text": "Cannon shots hit 50% harder on a staggered foe.",
+		"icon": "bombard",
+		"art": "original",
+		"hint": "Bombard: fire while it's staggered",
+	},
+	&"payload":
+	{
+		"name": "Payload",
+		"class": Classes.MECHA,
+		"branch": 2,
+		"tier": 3,
+		"text": "The shot a full Charge fires by itself also stalls the foe for 1.5 s.",
+		"icon": "payload",
+		"art": "original",
+		"hint": "Payload: let the Charge fill",
+	},
+	&"relay":
+	{
+		"name": "Relay",
+		"class": Classes.MECHA,
+		"branch": 3,
+		"tier": 1,
+		"text": "Each cannon shot gives your partner a swing at once.",
+		"icon": "relay",
+		"art": "original",
+		"hint": "Relay: fire the cannon",
+	},
+	&"sync_fire":
+	{
+		"name": "Sync Fire",
+		"class": Classes.MECHA,
+		"branch": 3,
+		"tier": 2,
+		"text": "Your partner's chains of ×3 or more fire your cannon too.",
+		"icon": "sync_fire",
+		"art": "original",
+		"hint": "Sync Fire: your partner chains ×3",
+	},
+	&"overdrive":
+	{
+		"name": "Overdrive",
+		"class": Classes.MECHA,
+		"branch": 3,
+		"tier": 3,
+		"text": "Each charge match speeds your partner's swings 15% (up to 3 stacks, 5 s).",
+		"icon": "overdrive",
+		"art": "original",
+		"hint": "Overdrive: match charge",
 	},
 }
 

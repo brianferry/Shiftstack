@@ -4,10 +4,9 @@ extends Node2D
 ## campaign (see Campaign). Wires board clears into the battle, enemy attacks
 ## back into garbage, pushes player settings down to both, and runs the menu,
 ## class select, options, skill tree, stage clear, failure, best progress, the
-## run saves (Saves) and the profile (wins and unlocks). Normal Mode is one
-## class on one board. Dual Mode, open after the first Normal win, is two
-## classes on two boards at once: the player controls one board at a time
-## (`focused`) while the other keeps rising.
+## run save (Saves) and the profile (unlocks). Every run is a pair (D-026):
+## two classes on two boards at once; the player controls one board at a
+## time (`focused`) while a partner AI plays the other.
 
 enum Screen { MENU, PLAY, STAGE_CLEAR, FAILED, VICTORY, OPTIONS, SKILLS, PAUSED, CLASS_SELECT }
 
@@ -16,11 +15,12 @@ const MESSAGE_TIME: float = 1.6
 const MESSAGE_FADE: float = 0.4  ## The message line fades out over its last seconds.
 const INPUT_LOCK: float = 0.8  ## Ignore menu keys briefly after a stage ends.
 const DEFAULT_SAVE_PATH: String = "user://quest.save"
-const DEFAULT_RUN_PATH: String = "user://run.save"
-const DEFAULT_DUAL_RUN_PATH: String = "user://run_dual.save"
+## The run save keeps Dual Mode's old file name, so a run saved before D-026
+## still continues.
+const DEFAULT_RUN_PATH: String = "user://run_dual.save"
 const DEFAULT_PROFILE_PATH: String = "user://profile.save"
 const BG_COLOR := Color("#14161c")
-## Screens drawn over the play field: no side panel or legend under them.
+## Screens drawn over the play field: no panel under them.
 const OVERLAY_SCREENS: Array[Screen] = [
 	Screen.MENU, Screen.OPTIONS, Screen.SKILLS, Screen.CLASS_SELECT
 ]
@@ -28,11 +28,6 @@ const BOARD_NAMES: Array[String] = ["left board", "right board"]
 ## Each partner AI's rng is seeded this far from the stage seed, per board,
 ## so it shares no stream with the battle's dice or a board's tiles.
 const PARTNER_SEED: int = 104729
-## Side-panel help after the controls line, which _refresh_prompts() writes
-## for the device in use.
-const HELP_TEXT: String = (
-	"Match 3+ to feed your hero. Chain or clear\n" + "4+ to break foes and counter heavy hits."
-)
 ## Tile kind -> sound when its orb reaches the hero.
 const ORB_SOUNDS: Dictionary = {
 	StackBoard.Kind.ATTACK: &"strike",
@@ -44,33 +39,29 @@ const ORB_SOUNDS: Dictionary = {
 
 var screen: Screen = Screen.MENU
 var menu_index: int = 0
-## True while Normal or Dual Mode is asking to replace that mode's saved run
-## (Swap again confirms).
+## True while New Run is asking to replace the saved run (Swap again confirms).
 var confirm_new: bool = false
 var stage: int = 1
 var score: int = 0
-## True while the run is a Dual Mode run (two heroes, two boards).
-var dual: bool = false
-## The run's heroes, left board first: one in Normal Mode, two in Dual.
-var heroes: Array[Hero] = [Hero.new()]
-## The first hero (the only one in Normal Mode).
+## The run's heroes, left board first.
+var heroes: Array[Hero] = [Hero.new(), Hero.new()]
+## The left board's hero.
 var hero: Hero:
 	get:
 		return heroes[0]
 	set(value):
 		heroes[0] = value
-## The board (and hero) the player controls in Dual Mode: 0 left, 1 right.
+## The board (and hero) the player controls: 0 left, 1 right.
 var focused: int = 0
 ## Wins and unlocks, saved at profile_path.
 var profile: Profile = Profile.new()
-## Best Normal progress: {"stage": highest stage cleared, "score": best score}
+## Best progress: {"stage": highest stage cleared, "score": best score}
 var best: Dictionary = {"stage": 0, "score": 0}
 ## Where best progress is saved. Tests point this at a throwaway file.
 var save_path: String = DEFAULT_SAVE_PATH
-## Where the Normal and Dual runs in progress are saved between stages. Tests
-## point these at throwaway files (before the scene enters the tree).
+## Where the run in progress is saved between stages. Tests point this at a
+## throwaway file (before the scene enters the tree).
 var run_path: String = DEFAULT_RUN_PATH
-var dual_run_path: String = DEFAULT_DUAL_RUN_PATH
 ## Where the profile is saved. Tests point this at a throwaway file (before
 ## the scene enters the tree).
 var profile_path: String = DEFAULT_PROFILE_PATH
@@ -92,7 +83,7 @@ var force_portrait: bool = false:
 			_apply_layout()
 ## Seconds left on the message line (HudView fades it out).
 var message_timer: float = 0.0
-## Dual Mode's controls line under the centre panel, for the device in use.
+## The controls line under the centre panel, for the device in use.
 var dual_help: String = ""
 
 ## The banner's headline; its key prompts are added by _refresh_banner().
@@ -107,11 +98,11 @@ var _countered_this_clear: bool = false
 var _banner_pressed: bool = false
 ## Whose skill tree is open after a stage (an index into heroes).
 var _tree_slot: int = 0
-## Each board's partner AI, which plays it in Dual Mode while the player is
-## on the other board.
+## Each board's partner AI, which plays it while the player is on the other
+## board.
 var _partners: Array[PartnerAI] = [PartnerAI.new(), PartnerAI.new()]
-## The menu row last chosen, so the menu comes back on it (or on its mode's
-## Continue row) even when rows come and go.
+## The menu row last chosen, so the menu comes back on it (or on Continue)
+## even when rows come and go.
 var _menu_row: StringName = &""
 
 @onready var board: StackBoard = $Board
@@ -125,14 +116,12 @@ var _menu_row: StringName = &""
 @onready var main_menu: MainMenu = $HUD/Menu
 @onready var _side: Control = $HUD/Side
 @onready var _cards: CanvasLayer = $Cards
-@onready var _side_cards: Array[Control] = [$Cards/Run, $Cards/Legend, $Cards/Help]
 @onready var _stage_label: Label = $HUD/Side/Stage
 @onready var _foe_label: Label = $HUD/Side/Foe
 @onready var _score_label: Label = $HUD/Side/Score
 @onready var _message_label: Label = $HUD/Side/Message
 @onready var _banner: Label = $HUD/Banner
 @onready var _best_label: Label = $HUD/Menu/Best
-@onready var _help_label: Label = $HUD/Side/Help
 @onready var _menu_tip: Control = $HUD/MenuTip
 @onready var _menu_tip_text: Label = $HUD/MenuTip/Text
 
@@ -181,6 +170,9 @@ func _ready() -> void:
 	$HUD.add_child(pause_menu)
 	pause_menu.chosen.connect(_on_pause_chosen)
 	get_tree().root.size_changed.connect(_apply_layout)
+	_side.visible = false  # Its labels hold the HUD's texts; HudView draws them.
+	for c: Control in [$Cards/Run, $Cards/Legend, $Cards/Help, combat_panel]:
+		c.visible = false  # The one-hero panels, unused since D-026.
 	_apply_layout()
 	apply_settings()
 	_refresh_prompts()
@@ -200,9 +192,6 @@ func _process(delta: float) -> void:
 	var touch := Settings.last_device == Settings.Device.TOUCH
 	raise_button.visible = touch and screen == Screen.PLAY
 	_cards.visible = screen not in OVERLAY_SCREENS
-	_side.visible = screen not in OVERLAY_SCREENS and not dual and not portrait
-	for c in _side_cards:
-		c.visible = not dual and not portrait
 	menu_button.visible = (
 		touch and screen not in [Screen.MENU, Screen.OPTIONS, Screen.CLASS_SELECT, Screen.PAUSED]
 	)
@@ -212,14 +201,11 @@ func _process(delta: float) -> void:
 		_message_label.modulate.a = clampf(message_timer / MESSAGE_FADE, 0.0, 1.0)
 	for i in battle.party.size():
 		boards[i].threat = battle.threat(i)
-	if dual and screen == Screen.PLAY:
+	if screen == Screen.PLAY:
 		_step_partner(delta)
-	var panel: CombatPanel = party_panel if dual else combat_panel
-	combat_panel.visible = not dual
-	party_panel.visible = dual
-	party_panel.focused = focused
-	if dual:  # Only the party panel, shown in Dual, says it.
-		party_panel.switch_prompt = "%s: switch" % Settings.prompt(&"switch_board")
+	var panel := party_panel
+	panel.focused = focused
+	panel.switch_prompt = "%s: switch" % Settings.prompt(&"switch_board")
 	panel.hero = hero
 	panel.battle = battle
 	panel.fighting = screen == Screen.PLAY
@@ -230,7 +216,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not dual or screen != Screen.PLAY:
+	if screen != Screen.PLAY:
 		return
 	if event.is_action_pressed("switch_board"):
 		set_focus(1 - focused)
@@ -339,27 +325,19 @@ func quit_stage() -> void:
 	show_menu()
 
 
-## Starts a run as `role`: a Normal run, or with a `partner` class a Dual
-## run (`role` on the left board, `partner` on the right).
-func start_run(role: StringName = Classes.KNIGHT, partner: StringName = &"") -> void:
-	dual = partner != &""
-	heroes = [Hero.create(role)]
-	if dual:
-		heroes.append(Hero.create(partner))
-		profile.dual_played = true
-		profile.save_to(profile_path)
+## Starts a run: `role` on the left board, `partner` on the right.
+func start_run(role: StringName = Classes.KNIGHT, partner: StringName = Classes.HEALER) -> void:
+	heroes = [Hero.create(role), Hero.create(partner)]
 	stage = 1
 	score = 0
 	_start_stage()
 
 
-## Resumes the saved run of `mode`. Returns false (and stays put) if there is
-## none.
-func continue_run(mode: String = Saves.NORMAL) -> bool:
-	var run := load_run(mode)
+## Resumes the saved run. Returns false (and stays put) if there is none.
+func continue_run() -> bool:
+	var run := load_run()
 	if run.is_empty():
 		return false
-	dual = mode == Saves.DUAL
 	stage = run["stage"]
 	score = run["score"]
 	heroes = run["heroes"]
@@ -370,37 +348,26 @@ func continue_run(mode: String = Saves.NORMAL) -> bool:
 	return true
 
 
-## The menu's items, in order: a Continue row for each mode with a saved run,
-## Normal Mode, Dual Mode (shown locked until it opens), Options.
+## The menu's items, in order: Continue (with a saved run), New Run, Options.
 func menu_items() -> Array[StringName]:
-	var items: Array[StringName] = [&"new", &"dual", &"options"]
-	if not load_run(Saves.DUAL).is_empty():
-		items.push_front(&"continue_dual")
+	var items: Array[StringName] = [&"new", &"options"]
 	if not load_run().is_empty():
 		items.push_front(&"continue")
 	return items
 
 
-## Runs a menu item, from Swap or a tap. Normal and Dual Mode ask first if
-## they would replace that mode's saved run, then open class select. A
-## locked Dual Mode only repeats how to unlock it.
+## Runs a menu item, from Swap or a tap. New Run asks first if it would
+## replace the saved run, then opens pair select.
 func activate_menu(id: StringName) -> void:
-	if id == &"dual" and not profile.dual_unlocked():
-		Sound.play(&"garbage_warn")
-		_update_menu()
-		return
 	Sound.play(&"menu_select")
 	_menu_row = id
 	match id:
 		&"continue":
 			continue_run()
-		&"continue_dual":
-			continue_run(Saves.DUAL)
-		&"new", &"dual":
-			var count := 2 if id == &"dual" else 1
-			if confirm_new or load_run(_mode_of(count)).is_empty():
+		&"new":
+			if confirm_new or load_run().is_empty():
 				confirm_new = false
-				open_class_select(count)
+				open_class_select()
 			else:
 				confirm_new = true  # A saved run would be lost: ask first.
 				_update_menu()
@@ -408,25 +375,25 @@ func activate_menu(id: StringName) -> void:
 			open_options()
 
 
-## Opens class select: one class for Normal Mode, a pair for Dual.
-func open_class_select(count: int = 1) -> void:
+## Opens pair select: the left board's class, then the right's.
+func open_class_select() -> void:
 	screen = Screen.CLASS_SELECT
 	main_menu.visible = false
-	class_select.open(profile, count)
+	class_select.open(profile, 2)
 
 
 ## Opens the skill tree of the first hero from `from` on with a point to
 ## spend and a skill to spend it on. Returns false if none has.
 func open_skill_tree(from: int = 0) -> bool:
 	for i in range(from, heroes.size()):
-		if not Skills.has_choice(heroes[i], dual):
+		if not Skills.has_choice(heroes[i], true):
 			continue
 		_tree_slot = i
 		screen = Screen.SKILLS
 		_banner.visible = false
 		main_menu.visible = false
-		var next := "Stage %d  ·  %s" % [stage, Campaign.stage_info(stage, dual)["name"]]
-		skill_tree.open(heroes[i], next, dual, BOARD_NAMES[i] if dual else "")
+		var next := "Stage %d  ·  %s" % [stage, Campaign.stage_info(stage)["name"]]
+		skill_tree.open(heroes[i], next, true, BOARD_NAMES[i])
 		return true
 	return false
 
@@ -465,11 +432,11 @@ func show_menu() -> void:
 	_best_label.text = HudView.best_text(best)
 
 
-## Puts the menu focus back on the row last chosen, or on that mode's
-## Continue row once it has a saved run.
+## Puts the menu focus back on the row last chosen, or on Continue once a run
+## is saved.
 func _focus_last_row() -> void:
 	var items := menu_items()
-	var row: StringName = {&"new": &"continue", &"dual": &"continue_dual"}.get(_menu_row, _menu_row)
+	var row: StringName = &"continue" if _menu_row == &"new" else _menu_row
 	if row not in items:
 		row = _menu_row
 	if row in items:
@@ -483,22 +450,21 @@ func open_options() -> void:
 	options_menu.open()
 
 
-## Pushes the player's settings (and Dual Mode's scaling) down to the boards
-## and battle.
+## Pushes the player's settings (and the party's scaling, Campaign.DUAL) down
+## to the boards and battle.
 func apply_settings() -> void:
 	for b in boards:
 		b.reduce_flashing = Settings.reduce_flashing
 		b.raise_toggle = Settings.raise_toggle
-		b.rise_mult = Settings.rise_mult() * (Campaign.DUAL["rise_mult"] if dual else 1.0)
+		b.rise_mult = Settings.rise_mult() * Campaign.DUAL["rise_mult"]
 		b.speed = Campaign.GAME_SPEED
 	battle.reduce_flashing = Settings.reduce_flashing
 	battle.reduce_motion = Settings.reduce_motion
 	battle.damage_mult = Settings.damage_mult()
 	battle.speed = Campaign.GAME_SPEED
 	battle.foe_mult = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
-	if dual:
-		for k: String in battle.foe_mult:
-			battle.foe_mult[k] = Campaign.DUAL[k]
+	for k: String in battle.foe_mult:
+		battle.foe_mult[k] = Campaign.DUAL[k]
 
 
 ## In a browser, asks before the page is left (a swipe back, a closed tab)
@@ -521,12 +487,12 @@ func _apply_layout() -> void:
 	Layout.apply(self)
 
 
-## Gives the player control of board `i`; in Dual Mode the partner AI takes
-## the other, planning afresh from where its cursor was left.
+## Gives the player control of board `i`; the partner AI takes the other,
+## planning afresh from where its cursor was left.
 func set_focus(i: int) -> void:
 	focused = i
 	for j in boards.size():
-		boards[j].player_controlled = j == i or not dual
+		boards[j].player_controlled = j == i
 	_partners[1 - i].reset()
 	_refresh_prompts()
 
@@ -537,9 +503,9 @@ func _start_stage() -> void:
 		_stage_heroes.append(h.copy())
 	_stage_score = score
 	apply_settings()
-	_apply_layout()  # Dual Mode or not changes where the boards go.
+	_apply_layout()
 	var seed_value := randi()
-	var level: int = Campaign.stage_info(stage, dual)["level"]
+	var level: int = Campaign.stage_info(stage)["level"]
 	for i in boards.size():
 		var b := boards[i]
 		var on := i < heroes.size()
@@ -552,13 +518,12 @@ func _start_stage() -> void:
 		_partners[i].rng = RandomNumberGenerator.new()
 		# Replays repeat the partner too, on a stream of its own.
 		_partners[i].rng.seed = seed_value + PARTNER_SEED * (i + 1)
-	battle.start_stage(stage, heroes[0], heroes[1] if dual else null, seed_value)
+	battle.start_stage(stage, heroes[0], heroes[1], seed_value)
 	battle.active = true
 	set_focus(0)
 	screen = Screen.PLAY
 	main_menu.visible = false
-	combat_panel.visible = not dual
-	party_panel.visible = dual
+	party_panel.visible = true
 	_banner.visible = false
 	pause_menu.close()
 	Sound.play(&"stage_start")
@@ -583,10 +548,9 @@ func _banner_action() -> void:
 		Screen.FAILED:
 			retry_stage()
 		Screen.VICTORY:  # A new run: pick again, with what the win unlocked.
-			var count := heroes.size()
 			show_menu()
 			class_select.index = Classes.ROSTER.find(hero.role)
-			open_class_select(count)
+			open_class_select()
 
 
 func _set_running(on: bool) -> void:
@@ -607,11 +571,10 @@ func _end_stage(new_screen: Screen, text: String) -> void:
 	_banner_head = text
 	_refresh_banner()
 	_banner.visible = true
-	if not dual:
-		var cleared := stage if new_screen != Screen.FAILED else stage - 1
-		best["stage"] = maxi(best["stage"], cleared)
-		best["score"] = maxi(best["score"], score)
-		save_best()
+	var cleared := stage if new_screen != Screen.FAILED else stage - 1
+	best["stage"] = maxi(best["stage"], cleared)
+	best["score"] = maxi(best["score"], score)
+	save_best()
 	match new_screen:
 		Screen.FAILED:
 			Sound.stop_music()
@@ -671,18 +634,16 @@ func _on_board_row_pushed(by_player: bool) -> void:
 
 func _on_board_topped_out(slot: int = 0) -> void:
 	if screen == Screen.PLAY:
-		var whose := "The %s's stack" % _who(slot) if dual else "The stack"
-		_end_stage(Screen.FAILED, _failed_text("%s topped out" % whose))
+		_end_stage(Screen.FAILED, _failed_text("The %s's stack topped out" % _who(slot)))
 
 
 func _on_hero_defeated() -> void:
 	if screen != Screen.PLAY:
 		return
 	var who := "The hero"
-	if dual:
-		for i in heroes.size():
-			if heroes[i].hp <= 0:
-				who = "The %s" % _who(i)
+	for i in heroes.size():
+		if heroes[i].hp <= 0:
+			who = "The %s" % _who(i)
 	_end_stage(Screen.FAILED, _failed_text("%s fell" % who))
 
 
@@ -693,7 +654,7 @@ func _failed_text(reason: String) -> String:
 ## Banner = headline + what to press, named for the device in use. On touch
 ## the banner itself is the button, and the Menu button is on screen.
 func _refresh_banner() -> void:
-	var points := heroes.any(func(h: Hero) -> bool: return Skills.has_choice(h, dual))
+	var points := heroes.any(func(h: Hero) -> bool: return Skills.has_choice(h, true))
 	_banner.text = _banner_head + "\n\n" + "\n".join(HudView.banner_lines(screen, points))
 
 
@@ -701,7 +662,6 @@ func _refresh_banner() -> void:
 ## Called when bindings or the input device change.
 func _refresh_prompts() -> void:
 	dual_help = HudView.dual_help_text()
-	_help_label.text = HudView.controls_text() + "\n" + HELP_TEXT
 	main_menu.set_hint(HudView.choose_text(), menu_items().size())
 	if _banner.visible:
 		_refresh_banner()
@@ -717,18 +677,14 @@ func _on_stage_cleared() -> void:
 	if screen != Screen.PLAY:
 		return
 	var before := profile.copy()
-	var won := stage >= Campaign.stage_count(dual)
+	var won := stage >= Campaign.stage_count()
 	var text := "STAGE %d CLEAR!\nScore %d  ·  %s" % [stage, score, _levels_text(heroes)]
 	if won:
-		if dual:
-			profile.dual_wins += 1
-		else:
-			profile.record_normal_win(hero.role)
 		text = "VICTORY!\nScore %d  ·  %s" % [score, _levels_text(heroes)]
-	elif dual and stage == Campaign.midboss_stage(true):
-		profile.dual_midboss = true  # Unlocks the Rogue (D-025).
+	elif stage == Campaign.midboss_stage():
 		text = "MID-BOSS DEFEATED!\n" + text
-	if won or profile.to_dict() != before.to_dict():
+	profile.record_clear(stage)  # Opens classes by the stage (Profile.UNLOCK_STAGE).
+	if profile.to_dict() != before.to_dict():
 		profile.save_to(profile_path)
 	var opened := profile.newly_unlocked(before)
 	if not opened.is_empty():
@@ -736,7 +692,7 @@ func _on_stage_cleared() -> void:
 	_end_stage(Screen.VICTORY if won else Screen.STAGE_CLEAR, text)
 
 
-## "LV 7", or in Dual Mode both heroes' levels, "LV 7 / 6", of heroes `of`.
+## The heroes' levels, "LV 7 / 6", of heroes `of`.
 func _levels_text(of: Array[Hero]) -> String:
 	var lvs: PackedStringArray = []
 	for h in of:
@@ -750,14 +706,14 @@ func _on_garbage_attack(width: int, slot: int) -> void:
 	var widths: Array[int] = [width]
 	boards[slot].receive_garbage(widths)
 	Sound.play(&"garbage_warn")
-	_show_message("Garbage for the %s!" % _who(slot) if dual else "Incoming garbage!")
+	_show_message("Garbage for the %s!" % _who(slot))
 
 
 ## A point is named only if it can be spent: once every skill is learned,
 ## spare points wait unused (Skills.has_choice).
 func _on_leveled_up(lv: int, points: int, slot: int = 0) -> void:
 	Sound.play(&"level_up")
-	if points > 0 and Skills.has_choice(heroes[slot], dual):
+	if points > 0 and Skills.has_choice(heroes[slot], true):
 		_show_message("LEVEL UP!  LV %d\nSkill point earned" % lv)
 	else:
 		_show_message("LEVEL UP!  LV %d" % lv)
@@ -823,8 +779,7 @@ func _on_broke() -> void:
 		_show_message("%s is staggered!" % who)
 
 
-## The pointer over a menu row selects it, so its tip shows (a locked row's
-## tip says how to unlock it).
+## The pointer over a menu row selects it, so its tip shows.
 func _on_menu_row_hovered(id: StringName) -> void:
 	var i := menu_items().find(id)
 	if screen != Screen.MENU or i < 0 or i == menu_index:
@@ -835,13 +790,12 @@ func _on_menu_row_hovered(id: StringName) -> void:
 
 
 func _on_class_chosen(roles: Array[StringName]) -> void:
-	start_run(roles[0], roles[1] if roles.size() > 1 else &"")
+	start_run(roles[0], roles[1])
 
 
 func _on_class_select_back() -> void:
-	var row := &"dual" if class_select.picks == 2 else &"new"
 	show_menu()
-	menu_index = menu_items().find(row)
+	menu_index = menu_items().find(&"new")
 	_update_menu()
 
 
@@ -892,9 +846,9 @@ func _update_hud() -> void:
 	var last := ""
 	if foe == battle.foe_count():
 		last = "  (elite)"
-		if stage == Campaign.midboss_stage(dual):
+		if stage == Campaign.midboss_stage():
 			last = "  (mid-boss)"
-		elif Campaign.is_boss_stage(stage, dual):
+		elif Campaign.is_boss_stage(stage):
 			last = "  (boss)"
 	_foe_label.text = "Foe %d / %d%s" % [foe, battle.foe_count(), last]
 	_score_label.text = "Score  %d" % score
@@ -903,9 +857,8 @@ func _update_hud() -> void:
 func _update_menu() -> void:
 	var items := menu_items()
 	var selected: StringName = items[clampi(menu_index, 0, items.size() - 1)]
-	var unlocked := profile.dual_unlocked()
-	var texts := MainMenu.row_texts(items, load_run, unlocked, selected, confirm_new)
-	main_menu.refresh(items, menu_index, texts, MainMenu.tip(selected, unlocked))
+	var texts := MainMenu.row_texts(items, load_run(), confirm_new and selected == &"new")
+	main_menu.refresh(items, menu_index, texts, MainMenu.TIPS[selected])
 
 
 # --- Saves -----------------------------------------------------------------
@@ -924,26 +877,14 @@ func save_best() -> void:
 ## first if `tree` (a save at a stage clear).
 func save_run(at_stage: int = -1, tree: bool = false) -> void:
 	var at := stage if at_stage < 0 else at_stage
-	Saves.save_run(_run_file(_mode()), _mode(), at, score, heroes, tree)
+	Saves.save_run(run_path, at, score, heroes, tree)
 
 
-## The saved run of `mode` as {stage, score, heroes}, or {} (Saves.load_run).
-func load_run(mode: String = Saves.NORMAL) -> Dictionary:
-	return Saves.load_run(_run_file(mode), mode)
+## The saved run as {stage, score, heroes}, or {} (Saves.load_run).
+func load_run() -> Dictionary:
+	return Saves.load_run(run_path)
 
 
-## Deletes the current mode's saved run.
+## Deletes the saved run.
 func clear_run() -> void:
-	Saves.clear_run(_run_file(_mode()))
-
-
-func _mode() -> String:
-	return Saves.DUAL if dual else Saves.NORMAL
-
-
-func _mode_of(hero_count: int) -> String:
-	return Saves.DUAL if hero_count == 2 else Saves.NORMAL
-
-
-func _run_file(mode: String) -> String:
-	return dual_run_path if mode == Saves.DUAL else run_path
+	Saves.clear_run(run_path)

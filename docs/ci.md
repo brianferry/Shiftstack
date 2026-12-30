@@ -61,9 +61,8 @@ the default in `tools/install_godot.sh`), then update the project the usual way.
 - **Wall-clock timing** is noise on shared runners, so the frame-time guard in
   `tests/slow/test_perf_slow.gd` is skipped (pending) when `CI` is set. Run
   `tools/test.sh --slow` locally after performance-sensitive changes.
-- **The balance sim** is deterministic (fixed seeds), so it gives the same
-  table on every run. With `SHIFTSTACK_SEEDS` set it prints the ratios but
-  doesn't check them, because the baselines are for the default seeds.
+- **The balance sim** (`tests/slow/test_dual_slow.gd`) is deterministic
+  (fixed seeds), so it gives the same table on every run.
 
 ## Running it locally
 

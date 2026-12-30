@@ -97,11 +97,10 @@ func test_special_resonance_fills_the_break_gauge_and_star_raises_exp() -> void:
 # --- Combos ------------------------------------------------------------------------
 
 
-func test_every_pair_of_dual_classes_has_one_combo() -> void:
-	var dual: Array[StringName] = [Classes.KNIGHT, Classes.HEALER, Classes.MAGE, Classes.ROGUE]
+func test_every_pair_of_classes_has_one_combo() -> void:
 	var names := {}
-	for a in dual:
-		for b in dual:
+	for a in Classes.ROSTER:
+		for b in Classes.ROSTER:
 			var c := Synergy.combo(a, b)
 			if a == b:
 				assert_true(c.is_empty())
@@ -109,7 +108,7 @@ func test_every_pair_of_dual_classes_has_one_combo() -> void:
 			assert_false(c.is_empty(), "%s + %s" % [a, b])
 			assert_eq(c, Synergy.combo(b, a), "either order")
 			names[c["name"]] = true
-	assert_eq(names.size(), 6)
+	assert_eq(names.size(), 10, "five classes: ten pairs (D-026)")
 
 
 func test_holy_bulwark_shields_the_knight_and_softens_hits_on_both() -> void:
@@ -169,6 +168,42 @@ func test_crossfire_chills_and_poisons_the_foe() -> void:
 	assert_eq(e.buffs.stacks(&"toxin"), 1)
 	var poison := with_key(out, "poison")
 	assert_eq(poison[0]["slot"], 0, "the Rogue's poison")
+
+
+func test_iron_wall_plates_both_heroes() -> void:
+	var p := pair(Classes.KNIGHT, Classes.MECHA)
+	var out := Synergy.resonate(p, KIND.DEFENSE, foe(), 0)
+	assert_eq(shouts(out), ["IRON WALL!"])
+	for m in p:
+		assert_eq(m.buffs.stacks(&"plating"), 1, m.hero.role)
+	p[0].buffs.remove(&"ward")  # GUARD's ward, apart from the plate.
+	assert_eq(Kit.absorb(p[0], 100), roundi(100 * (1.0 - Skills.PLATING_PER_STACK)), "hits cut")
+	p[1].buffs.add(&"plating", 3, 5.0, 1)  # The Mecha's own plates: two now.
+	Synergy.resonate(p, KIND.DEFENSE, foe(), 0)
+	assert_eq(p[1].buffs.stacks(&"plating"), 2, "a plate for one with none; more never stacks")
+
+
+func test_repair_cycle_fills_a_quarter_of_the_charge() -> void:
+	var p := pair(Classes.MECHA, Classes.HEALER)
+	var out := Synergy.resonate(p, KIND.HEART, foe(), 0)
+	assert_eq(shouts(out), ["REPAIR CYCLE!"])
+	var gain := with_key(out, "charge")[0]
+	assert_eq([gain["slot"], gain["charge"]], [0, roundi(p[0].charge_cap() * Synergy.REPAIR_SHARE)])
+	assert_eq(shouts(Synergy.resonate(p, KIND.HEART, null, 0)), [], "no foe, no charge")
+
+
+func test_arc_charge_arms_the_next_shot() -> void:
+	var p := pair(Classes.MAGE, Classes.MECHA)
+	assert_eq(shouts(Synergy.resonate(p, KIND.SPECIAL, foe(), 0)), ["ARC CHARGE!"])
+	assert_true(p[1].buffs.has(&"arc"), "on the Mecha")
+
+
+func test_shrapnel_poisons_the_foe_with_the_rogue_s_poison() -> void:
+	var p := pair(Classes.MECHA, Classes.ROGUE)
+	var out := Synergy.resonate(p, KIND.ATTACK, foe(), 0)
+	assert_eq(shouts(out), ["SHRAPNEL!"])
+	var poison := with_key(out, "poison")[0]
+	assert_eq([poison["slot"], poison["poison"]], [1, Synergy.SHRAPNEL_POISON])
 
 
 func test_the_new_buffs_have_words_for_the_panels() -> void:

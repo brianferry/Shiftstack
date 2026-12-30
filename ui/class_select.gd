@@ -4,7 +4,9 @@ extends Control
 ## class's look, role, stats and skill trees; locked ones show a dark
 ## silhouette, the word LOCKED and how to unlock it. Left/Right move, Swap
 ## picks, Back goes back (or un-picks the first of two). A tap on a card picks
-## it. Dual mode picks two (left board first). Every state is in words.
+## it. A run picks two (left board first). Every state is in words, and under
+## the detail line the focused class's tile key gives each of its five tiles
+## as its glyph and what it does (TileKey).
 
 signal chosen(roles: Array[StringName])
 signal back
@@ -22,6 +24,7 @@ const PORTRAIT_RECTS: Dictionary = {
 	"Title": Rect2(60, 40, 600, 48),
 	"Sub": Rect2(60, 90, 600, 28),
 	"Detail": Rect2(30, 880, 660, 160),
+	"TileKey": Rect2(30, 1046, 660, 96),
 	"Hint": Rect2(184, 1150, 516, 60),
 	"BackButton": Rect2(24, 1150, 140, 60),
 }
@@ -38,16 +41,24 @@ const OUTLINE_COLOR := Color(0.75, 0.75, 0.82)
 ## Swap and taps are ignored this long after opening, so the key that opened
 ## it can't also pick.
 const OPEN_LOCK: float = 0.3
+## The tile key under the detail line, in landscape (portrait: PORTRAIT_RECTS):
+## a glyph tile and its words in each cell, KEY_COLUMNS to a row.
+const KEY_RECT := Rect2(150, 588, 690, 56)
+const KEY_COLUMNS: int = 3
+const KEY_ROW: float = 30.0
+const KEY_TILE: float = 26.0
 
 ## The unlocks to show; set by open().
 var profile: Profile = Profile.new()
-## How many classes to pick: 1 for Normal, 2 for Dual.
-var picks: int = 1
+## How many classes to pick: a pair, left board first.
+var picks: int = 2
 var index: int = 0
 var picked: Array[StringName] = []
 
 var _cards: Array[Dictionary] = []
 var _lock: float = 0.0
+## Draws the tile key; a child, so it's drawn over the backdrop.
+var _key := Control.new()
 
 @onready var _title: Label = $Title
 @onready var _sub: Label = $Sub
@@ -57,6 +68,12 @@ var _lock: float = 0.0
 
 
 func _ready() -> void:
+	_key.name = "TileKey"
+	_key.position = KEY_RECT.position
+	_key.size = KEY_RECT.size
+	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key.draw.connect(_draw_key)
+	add_child(_key)
 	for i in Classes.ROSTER.size():
 		var card := _make_card(Classes.ROSTER[i])
 		(card["root"] as Control).gui_input.connect(_on_card_input.bind(i))
@@ -80,7 +97,7 @@ func set_portrait(on: bool) -> void:
 
 
 ## Shows the cards for `who`'s unlocks, picking `count` classes.
-func open(who: Profile, count: int = 1) -> void:
+func open(who: Profile, count: int = 2) -> void:
 	profile = who
 	picks = count
 	picked = []
@@ -96,10 +113,9 @@ func focused() -> StringName:
 	return Classes.ROSTER[index]
 
 
-## True if `role` can be picked now: unlocked, not picked already, and (in
-## Dual Mode) not a Normal-only class.
+## True if `role` can be picked now: unlocked and not picked already.
 func can_pick(role: StringName) -> bool:
-	return profile.playable(role) and role not in picked and not _normal_only(role)
+	return profile.playable(role) and role not in picked
 
 
 ## Picks the focused class if it can be picked. With all picks made, emits
@@ -173,16 +189,13 @@ func _on_back_pressed() -> void:
 		go_back()
 
 
-## "Ready", "LOCKED", "PICKED: left board" or "Normal Mode only", for one
-## card.
+## "Ready", "LOCKED" or "PICKED: left board", for one card.
 func state_text(role: StringName) -> String:
 	var at := picked.find(role)
 	if at >= 0:
 		return "PICKED: %s" % ("left board" if at == 0 else "right board")
 	if not profile.unlocked(role):
 		return "LOCKED"
-	if _normal_only(role):
-		return "Normal Mode only"
 	return "Ready"
 
 
@@ -201,12 +214,10 @@ func _place_cards(portrait: bool) -> void:
 		(_cards[i]["root"] as Control).position = at
 
 
-## In a Dual pick, the class's party role and, for the second pick, the
-## pair's combo (Synergy): "" otherwise.
+## The class's party role and, for the second pick, the pair's combo
+## (Synergy).
 func dual_text(role: StringName) -> String:
-	if picks < 2 or not Classes.DUAL_ROLE.has(role):
-		return ""
-	var out := " Dual role: %s." % Classes.DUAL_ROLE[role]
+	var out := " Party role: %s." % Classes.DUAL_ROLE[role]
 	if picked.size() == 1:
 		var c := Synergy.combo(picked[0], role)
 		if not c.is_empty():
@@ -216,20 +227,12 @@ func dual_text(role: StringName) -> String:
 	return out
 
 
-## A card's role and trees: its Dual role and trees in a Dual pick.
+## A card's party role and skill trees.
 func _card_mode_text(card: Dictionary, role: StringName) -> void:
-	var dual := picks > 1 and Classes.DUAL_ROLE.has(role)
-	var info := Classes.info(role)
 	var role_label: Label = card["role"]
 	var trees_label: Label = card["trees"]
-	role_label.text = Classes.DUAL_ROLE[role] if dual else info["role"]
-	var trees: Array = info["dual_trees"] if dual else info["trees"]
-	trees_label.text = "Skills: %s" % " · ".join(trees)
-
-
-## True if `role` plays Normal Mode only and this is a Dual Mode pick.
-func _normal_only(role: StringName) -> bool:
-	return picks > 1 and role in Classes.NORMAL_ONLY
+	role_label.text = Classes.DUAL_ROLE[role]
+	trees_label.text = "Skills: %s" % " · ".join(Classes.info(role)["dual_trees"])
 
 
 func _make_card(role: StringName) -> Dictionary:
@@ -337,8 +340,7 @@ func _refresh() -> void:
 		var state_label: Label = card["state"]
 		state_label.text = state
 		state_label.add_theme_color_override(
-			"font_color",
-			LOCKED_COLOR if not unlocked or _normal_only(card_role) else SELECTED_COLOR
+			"font_color", LOCKED_COLOR if not unlocked else SELECTED_COLOR
 		)
 		_card_mode_text(card, card_role)
 		for key: String in ["role", "stats", "trees"]:
@@ -361,24 +363,11 @@ func _refresh() -> void:
 				"left board" if picked.find(role) == 0 else "right board"
 			]
 		)
-	elif _normal_only(role):
-		_detail.text = (
-			"The %s plays Normal Mode only. Pick another class for Dual."
-			% [Classes.display_name(role)]
-		)
 	else:
 		_detail.text = "%s: %s" % [Classes.display_name(role), Classes.info(role)["text"]]
 		_detail.text += dual_text(role)
-	if picks > 1:
-		_title.text = "CHOOSE TWO HEROES"
-		_sub.text = (
-			"Dual Mode: the left board's hero"
-			if picked.is_empty()
-			else "Dual Mode: now the right board's hero"
-		)
-	else:
-		_title.text = "CHOOSE YOUR HERO"
-		_sub.text = "Normal Mode"
+	_title.text = "CHOOSE TWO HEROES"
+	_sub.text = "The left board's hero" if picked.is_empty() else "Now the right board's hero"
 	if Settings.last_device == Settings.Device.TOUCH:
 		_hint.text = "Tap a hero to choose them"
 	else:
@@ -391,3 +380,39 @@ func _refresh() -> void:
 			]
 		)
 	_back_button.text = "Back" if picked.is_empty() else "Undo pick"
+	_key.queue_redraw()
+
+
+## The words of the focused class's tile key, one per tile kind; empty for a
+## locked class.
+func key_words() -> PackedStringArray:
+	var out := PackedStringArray()
+	if profile.unlocked(focused()):
+		for k in StackBoard.COLOR_COUNT:
+			out.append(Classes.tile_word(focused(), k, true))
+	return out
+
+
+## Each tile of the focused class as its glyph on its color, then its words.
+func _draw_key() -> void:
+	var words := key_words()
+	var font := get_theme_default_font()
+	var cell := _key.size.x / KEY_COLUMNS
+	for k in words.size():
+		var at := Vector2((k % KEY_COLUMNS) * cell, floori(float(k) / KEY_COLUMNS) * KEY_ROW)
+		var c := at + Vector2(KEY_TILE / 2.0, KEY_TILE / 2.0)
+		var tile := Rect2(at, Vector2(KEY_TILE, KEY_TILE))
+		_key.draw_rect(tile, StackBoard.PALETTE[k])
+		var glyph: StringName = Classes.glyphs(focused())[k]
+		TileArt.draw_glyph(_key, glyph, c, 0.75, TileArt.glyph_color(k))
+		var text_at := at + Vector2(KEY_TILE + 8, KEY_TILE / 2.0 + 5)
+		var room := cell - KEY_TILE - 14
+		_key.draw_string(
+			font,
+			text_at,
+			words[k],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			room,
+			TEXT_FONT_SIZE - 1,
+			NORMAL_COLOR
+		)

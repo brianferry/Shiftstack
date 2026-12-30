@@ -1,6 +1,6 @@
 class_name Campaign
 extends RefCounted
-## Campaign data: the enemy kinds, the four areas and the stages, plus
+## Campaign data: the enemy kinds, the eight areas and the 12 stages, plus
 ## how enemies scale from stage to stage. Plain data and pure functions, so
 ## Battle and the tests read the same source.
 
@@ -353,7 +353,7 @@ const AREAS: Array[Dictionary] = [
 		"hill": Color("#5a2b22"),
 		"ground": Color("#5e3b2a")
 	},
-	# Dual Mode only (DUAL_STAGES): the road on past Ember Peak.
+	# Dual Mode's own areas (D-024), past Ember Peak.
 	{
 		"name": "Frostfell",
 		"music": &"stage_2",
@@ -384,10 +384,13 @@ const AREAS: Array[Dictionary] = [
 	},
 ]
 
-## Stages in order. area: index into AREAS. level: the board's starting rise
-## level. The last foe of an area's final stage is its boss. This is the short
-## (about 5 minute) campaign: one stage per area. Add more stages per area to
-## lengthen it; names number themselves ("Meadow II") once an area has several.
+## The stages in order (D-026: the only road). area: index into AREAS.
+## level: the board's starting rise level. The last foe of an area's last
+## stage is its boss; an area with two stages ends its first with an elite.
+## Four areas of one stage each, Ember Peak's with a plain boss, then four of
+## two (D-024). Halfway, Frostfell's boss is the mid-boss (D-025). Foes scale
+## by stage number (hp_scale and the rest). Names number themselves
+## ("Frostfell II") once an area has several stages.
 const STAGES: Array[Dictionary] = [
 	{
 		"area": 0,
@@ -414,25 +417,6 @@ const STAGES: Array[Dictionary] = [
 		"boss_tint": Color("#ffe08a"),
 		"weak": StackBoard.Kind.SPECIAL,
 	},
-	{
-		"area": 3,
-		"level": 4,
-		"foes": ["ember_imp", "cinder_bat", "fire_mage", "cyclops", "final"],
-		"boss": "Ember Warlock",
-		"boss_sprite": "boss_mage",
-		"weak": StackBoard.Kind.SPECIAL,
-	},
-]
-
-## Dual Mode's campaign: Normal's first three stages, Ember Peak with a
-## plain boss, then four areas of its own (D-024), each a stage that ends with
-## an elite and one that ends with the area's boss. Halfway, Frostfell's boss
-## is the mid-boss (D-025), whose defeat unlocks the Rogue. Foes keep scaling
-## by stage number (hp_scale and the rest), as in Normal.
-const DUAL_STAGES: Array[Dictionary] = [
-	STAGES[0],
-	STAGES[1],
-	STAGES[2],
 	{
 		"area": 3,
 		"level": 4,
@@ -499,8 +483,9 @@ const DUAL_STAGES: Array[Dictionary] = [
 	},
 ]
 
-## Dual Mode: two heroes on two boards at once.
-## Foes are scaled by hp and dmg, with `every` times the seconds between attacks; both
+## The party: two heroes on two boards at once (the name is from when a
+## one-hero mode was the default; D-026). Foes are scaled by hp and dmg,
+## with `every` times the seconds between attacks; both
 ## stacks rise rise_mult times slower (seconds per row), since the player
 ## works one board at a time while the other keeps rising. Two heroes deal
 ## about twice the damage, so foes need the extra HP; tuned by
@@ -513,57 +498,54 @@ const DUAL: Dictionary = {
 }
 
 
-## The stages of a mode: Normal's, or Dual Mode's longer road.
-static func stages(dual: bool = false) -> Array[Dictionary]:
-	return DUAL_STAGES if dual else STAGES
+## The road's stages (a copy-free reference to STAGES).
+static func stages() -> Array[Dictionary]:
+	return STAGES
 
 
-static func stage_count(dual: bool = false) -> int:
-	return stages(dual).size()
+static func stage_count() -> int:
+	return STAGES.size()
 
 
-## Everything about stage n (1-based) of a mode: the stage entry merged with
-## its area, plus "name" (e.g. "Meadow II") and "area_name".
-static func stage_info(n: int, dual: bool = false) -> Dictionary:
-	var list := stages(dual)
-	var at := clampi(n, 1, list.size())
-	var s: Dictionary = list[at - 1]
+## Everything about stage n (1-based): the stage entry merged with its area,
+## plus "name" (e.g. "Frostfell II") and "area_name".
+static func stage_info(n: int) -> Dictionary:
+	var at := clampi(n, 1, STAGES.size())
+	var s: Dictionary = STAGES[at - 1]
 	var area: Dictionary = AREAS[s["area"]]
 	var info := area.duplicate()
 	info.merge(s, true)
 	info["area_name"] = area["name"]
 	info["name"] = area["name"]
-	if stages_in_area(s["area"], dual) > 1:
-		var place := stage_in_area(at, dual) - 1
+	if stages_in_area(s["area"]) > 1:
+		var place := stage_in_area(at) - 1
 		info["name"] = "%s %s" % [area["name"], ["I", "II", "III", "IV", "V"][place]]
 	return info
 
 
-static func stages_in_area(area: int, dual: bool = false) -> int:
-	return stages(dual).filter(func(st: Dictionary) -> bool: return st["area"] == area).size()
+static func stages_in_area(area: int) -> int:
+	return STAGES.filter(func(st: Dictionary) -> bool: return st["area"] == area).size()
 
 
 ## The stage's place within its area, from 1.
-static func stage_in_area(n: int, dual: bool = false) -> int:
-	var list := stages(dual)
-	var area: int = list[n - 1]["area"]
+static func stage_in_area(n: int) -> int:
+	var area: int = STAGES[n - 1]["area"]
 	var k := 0
 	for i in n:
-		if list[i]["area"] == area:
+		if STAGES[i]["area"] == area:
 			k += 1
 	return k
 
 
-static func is_boss_stage(n: int, dual: bool = false) -> bool:
-	var foes: Array = stages(dual)[n - 1]["foes"]
+static func is_boss_stage(n: int) -> bool:
+	var foes: Array = STAGES[n - 1]["foes"]
 	return foes[-1] in BOSS_KINDS
 
 
-## The stage that ends with the mid-boss in a mode, or 0 if it has none.
-static func midboss_stage(dual: bool = false) -> int:
-	var list := stages(dual)
-	for i in list.size():
-		if list[i]["foes"][-1] == "midboss":
+## The stage that ends with the mid-boss (D-025), or 0 if none does.
+static func midboss_stage() -> int:
+	for i in STAGES.size():
+		if STAGES[i]["foes"][-1] == "midboss":
 			return i + 1
 	return 0
 

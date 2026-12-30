@@ -28,6 +28,8 @@ const BUFF_WORDS: Dictionary = {
 	&"holy": "HOLY BULWARK",
 	&"opening": "OPENING ×%d",
 	&"clarity": "CLARITY",
+	&"overdrive": "OVERDRIVE ×%d",
+	&"arc": "ARC CHARGE",
 }
 
 var hero: Hero
@@ -70,6 +72,11 @@ func charge_cap() -> int:
 	return roundi(hero.atk * Classes.CHARGE_CAP)
 
 
+## The least Charge a chain fires: Classes.CANNON_MIN_SHARE of a full one.
+func charge_to_fire() -> int:
+	return ceili(charge_cap() * Classes.CANNON_MIN_SHARE)
+
+
 ## The Charge one attack orb stores at chain step `chain`.
 func charge_per_orb(chain: int) -> int:
 	return roundi(hero.atk * chain * Classes.CHARGE_GAIN)
@@ -90,11 +97,12 @@ func idle_charge(secs: float) -> void:
 	add_charge(whole)
 
 
-## Seconds between this member's own attacks (its class's, sped up by Haste
-## and Rage), or 0 if it makes none.
+## Seconds between this member's own attacks (its class's, sped up by Haste,
+## Rage and a Mecha partner's Overdrive), or 0 if it makes none.
 func swing_time() -> float:
 	var base: float = Classes.info(hero.role)["swing"]
 	var haste := 1.0 + Skills.HASTE_PER_STACK * buffs.stacks(&"haste")
+	haste *= 1.0 + Skills.OVERDRIVE_PER_STACK * buffs.stacks(&"overdrive")
 	return base / (haste * (1.0 + Skills.RAGE_PER_STACK * buffs.stacks(&"rage")))
 
 

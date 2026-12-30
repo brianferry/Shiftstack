@@ -1,229 +1,60 @@
 {
  "scene": "res://game/main.tscn",
  "steps": [
-  {
-   "frame": 5,
-   "press": "swap"
-  },
-  {
-   "frame": 6,
-   "release": "swap"
-  },
-  {
-   "frame": 27,
-   "press": "swap"
-  },
-  {
-   "frame": 28,
-   "release": "swap"
-  },
-  {
-   "frame": 35,
-   "prop": "screen",
-   "expect": 1
-  },
-  {
-   "frame": 45,
-   "prop": "hero:skill_points",
-   "set": 1
-  },
-  {
-   "frame": 55,
-   "node": "Battle",
-   "prop": "foe_index",
-   "set": 4
-  },
-  {
-   "frame": 55,
-   "node": "Battle",
-   "prop": "enemy:hp",
-   "set": 1
-  },
-  {
-   "frame": 145,
-   "screenshot": "stage_1.png"
-  },
-  {
-   "frame": 475,
-   "prop": "screen",
-   "expect": 2
-  },
-  {
-   "frame": 476,
-   "screenshot": "clear_with_point.png"
-  },
-  {
-   "frame": 535,
-   "press": "swap"
-  },
-  {
-   "frame": 536,
-   "release": "swap"
-  },
-  {
-   "frame": 545,
-   "prop": "screen",
-   "expect": 6
-  },
-  {
-   "frame": 547,
-   "screenshot": "skill_tree.png"
-  },
-  {
-   "frame": 555,
-   "press": "cursor_right"
-  },
-  {
-   "frame": 556,
-   "release": "cursor_right"
-  },
-  {
-   "frame": 565,
-   "press": "cursor_right"
-  },
-  {
-   "frame": 566,
-   "release": "cursor_right"
-  },
-  {
-   "frame": 575,
-   "press": "swap"
-  },
-  {
-   "frame": 576,
-   "release": "swap"
-  },
-  {
-   "frame": 581,
-   "screenshot": "skill_learned.png"
-  },
-  {
-   "frame": 587,
-   "press": "cursor_up"
-  },
-  {
-   "frame": 588,
-   "release": "cursor_up"
-  },
-  {
-   "frame": 591,
-   "screenshot": "skill_continue.png"
-  },
-  {
-   "frame": 595,
-   "press": "swap"
-  },
-  {
-   "frame": 596,
-   "release": "swap"
-  },
-  {
-   "frame": 610,
-   "prop": "stage",
-   "expect": 2
-  },
-  {
-   "frame": 615,
-   "node": "Battle",
-   "prop": "foe_index",
-   "set": 4
-  },
-  {
-   "frame": 615,
-   "node": "Battle",
-   "prop": "enemy:hp",
-   "set": 1
-  },
-  {
-   "frame": 705,
-   "screenshot": "stage_2.png"
-  },
-  {
-   "frame": 1035,
-   "prop": "screen",
-   "expect": 2
-  },
-  {
-   "frame": 1037,
-   "prop": "hero:skill_points",
-   "set": 0
-  },
-  {
-   "frame": 1095,
-   "press": "swap"
-  },
-  {
-   "frame": 1096,
-   "release": "swap"
-  },
-  {
-   "frame": 1110,
-   "prop": "stage",
-   "expect": 3
-  },
-  {
-   "frame": 1115,
-   "node": "Battle",
-   "prop": "foe_index",
-   "set": 4
-  },
-  {
-   "frame": 1115,
-   "node": "Battle",
-   "prop": "enemy:hp",
-   "set": 1
-  },
-  {
-   "frame": 1205,
-   "screenshot": "stage_3.png"
-  },
-  {
-   "frame": 1535,
-   "prop": "screen",
-   "expect": 2
-  },
-  {
-   "frame": 1537,
-   "prop": "hero:skill_points",
-   "set": 0
-  },
-  {
-   "frame": 1595,
-   "press": "swap"
-  },
-  {
-   "frame": 1596,
-   "release": "swap"
-  },
-  {
-   "frame": 1610,
-   "prop": "stage",
-   "expect": 4
-  },
-  {
-   "frame": 1615,
-   "node": "Battle",
-   "prop": "foe_index",
-   "set": 4
-  },
-  {
-   "frame": 1615,
-   "node": "Battle",
-   "prop": "enemy:hp",
-   "set": 1
-  },
-  {
-   "frame": 1705,
-   "screenshot": "stage_4.png"
-  },
-  {
-   "frame": 2035,
-   "prop": "screen",
-   "expect": 4
-  },
-  {
-   "frame": 2036,
-   "screenshot": "victory.png"
-  }
+  {"frame": 5, "press": "swap"},
+  {"frame": 6, "release": "swap"},
+  {"frame": 27, "press": "swap"},
+  {"frame": 28, "release": "swap"},
+  {"frame": 30, "press": "cursor_right"},
+  {"frame": 31, "release": "cursor_right"},
+  {"frame": 32, "press": "cursor_right"},
+  {"frame": 33, "release": "cursor_right"},
+  {"frame": 34, "press": "swap"},
+  {"frame": 35, "release": "swap"},
+  {"frame": 41, "prop": "screen", "expect": 1},
+  {"frame": 51, "prop": "hero:skill_points", "set": 1},
+  {"frame": 61, "node": "Battle", "prop": "foe_index", "set": 4},
+  {"frame": 61, "node": "Battle", "prop": "enemy:hp", "set": 1},
+  {"frame": 151, "screenshot": "stage_1.png"},
+  {"frame": 481, "prop": "screen", "expect": 2},
+  {"frame": 482, "screenshot": "clear_with_point.png"},
+  {"frame": 541, "press": "swap"},
+  {"frame": 542, "release": "swap"},
+  {"frame": 551, "prop": "screen", "expect": 6},
+  {"frame": 553, "screenshot": "skill_tree.png"},
+  {"frame": 561, "press": "cursor_right"},
+  {"frame": 562, "release": "cursor_right"},
+  {"frame": 571, "press": "cursor_right"},
+  {"frame": 572, "release": "cursor_right"},
+  {"frame": 581, "press": "swap"},
+  {"frame": 582, "release": "swap"},
+  {"frame": 587, "screenshot": "skill_learned.png"},
+  {"frame": 593, "press": "cursor_up"},
+  {"frame": 594, "release": "cursor_up"},
+  {"frame": 597, "screenshot": "skill_continue.png"},
+  {"frame": 601, "press": "swap"},
+  {"frame": 602, "release": "swap"},
+  {"frame": 616, "prop": "stage", "expect": 2},
+  {"frame": 621, "node": "Battle", "prop": "foe_index", "set": 4},
+  {"frame": 621, "node": "Battle", "prop": "enemy:hp", "set": 1},
+  {"frame": 711, "screenshot": "stage_2.png"},
+  {"frame": 1041, "prop": "screen", "expect": 2},
+  {"frame": 1043, "prop": "hero:skill_points", "set": 0},
+  {"frame": 1101, "press": "swap"},
+  {"frame": 1102, "release": "swap"},
+  {"frame": 1116, "prop": "stage", "expect": 3},
+  {"frame": 1121, "node": "Battle", "prop": "foe_index", "set": 4},
+  {"frame": 1121, "node": "Battle", "prop": "enemy:hp", "set": 1},
+  {"frame": 1211, "screenshot": "stage_3.png"},
+  {"frame": 1541, "prop": "screen", "expect": 2},
+  {"frame": 1543, "prop": "hero:skill_points", "set": 0},
+  {"frame": 1601, "press": "swap"},
+  {"frame": 1602, "release": "swap"},
+  {"frame": 1616, "prop": "stage", "expect": 4},
+  {"frame": 1621, "node": "Battle", "prop": "foe_index", "set": 4},
+  {"frame": 1621, "node": "Battle", "prop": "enemy:hp", "set": 1},
+  {"frame": 1711, "screenshot": "stage_4.png"},
+  {"frame": 2041, "prop": "screen", "expect": 2},
+  {"frame": 2042, "screenshot": "stage_4_unlock.png"}
  ]
 }

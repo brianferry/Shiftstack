@@ -79,19 +79,13 @@ func test_each_class_has_two_branches_of_two_tiers() -> void:
 			for t in range(1, Skills.TIERS + 1):
 				assert_ne(Skills.at(role, b, t), &"", "%s branch %d tier %d" % [role, b, t])
 	assert_eq(Skills.TIERS, 2, "two deep")
-	var dual_classes := Classes.PLAYABLE.filter(
-		func(r: StringName) -> bool: return r not in Classes.NORMAL_ONLY
-	)
-	var dual := dual_classes.size() * 2 * Skills.DUAL_TIERS  # Two Dual trees each.
+	var dual := Classes.PLAYABLE.size() * 2 * Skills.DUAL_TIERS  # Two Dual trees each.
 	assert_eq(Skills.SKILLS.size(), Classes.PLAYABLE.size() * 2 * Skills.TIERS + dual)
 
 
 func test_dual_mode_offers_each_class_its_two_dual_trees_instead() -> void:
 	for role in Classes.PLAYABLE:
-		if role in Classes.NORMAL_ONLY:
-			assert_eq(Skills.branches(role, true), [0, 1] as Array[int], role)
-			assert_false(Skills.has_dual(role))
-			continue
+		assert_true(Skills.has_dual(role), role)
 		assert_true(Classes.DUAL_ROLE.has(role), "%s has a party role" % role)
 		assert_eq(Skills.branches(role, true), Skills.DUAL_TREES, role)
 		assert_eq(Skills.branches(role, false), [0, 1] as Array[int], "Normal keeps its own")
@@ -141,14 +135,13 @@ func test_a_save_with_a_skill_the_audit_removed_gets_its_point_back() -> void:
 
 func test_each_class_has_two_dual_trees_of_three_tiers() -> void:
 	assert_eq(Skills.DUAL_TIERS, 3, "three deep (D-025)")
-	for role: StringName in [Classes.KNIGHT, Classes.HEALER, Classes.MAGE, Classes.ROGUE]:
+	for role: StringName in Classes.ROSTER:
 		assert_eq(Skills.tiers(role, true), Skills.DUAL_TIERS, role)
 		assert_eq(Skills.tiers(role, false), Skills.TIERS, "%s's Normal trees" % role)
 		for b in Skills.DUAL_TREES:
 			for t in range(1, Skills.DUAL_TIERS + 1):
 				assert_ne(Skills.at(role, b, t), &"", "%s tree %d tier %d" % [role, b, t])
 			assert_eq(Skills.at(role, b, Skills.DUAL_TIERS + 1), &"", "no deeper")
-	assert_eq(Skills.tiers(Classes.MECHA, true), Skills.TIERS, "Normal only: its own trees")
 	var lv := Hero.LEVELS_PER_POINT * Skills.DUAL_TIERS * Skills.DUAL_TREES.size()
 	assert_lt(lv, 34, "all six learned before a run's end (heroes reach LV 34 or more)")
 

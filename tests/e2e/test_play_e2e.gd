@@ -21,7 +21,6 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
-	game.dual_run_path = "user://test_run_dual_e2e.save"
 	game.profile_path = "user://test_profile_e2e.save"
 	add_child_autofree(game)
 	Engine.time_scale = TIME_SCALE
@@ -36,7 +35,7 @@ func after_each() -> void:
 	game.board.reset(1)
 	Settings.reset_to_defaults()
 	Settings.save_path = _real_settings_path
-	for p in [TEST_SAVE, TEST_RUN, TEST_SETTINGS, game.dual_run_path]:
+	for p in [TEST_SAVE, TEST_RUN, TEST_SETTINGS]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
@@ -78,9 +77,12 @@ func _send_action(action: StringName, pressed: bool) -> void:
 ## On class select (where Normal Mode leads): waits out its open lock, then
 ## picks the focused class (the Knight) with Swap.
 func pick_hero() -> void:
-	assert_eq(game.screen, game.Screen.CLASS_SELECT, "Normal Mode opens class select")
+	assert_eq(game.screen, game.Screen.CLASS_SELECT, "New Run opens pair select")
 	await wait_until(func() -> bool: return game.class_select._lock <= 0.0, 2.0)
-	await tap(&"swap")
+	await tap(&"swap")  # The Knight, on the left board,
+	await tap(&"cursor_right")  # past the locked Mage,
+	await tap(&"cursor_right")
+	await tap(&"swap")  # and the Healer on the right.
 
 
 func _release_all() -> void:
@@ -98,6 +100,7 @@ func test_start_match_and_feed_the_hero() -> void:
 	await tap(&"swap")
 	await pick_hero()
 	assert_eq(game.screen, game.Screen.PLAY, "Space on Start begins the run")
+	game.boards[1].active = false  # The partner's board waits, so only this match scores.
 	# A known position: swapping (2,11) with (3,11) lines up three swords.
 	BoardBuilder.setup(game.board, ["001023"])
 	game.board.cursor = Vector2i(2, 8)
@@ -179,7 +182,10 @@ func test_remap_swap_then_use_the_new_key() -> void:
 	assert_eq(game.screen, game.Screen.CLASS_SELECT, "F now selects")
 	await wait_until(func() -> bool: return game.class_select._lock <= 0.0, 2.0)
 	await tap_key(KEY_F)
-	assert_eq(game.screen, game.Screen.PLAY, "and picks the hero")
+	await tap(&"cursor_right")  # Past the locked Mage to the Healer.
+	await tap(&"cursor_right")
+	await tap_key(KEY_F)
+	assert_eq(game.screen, game.Screen.PLAY, "and picks the heroes")
 
 
 func test_options_rebind_moves_a_taken_key() -> void:
@@ -215,12 +221,12 @@ func test_skill_point_after_a_stage_learned_with_keys() -> void:
 	await tap(&"swap")
 	assert_eq(game.screen, game.Screen.SKILLS)
 	var tree: SkillTree = game.skill_tree
-	assert_eq(tree.selected(), &"rage", "opens on the first skill that can be learned")
+	assert_eq(tree.selected(), &"taunt", "opens on the first skill that can be learned")
 	await tap(&"cursor_right")
-	assert_eq(tree.selected(), &"fortify")
+	assert_eq(tree.selected(), &"shield_wall")
 	await wait_until(func() -> bool: return tree._lock <= 0.0, 2.0)
 	await tap(&"swap")
-	assert_true(game.hero.has_skill(&"fortify"))
+	assert_true(game.hero.has_skill(&"shield_wall"))
 	assert_eq(game.hero.skill_points, 0)
 	await tap(&"cursor_up")
 	assert_eq(tree.selected(), &"", "up from the top row wraps to Continue")
@@ -245,10 +251,14 @@ func test_controller_alone_starts_and_moves_with_stick_repeat() -> void:
 	await _pad_event(a)
 	assert_eq(game.screen, game.Screen.CLASS_SELECT, "A opens class select")
 	await wait_until(func() -> bool: return game.class_select._lock <= 0.0, 2.0)
-	for pressed in [true, false]:
-		a = a.duplicate()
-		a.pressed = pressed
-		await _pad_event(a)
+	var right := InputEventJoypadButton.new()
+	right.button_index = JOY_BUTTON_DPAD_RIGHT
+	# A: the Knight; right twice, past the locked Mage; A: the Healer.
+	for button: InputEventJoypadButton in [a, right, right, a]:
+		for pressed in [true, false]:
+			var ev := button.duplicate() as InputEventJoypadButton
+			ev.pressed = pressed
+			await _pad_event(ev)
 	await wait_until(func() -> bool: return game.screen == game.Screen.PLAY, 2.0)
 	assert_eq(Settings.last_device, Settings.Device.PAD)
 	var board: StackBoard = game.board
@@ -275,18 +285,3 @@ func test_menu_fits_above_the_battle_strip_with_continue_shown() -> void:
 	var credits: Control = game.get_node("HUD/Menu/Credits")
 	assert_true(game.get_node("HUD/Menu/Continue").visible)
 	assert_lt(credits.get_global_rect().end.y, game.battle.position.y, "credits clear the strip")
-
-
-# Review F1: with both a Normal and a Dual save, the fifth row pushed the hint
-# and credits onto the strip's sky, under 4.5:1 contrast.
-func test_menu_fits_above_the_battle_strip_with_both_saves() -> void:
-	game.start_run(Classes.KNIGHT, Classes.MAGE)
-	game.show_menu()
-	game.start_run()
-	game.show_menu()
-	await wait_process_frames(2)
-	assert_eq(game.menu_items().size(), 5, "both Continue rows")
-	var credits: Control = game.get_node("HUD/Menu/Credits")
-	assert_lt(credits.get_global_rect().end.y, game.battle.position.y, "credits clear the strip")
-	var hint: Label = game.get_node("HUD/Menu/MenuHint")
-	assert_string_contains(hint.text, "select", "the controls line stays")

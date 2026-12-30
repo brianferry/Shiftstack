@@ -25,6 +25,11 @@ const OPENING_CRITS: int = 3
 const CLARITY_MULT: float = 1.5  ## The Mage's spells.
 const SECOND_WIND_EVADE: int = 100
 const CROSSFIRE_POISON: float = 1.0
+## The Mecha's combos (D-026).
+const IRON_WALL_TIME: float = 5.0  ## A plate each (Skills.PLATING_PER_STACK off hits).
+const REPAIR_SHARE: float = 0.25  ## Of the Mecha's Charge cap.
+const ARC_MULT: float = 2.0  ## The next cannon shot.
+const SHRAPNEL_POISON: float = 2.0  ## Seconds of the Rogue's poison.
 
 const KIND := StackBoard.Kind
 ## Each resonance's name, by tile kind.
@@ -70,6 +75,32 @@ const COMBOS: Dictionary = {
 		"name": "Second Wind",
 		"kinds": [KIND.HEART],
 		"text": "Hearts together: the Rogue dodges the next hit for sure",
+	},
+	"knight+mecha":
+	{
+		"name": "Iron Wall",
+		"kinds": [KIND.DEFENSE],
+		"text": "Shields or plates together: both get a plate, hits 15% weaker for 5 s",
+	},
+	"healer+mecha":
+	{
+		"name": "Repair Cycle",
+		"kinds": [KIND.HEART],
+		"needs": "foe",
+		"text": "Hearts together: the Mecha's Charge fills by a quarter",
+	},
+	"mage+mecha":
+	{
+		"name": "Arc Charge",
+		"kinds": [KIND.SPECIAL],
+		"text": "Freeze and charge together: the Mecha's next cannon shot is doubled",
+	},
+	"mecha+rogue":
+	{
+		"name": "Shrapnel",
+		"kinds": [KIND.ATTACK],
+		"needs": "foe",
+		"text": "Attacks together: the foe is poisoned for 2 s",
 	},
 	"mage+rogue":
 	{
@@ -196,6 +227,7 @@ static func _combo_effects(
 	var out: Array[Dictionary] = []
 	var rogue := _slot_of(party, Classes.ROGUE)
 	var mage := _slot_of(party, Classes.MAGE)
+	var mecha := _slot_of(party, Classes.MECHA)
 	match name:
 		"Holy Bulwark":
 			ward(party[_slot_of(party, Classes.KNIGHT)], HOLY_WARD, Kit.SHIELD_CAP)
@@ -213,6 +245,16 @@ static func _combo_effects(
 			foe.buffs.add(&"chill", Skills.MAX_STACKS, Skills.BUFF_TIME)
 			foe.buffs.add(&"toxin", Skills.MAX_STACKS, Kit.POISON_TIME)
 			out.append({"slot": rogue, "poison": CROSSFIRE_POISON})
+		"Iron Wall":
+			for m in party:
+				m.buffs.add(&"plating", maxi(1, m.buffs.stacks(&"plating")), IRON_WALL_TIME)
+		"Repair Cycle":
+			var gain := roundi(party[mecha].charge_cap() * REPAIR_SHARE)
+			out.append({"slot": mecha, "charge": gain})
+		"Arc Charge":
+			party[mecha].buffs.add(&"arc", 1, BUFF_TIME * 2)
+		"Shrapnel":
+			out.append({"slot": rogue, "poison": SHRAPNEL_POISON})
 	return out
 
 

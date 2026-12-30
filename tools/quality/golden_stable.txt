@@ -5,6 +5,5 @@
 # only requires the scenario's own checks to pass; tests/golden's state hash
 # is the bit-exact proof for gameplay. Recheck before adding a name here.
 buffs
-menu_locked
 menu_options
 reduce_flashing

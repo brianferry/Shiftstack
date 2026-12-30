@@ -1,8 +1,7 @@
 {
  "scene": "res://game/main.tscn",
  "steps": [
-  {"frame": 2, "prop": "profile:normal_wins", "set": 1},
-  {"frame": 2, "prop": "profile:dual_played", "set": true},
+  {"frame": 2, "prop": "profile:best_stage", "set": 4},
   {"frame": 5, "press": "swap"},
   {"frame": 6, "release": "swap"},
   {"frame": 9, "prop": "screen", "expect": 8},
@@ -23,8 +22,12 @@
   {"frame": 53, "release": "cursor_left"},
   {"frame": 54, "press": "swap"},
   {"frame": 55, "release": "swap"},
-  {"frame": 58, "prop": "screen", "expect": 1},
-  {"frame": 58, "prop": "hero:role", "expect": "mage"},
-  {"frame": 200, "screenshot": "mage_play.png"}
+  {"frame": 57, "press": "cursor_right"},
+  {"frame": 58, "release": "cursor_right"},
+  {"frame": 59, "press": "swap"},
+  {"frame": 60, "release": "swap"},
+  {"frame": 62, "prop": "screen", "expect": 1},
+  {"frame": 62, "prop": "hero:role", "expect": "mage"},
+  {"frame": 204, "screenshot": "mage_play.png"}
  ]
 }

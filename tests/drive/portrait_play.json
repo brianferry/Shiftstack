@@ -1,70 +1,26 @@
 {
  "scene": "res://game/main.tscn",
  "steps": [
-  {
-   "frame": 2,
-   "prop": "force_portrait",
-   "set": true
-  },
-  {
-   "frame": 6,
-   "screenshot": "menu.png"
-  },
-  {
-   "frame": 8,
-   "press": "swap"
-  },
-  {
-   "frame": 9,
-   "release": "swap"
-  },
-  {
-   "frame": 12,
-   "prop": "screen",
-   "expect": 8
-  },
-  {
-   "frame": 30,
-   "screenshot": "class_select.png"
-  },
-  {
-   "frame": 40,
-   "press": "swap"
-  },
-  {
-   "frame": 41,
-   "release": "swap"
-  },
-  {
-   "frame": 45,
-   "prop": "screen",
-   "expect": 1
-  },
-  {
-   "frame": 200,
-   "screenshot": "play.png"
-  },
-  {
-   "frame": 202,
-   "node": "/root/Settings",
-   "prop": "last_device",
-   "set": 2
-  },
-  {
-   "frame": 206,
-   "screenshot": "play_touch.png"
-  },
-  {
-   "frame": 208,
-   "press": "back"
-  },
-  {
-   "frame": 209,
-   "release": "back"
-  },
-  {
-   "frame": 212,
-   "screenshot": "pause.png"
-  }
+  {"frame": 2, "prop": "force_portrait", "set": true},
+  {"frame": 6, "screenshot": "menu.png"},
+  {"frame": 8, "press": "swap"},
+  {"frame": 9, "release": "swap"},
+  {"frame": 12, "prop": "screen", "expect": 8},
+  {"frame": 30, "screenshot": "class_select.png"},
+  {"frame": 40, "press": "swap"},
+  {"frame": 41, "release": "swap"},
+  {"frame": 43, "press": "cursor_right"},
+  {"frame": 44, "release": "cursor_right"},
+  {"frame": 45, "press": "cursor_right"},
+  {"frame": 46, "release": "cursor_right"},
+  {"frame": 47, "press": "swap"},
+  {"frame": 48, "release": "swap"},
+  {"frame": 51, "prop": "screen", "expect": 1},
+  {"frame": 206, "screenshot": "play.png"},
+  {"frame": 208, "node": "/root/Settings", "prop": "last_device", "set": 2},
+  {"frame": 212, "screenshot": "play_touch.png"},
+  {"frame": 214, "press": "back"},
+  {"frame": 215, "release": "back"},
+  {"frame": 218, "screenshot": "pause.png"}
  ]
 }

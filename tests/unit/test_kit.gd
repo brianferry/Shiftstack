@@ -401,12 +401,16 @@ func test_charge_builds_by_itself_over_time() -> void:
 
 func test_the_cannon_fires_all_charge_times_the_chain() -> void:
 	var m := mecha()
-	m.add_charge(40)
+	var half := m.charge_to_fire()
+	m.add_charge(half)
 	var fx := Kit.cannon(m, 2)
-	assert_eq(fx[0]["burst"], roundi(40 * Classes.cannon_mult(2)))
+	assert_eq(fx[0]["burst"], roundi(half * Classes.cannon_mult(2)))
 	assert_has(says(fx), "CANNON!")
 	assert_eq(m.charge, 0, "emptied")
 	assert_eq(Kit.cannon(m, 3), [] as Array[Dictionary], "nothing to fire")
+	m.add_charge(half - 1)
+	assert_eq(Kit.cannon(m, 3), [] as Array[Dictionary], "under half a Charge: none (D-026)")
+	assert_eq(m.charge, half - 1, "and it keeps building")
 	assert_eq(Classes.cannon_mult(99), Classes.CANNON_MULT[-1], "long chains use the last")
 
 
@@ -414,19 +418,20 @@ func test_lock_on_raises_the_next_shot_and_is_spent() -> void:
 	var m := mecha([&"lock_on"])
 	Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, foe())
 	Kit.on_clear(m, {KIND.SPECIAL: 3}, 1, foe())
-	m.add_charge(40)
+	m.charge = 0
+	m.add_charge(m.charge_to_fire())
 	var fx := Kit.cannon(m, 2)
 	var lock := 1.0 + 2 * Skills.LOCK_PER_STACK
-	assert_eq(fx[0]["burst"], roundi(40 * Classes.cannon_mult(2) * lock))
+	assert_eq(fx[0]["burst"], roundi(m.charge_to_fire() * Classes.cannon_mult(2) * lock))
 	assert_eq(m.buffs.stacks(&"lock"), 0, "spent")
 
 
 func test_barrage_fires_a_half_second_shot_on_a_long_chain() -> void:
 	var m := mecha([&"lock_on", &"barrage"])
-	m.add_charge(40)
+	m.add_charge(m.charge_to_fire())
 	var short := Kit.cannon(m, 2)
 	assert_eq(short.filter(func(e: Dictionary) -> bool: return e.has("burst")).size(), 1)
-	m.add_charge(40)
+	m.add_charge(m.charge_to_fire())
 	var fx := Kit.cannon(m, Skills.BARRAGE_CHAIN)
 	var bursts := fx.filter(func(e: Dictionary) -> bool: return e.has("burst"))
 	assert_eq(bursts.size(), 2)

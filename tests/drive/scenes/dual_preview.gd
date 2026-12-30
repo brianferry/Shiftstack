@@ -1,6 +1,6 @@
 extends Node
 ## Test-only scene for tools/drive.sh (tests/drive/dual_tree.json): the real
-## game in Dual Mode with a Healer and a Rogue at level 6. Step 1 fills the
+## game with a Healer and a Rogue at level 6. Step 1 fills the
 ## party panel (buffs, Taunt-style team state, a tagged feed); step 2 opens
 ## the left hero's skill tree with its Dual trees, three deep; step 3 beats
 ## the mid-boss, for its banner (D-025). Not part of the game.
@@ -19,7 +19,6 @@ func _ready() -> void:
 	_game = MAIN.instantiate()
 	_game.save_path = "user://drive_preview_quest.save"
 	_game.run_path = "user://drive_preview_run.save"
-	_game.dual_run_path = "user://drive_preview_run_dual.save"
 	_game.profile_path = "user://drive_preview_profile.save"
 	# A fresh profile each run, so step 3's mid-boss always unlocks the Rogue.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_game.profile_path))
@@ -50,7 +49,7 @@ func _process(_delta: float) -> void:
 			_game.open_skill_tree(0)
 		3:
 			_game.skill_tree.visible = false
-			_game.stage = Campaign.midboss_stage(true)
+			_game.stage = Campaign.midboss_stage()
 			_game._start_stage()
 			battle.foe_index = battle.foe_count() - 1
 			battle._spawn_enemy()

@@ -1,7 +1,8 @@
 # gdlint: disable=max-public-methods
 extends GutTest
-## The game shell wired to a real board and battle: menu, stage flow, retry,
-## saving, garbage routing and settings. Steps the simulation by hand.
+## The game shell wired to real boards and a battle: menu, stage flow, retry,
+## saving, garbage routing and settings, for a run (a pair; `board` is the
+## left board, `game.hero` its hero). Steps the simulation by hand.
 
 const MAIN := preload("res://game/main.tscn")
 const TEST_RUN := "user://test_run.save"
@@ -21,7 +22,6 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
-	game.dual_run_path = "user://test_run_dual_flow.save"
 	game.profile_path = "user://test_profile_flow.save"
 	add_child_autofree(game)
 	game.best = {"stage": 0, "score": 0}
@@ -62,12 +62,18 @@ func quit_from_pause() -> void:
 	press(&"swap")
 
 
-## On class select: picks `role` there, as Swap would.
-func pick_hero(role: StringName = Classes.KNIGHT) -> void:
-	assert_eq(game.screen, game.Screen.CLASS_SELECT, "Normal Mode opens class select")
+## On pair select: picks `role` for the left board, as Swap would, and
+## `partner` (by default the Healer, or the Knight beside a Healer) for the
+## right.
+func pick_hero(role: StringName = Classes.KNIGHT, partner: StringName = &"") -> void:
+	assert_eq(game.screen, game.Screen.CLASS_SELECT, "New Run opens pair select")
+	if partner == &"":
+		partner = Classes.KNIGHT if role == Classes.HEALER else Classes.HEALER
+	game.profile.best_stage = maxi(game.profile.best_stage, Profile.unlock_stage(role))
 	game.class_select._lock = 0.0
-	game.class_select.index = Classes.ROSTER.find(role)
-	game.class_select.pick()
+	for r in [role, partner]:
+		game.class_select.index = Classes.ROSTER.find(r)
+		game.class_select.pick()
 
 
 func step_battle(seconds: float) -> void:
@@ -160,7 +166,7 @@ func test_quit_says_what_it_drops_and_moving_away_cancels_it() -> void:
 	press(&"cursor_up")
 	press(&"swap")
 	assert_eq(game.pause_menu.confirming, &"quit")
-	assert_string_contains(game.pause_menu._note.text, "Quitting restarts stage 1 at LV 1.")
+	assert_string_contains(game.pause_menu._note.text, "Quitting restarts stage 1 at LV 1 / 1.")
 	assert_string_contains(game.pause_menu._buttons[2].text, "Quit? Choose again")
 	press(&"cursor_down")
 	assert_eq(game.pause_menu.confirming, &"", "moving away cancels")
@@ -176,7 +182,7 @@ func test_retry_from_the_pause_menu_restarts_the_stage() -> void:
 	press(&"swap")
 	assert_eq(game.screen, game.Screen.PAUSED, "the first press only asks")
 	assert_string_contains(game.pause_menu._buttons[1].text, "Retry? Choose again")
-	assert_string_contains(game.pause_menu._note.text, "Retrying restarts stage 1 at LV 1.")
+	assert_string_contains(game.pause_menu._note.text, "Retrying restarts stage 1 at LV 1 / 1.")
 	press(&"swap")
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 1])
 	assert_eq(game.hero.hp, game.hero.max_hp, "the stage's start again")
@@ -254,7 +260,7 @@ func test_the_quit_note_names_the_level_quitting_restores() -> void:
 	assert_gt(game.hero.lv, 1)
 	game.pause()
 	game.pause_menu.activate(&"quit")
-	assert_string_contains(game.pause_menu._note.text, "restarts stage 1 at LV 1.")
+	assert_string_contains(game.pause_menu._note.text, "restarts stage 1 at LV 1 / 1.")
 
 
 # Review F3: the note kept the prompts of the device it opened on.
@@ -404,7 +410,7 @@ func test_victory_after_the_last_stage_and_r_starts_a_new_run() -> void:
 		if game.screen == game.Screen.STAGE_CLEAR:
 			game._lock = 0.0
 			press(&"swap")
-		if game.screen == game.Screen.SKILLS:
+		while game.screen == game.Screen.SKILLS:  # Each hero's tree in turn.
 			game.skill_tree.close()
 	assert_eq(game.screen, game.Screen.VICTORY)
 	assert_eq(game.stage, Campaign.stage_count())
@@ -431,7 +437,7 @@ func test_settings_are_pushed_to_board_and_battle() -> void:
 	Settings.set_option("reduce_flashing", true)
 	Settings.set_option("reduce_motion", true)
 	Settings.set_option("raise_toggle", true)
-	assert_eq(board.rise_mult, Settings.EASY_RISE_MULT)
+	assert_almost_eq(board.rise_mult, Settings.EASY_RISE_MULT * Campaign.DUAL["rise_mult"], 0.001)
 	assert_eq(battle.damage_mult, Settings.EASY_DAMAGE_MULT)
 	assert_true(board.reduce_flashing)
 	assert_true(battle.reduce_flashing)
@@ -442,7 +448,8 @@ func test_settings_are_pushed_to_board_and_battle() -> void:
 func test_easy_mode_slows_the_next_stage() -> void:
 	Settings.set_option("easy_mode", true)
 	game.start_run()
-	assert_almost_eq(board.rise_time, StackBoard.RISE_START * Settings.EASY_RISE_MULT, 0.001)
+	var mult: float = Settings.EASY_RISE_MULT * Campaign.DUAL["rise_mult"]
+	assert_almost_eq(board.rise_time, StackBoard.RISE_START * mult, 0.001)
 
 
 # Review F1: prompts named default keys after a remap.
@@ -454,8 +461,7 @@ func test_prompts_follow_remapped_keys() -> void:
 	var banner: String = game.get_node("HUD/Banner").text
 	assert_string_contains(banner, "T  retry")
 	assert_false(banner.contains("R  retry"))
-	var help: String = game.get_node("HUD/Side/Help").text
-	assert_string_contains(help, "F  swap")
+	assert_string_contains(game.dual_help, "F  swap")
 	game.show_menu()
 	assert_string_contains(game.get_node("HUD/Menu/MenuHint").text, "F select")
 	Settings.rebind(&"cursor_up", KEY_I)
@@ -512,7 +518,7 @@ func test_stage_clear_with_a_point_opens_the_skill_tree_first() -> void:
 	assert_true(game.skill_tree.learn_selected())
 	game.skill_tree.close()
 	assert_eq([game.stage, game.screen], [2, game.Screen.PLAY])
-	assert_true(game.hero.has_skill(&"rage"))
+	assert_true(game.hero.has_skill(&"taunt"), "the Knight's first party skill")
 	assert_eq(battle.stage_info()["area_name"], Campaign.AREAS[Campaign.STAGES[1]["area"]]["name"])
 	assert_eq(board.level, Campaign.STAGES[1]["level"])
 
@@ -564,9 +570,9 @@ func test_level_up_to_a_multiple_of_five_announces_the_point() -> void:
 
 
 func test_run_is_saved_and_continue_resumes_it() -> void:
-	assert_eq(game.menu_items(), [&"new", &"dual", &"options"] as Array[StringName], "no save yet")
+	assert_eq(game.menu_items(), [&"new", &"options"] as Array[StringName], "no save yet")
 	game.start_run()
-	game.hero.skills[&"fortify"] = true
+	game.hero.skills[&"taunt"] = true
 	game.hero.skill_points = 1
 	clear_stage()  # The run is saved here, for the start of stage 2.
 	var lv: int = game.hero.lv
@@ -584,7 +590,7 @@ func test_run_is_saved_and_continue_resumes_it() -> void:
 	game.skill_tree.close()
 	assert_eq([game.stage, game.screen, game.score], [2, game.Screen.PLAY, score])
 	assert_eq(game.hero.lv, lv)
-	assert_true(game.hero.has_skill(&"fortify"))
+	assert_true(game.hero.has_skill(&"taunt"))
 
 
 func test_victory_deletes_the_run_save() -> void:
@@ -605,7 +611,7 @@ func test_a_damaged_run_save_is_ignored() -> void:
 		f = null
 		assert_true(game.load_run().is_empty(), str(data))
 		assert_false(game.continue_run())
-	assert_eq(game.menu_items(), [&"new", &"dual", &"options"] as Array[StringName])
+	assert_eq(game.menu_items(), [&"new", &"options"] as Array[StringName])
 
 
 func test_options_return_keeps_the_cursor_on_options_with_a_save() -> void:
@@ -656,7 +662,7 @@ func test_esc_in_the_skill_tree_goes_to_the_menu_and_keeps_learned_skills() -> v
 	press(&"swap")
 	var tree: SkillTree = game.skill_tree
 	tree._lock = 0.0
-	assert_eq(tree.selected(), &"rage")
+	assert_eq(tree.selected(), &"taunt")
 	assert_string_contains(tree.get_node("Continue").text, "Stage 2")
 	tree.learn_selected()
 	var ev := InputEventAction.new()
@@ -667,10 +673,10 @@ func test_esc_in_the_skill_tree_goes_to_the_menu_and_keeps_learned_skills() -> v
 	assert_false(board.active, "no stage started behind the menu")
 	var run: Dictionary = game.load_run()
 	assert_eq(run["stage"], 2)
-	assert_true((run["heroes"][0] as Hero).has_skill(&"rage"))
+	assert_true((run["heroes"][0] as Hero).has_skill(&"taunt"))
 	assert_true(game.continue_run())
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2], "no points left: straight in")
-	assert_true(game.hero.has_skill(&"rage"))
+	assert_true(game.hero.has_skill(&"taunt"))
 
 
 # User decision (review F3): New run asks before replacing a saved run.
@@ -747,41 +753,27 @@ func test_pause_only_happens_during_play_and_esc_resumes() -> void:
 	assert_eq(game.screen, game.Screen.PLAY)
 
 
-# --- Classes, modes and unlocks ---------------------------------------------
-
-
-func test_dual_mode_is_locked_until_the_first_win_and_says_how_to_open_it() -> void:
-	var dual: Button = game.get_node("HUD/Menu/Dual")
-	assert_string_contains(dual.text, "? Mode")
-	assert_string_contains(dual.text, "locked", "the lock is in words, not just dimmed")
-	game.menu_index = game.menu_items().find(&"dual")
-	game._update_menu()
-	var tip: Label = game.get_node("HUD/MenuTip/Text")
-	assert_true(game.get_node("HUD/MenuTip").visible or game.screen == game.Screen.MENU)
-	assert_string_contains(tip.text, "Beat Normal Mode once")
-	press(&"swap")
-	assert_eq(game.screen, game.Screen.MENU, "a locked mode goes nowhere")
-	assert_ne(game.screen, game.Screen.CLASS_SELECT)
-	game.profile.record_normal_win(Classes.KNIGHT)
-	game._update_menu()
-	assert_string_contains(dual.text, "Dual Mode")
-	assert_false(tip.text.contains("Beat Normal"), "the tip now describes the mode")
+# --- Classes and unlocks ----------------------------------------------------
 
 
 func test_hovering_a_menu_row_selects_it_and_shows_its_tip() -> void:
-	game._on_menu_row_hovered(&"dual")
-	assert_eq(game.menu_items()[game.menu_index], &"dual")
-	assert_string_contains(game.get_node("HUD/MenuTip/Text").text, "Beat Normal Mode once")
+	game._on_menu_row_hovered(&"options")
+	assert_eq(game.menu_items()[game.menu_index], &"options")
+	assert_string_contains(game.get_node("HUD/MenuTip/Text").text, "Sound, controls")
+	game._on_menu_row_hovered(&"new")
+	assert_string_contains(game.get_node("HUD/MenuTip/Text").text, "Pick two heroes")
 
 
-func test_tapping_the_locked_row_shows_the_tip_and_stays() -> void:
-	game._on_menu_row_pressed(&"dual")
-	assert_eq(game.screen, game.Screen.MENU)
-	assert_string_contains(game.get_node("HUD/MenuTip/Text").text, "Beat Normal Mode once")
+func test_the_menu_is_continue_new_run_and_options() -> void:
+	var names: Array[String] = []
+	for b: Button in game.main_menu.buttons:
+		names.append(b.name)
+	assert_eq(names, ["Continue", "Start", "Options"] as Array[String])
+	assert_string_contains(game.get_node("HUD/Menu/Start").text, "New Run")
+	assert_false(game.get_node("HUD/Menu/Continue").visible, "no save: no Continue")
 
 
 func test_class_select_starts_the_run_as_the_picked_class() -> void:
-	game.profile.record_normal_win(Classes.KNIGHT)  # The Mage is open.
 	game.menu_index = game.menu_items().find(&"new")
 	press(&"swap")
 	pick_hero(Classes.MAGE)
@@ -796,14 +788,14 @@ func test_locked_classes_cannot_be_picked() -> void:
 	press(&"swap")
 	var select: ClassSelect = game.class_select
 	select._lock = 0.0
-	for role in [Classes.MAGE, Classes.HEALER, Classes.ROGUE, Classes.MECHA]:
+	for role in [Classes.MAGE, Classes.ROGUE, Classes.MECHA]:
 		select.index = Classes.ROSTER.find(role)
 		assert_false(select.pick(), "%s is locked" % role)
 		assert_eq(select.state_text(role), "LOCKED")
 	assert_eq(game.screen, game.Screen.CLASS_SELECT)
 	select.index = Classes.ROSTER.find(Classes.MAGE)
 	select._refresh()
-	assert_string_contains(select.get_node("Detail").text, "Beat Normal Mode once")
+	assert_string_contains(select.get_node("Detail").text, "Beat Ember Peak's boss (stage 4)")
 
 
 func test_back_from_class_select_returns_to_the_menu() -> void:
@@ -814,27 +806,25 @@ func test_back_from_class_select_returns_to_the_menu() -> void:
 	assert_eq(game.menu_items()[game.menu_index], &"new")
 
 
-func test_winning_records_the_class_and_announces_unlocks() -> void:
-	game.start_run(Classes.KNIGHT)
+func test_winning_records_it_and_announces_unlocks() -> void:
+	game.start_run(Classes.KNIGHT, Classes.HEALER)
 	game.stage = Campaign.stage_count()
 	game._on_stage_cleared()
 	var banner: String = game.get_node("HUD/Banner").text
-	assert_string_contains(banner, "Unlocked: Mage, Dual Mode!")
+	assert_string_contains(banner, "Unlocked: Mage, Rogue, Mecha!")
 	var saved := Profile.load_from(game.profile_path)
-	assert_eq(saved.normal_wins, 1)
-	assert_eq(saved.wins_by_class.get(Classes.KNIGHT, 0), 1)
-	assert_true(saved.unlocked(Classes.MAGE))
+	assert_eq([saved.wins, saved.best_stage], [1, Campaign.stage_count()])
+	assert_true(saved.unlocked(Classes.MECHA))
 
 
 func test_continue_resumes_the_class() -> void:
-	game.profile.dual_played = true  # The Healer is open.
-	game.start_run(Classes.HEALER)
+	game.start_run(Classes.HEALER, Classes.KNIGHT)
 	clear_stage()
 	game.show_menu()
-	assert_string_contains(game.get_node("HUD/Menu/Continue").text, "Healer")
-	game.hero = Hero.new()
+	assert_string_contains(game.get_node("HUD/Menu/Continue").text, "Healer + Knight")
+	game.heroes = [Hero.new(), Hero.new()] as Array[Hero]
 	assert_true(game.continue_run())
-	assert_eq(game.hero.role, Classes.HEALER)
+	assert_eq([game.heroes[0].role, game.heroes[1].role], [Classes.HEALER, Classes.KNIGHT])
 
 
 func test_a_save_from_before_classes_is_ignored() -> void:
@@ -854,15 +844,15 @@ func test_board_and_battle_run_at_the_game_speed() -> void:
 # Review F1: R on the Victory banner restarted as a Knight, whatever class
 # had won. A new run goes through class select, with the new unlocks.
 func test_new_run_from_victory_opens_class_select() -> void:
-	game.profile.record_normal_win(Classes.KNIGHT)
-	game.start_run(Classes.MAGE)
+	game.profile.best_stage = 4
+	game.start_run(Classes.MAGE, Classes.HEALER)
 	game.stage = Campaign.stage_count()
 	game._on_stage_cleared()
 	game._lock = 0.0
 	press(&"restart")
 	assert_eq(game.screen, game.Screen.CLASS_SELECT)
-	assert_eq(game.class_select.focused(), Classes.MAGE, "opens on the class that won")
-	assert_true(game.profile.unlocked(Classes.HEALER), "two wins: the Healer is open")
+	assert_eq(game.class_select.focused(), Classes.MAGE, "opens on the left board's class")
+	assert_true(game.class_select.can_pick(Classes.MECHA), "the win opened the Mecha")
 
 
 # Review F3: a run save whose version is not a number threw a script error
@@ -875,13 +865,15 @@ func test_a_run_save_with_a_text_version_is_ignored() -> void:
 	assert_eq(game.menu_items()[0], &"new")
 
 
-# --- Combat panel -----------------------------------------------------------
+# --- Party panel ------------------------------------------------------------
 
 
-func test_the_combat_panel_follows_the_live_fight() -> void:
+func test_the_party_panel_follows_the_live_fight() -> void:
 	game.start_run()
 	game._process(0.0)
-	var panel: CombatPanel = game.combat_panel
+	var panel: PartyPanel = game.party_panel
+	assert_true(panel.visible)
+	assert_false(game.combat_panel.visible, "the one-hero panel is unused (D-026)")
 	assert_same(panel.hero, game.hero)
 	assert_same(panel.battle, battle)
 	assert_true(panel.fighting)
@@ -890,11 +882,10 @@ func test_the_combat_panel_follows_the_live_fight() -> void:
 	assert_false(panel.fighting, "no foe or feed off the stage")
 
 
-func test_the_combat_panel_sits_beside_the_board_not_over_it() -> void:
-	var panel: Rect2 = game.combat_panel.get_global_rect()
-	var well := Rect2(board.global_position, Vector2(StackBoard.COLS, StackBoard.ROWS) * 40.0)
-	assert_false(panel.intersects(well), "%s clear of the well %s" % [panel, well])
+func test_the_party_panel_sits_between_the_boards() -> void:
+	game.start_run()
+	var panel: Rect2 = game.party_panel.get_global_rect()
+	for b: StackBoard in game.boards:
+		var well := Rect2(b.global_position, Vector2(StackBoard.COLS, StackBoard.ROWS) * 40.0)
+		assert_false(panel.intersects(well), "%s clear of the well %s" % [panel, well])
 	assert_lte(panel.end.y, battle.position.y, "above the battle strip")
-	# Review 1b: the oldest feed row hung below the panel's edge.
-	var last := CombatPanel.feed_baseline(CombatFeed.SIZE - 1)
-	assert_lte(last + ThemeDB.fallback_font.get_descent(15), panel.size.y, "last feed row inside")

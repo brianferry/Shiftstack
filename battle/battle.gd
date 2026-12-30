@@ -259,8 +259,9 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 	var casts := _apply_effects(effects, slot, id)
 	if party.size() > 1:
 		_resonate(slot, kinds, foe)
-	if Kit.fires_cannon(party[slot], chain):
-		_volleys[id] = {"left": tiles.size(), "slot": slot, "chain": chain}
+	var gun := Cannon.gun(party, slot, chain)  # Sync Fire: the Mecha partner's.
+	if gun >= 0:
+		_volleys[id] = {"left": tiles.size(), "slot": gun, "chain": chain}
 	var target := _hero_center(slot)
 	for t: Dictionary in tiles:
 		var p0: Vector2 = t["pos"] - global_position
@@ -367,13 +368,13 @@ func orbs_in_flight() -> int:
 	return _orbs.size()
 
 
-## The stage, from Dual Mode's campaign when there are two heroes.
+## The current stage (Campaign.stage_info).
 func stage_info() -> Dictionary:
-	return Campaign.stage_info(stage, party.size() > 1)
+	return Campaign.stage_info(stage)
 
 
 func foe_count() -> int:
-	var foes: Array = Campaign.stages(party.size() > 1)[stage - 1]["foes"]
+	var foes: Array = Campaign.STAGES[stage - 1]["foes"]
 	return foes.size()
 
 
@@ -636,7 +637,7 @@ func _charge_cannon(slot: int, real: float) -> void:
 		return
 	if _volleys.values().any(func(v: Dictionary) -> bool: return v["slot"] == slot):
 		return
-	_apply_effects(Kit.cannon(m, 1), slot, events.add("FULL CHARGE"))
+	_apply_effects(Cannon.shot(party, slot, 1, enemy, true), slot, events.add("FULL CHARGE"))
 
 
 ## One of clear `entry`'s orbs landed: once they all have, its cannon shot
@@ -650,7 +651,7 @@ func _land_volley(entry: int) -> void:
 		return
 	_volleys.erase(entry)
 	if _enemy_targetable():
-		_apply_effects(Kit.cannon(party[v["slot"]], v["chain"]), v["slot"], entry)
+		_apply_effects(Cannon.shot(party, v["slot"], v["chain"], enemy), v["slot"], entry)
 
 
 ## A heart orb heals; a Healer's heals more, and smites the foe instead when
@@ -703,6 +704,8 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 			_fill_break(fx["break_fill"])
 		if fx.has("heal"):
 			_heal_hero(fx["heal"], slot)
+		if fx.has("relay"):  # The Mecha's Relay: the partner swings at once.
+			party[fx["relay"]].auto_t = 0.0
 		if fx.has("spend_heavy") and _enemy_targetable():
 			_spend_heavy(enemy)
 		if fx.has("cast"):

@@ -1,91 +1,22 @@
 {
  "scene": "res://game/main.tscn",
  "steps": [
-  {
-   "frame": 2,
-   "prop": "force_portrait",
-   "set": true
-  },
-  {
-   "frame": 2,
-   "prop": "profile:normal_wins",
-   "set": 2
-  },
-  {
-   "frame": 6,
-   "press": "cursor_down"
-  },
-  {
-   "frame": 7,
-   "release": "cursor_down"
-  },
-  {
-   "frame": 10,
-   "press": "swap"
-  },
-  {
-   "frame": 11,
-   "release": "swap"
-  },
-  {
-   "frame": 14,
-   "prop": "screen",
-   "expect": 8
-  },
-  {
-   "frame": 40,
-   "press": "swap"
-  },
-  {
-   "frame": 41,
-   "release": "swap"
-  },
-  {
-   "frame": 60,
-   "press": "cursor_right"
-  },
-  {
-   "frame": 61,
-   "release": "cursor_right"
-  },
-  {
-   "frame": 64,
-   "press": "swap"
-  },
-  {
-   "frame": 65,
-   "release": "swap"
-  },
-  {
-   "frame": 70,
-   "prop": "screen",
-   "expect": 1
-  },
-  {
-   "frame": 70,
-   "prop": "dual",
-   "expect": true
-  },
-  {
-   "frame": 220,
-   "screenshot": "dual.png"
-  },
-  {
-   "frame": 222,
-   "press": "switch_board"
-  },
-  {
-   "frame": 223,
-   "release": "switch_board"
-  },
-  {
-   "frame": 226,
-   "prop": "focused",
-   "expect": 1
-  },
-  {
-   "frame": 228,
-   "screenshot": "dual_right.png"
-  }
+  {"frame": 2, "prop": "force_portrait", "set": true},
+  {"frame": 2, "prop": "profile:best_stage", "set": 4},
+  {"frame": 10, "press": "swap"},
+  {"frame": 11, "release": "swap"},
+  {"frame": 14, "prop": "screen", "expect": 8},
+  {"frame": 40, "press": "swap"},
+  {"frame": 41, "release": "swap"},
+  {"frame": 60, "press": "cursor_right"},
+  {"frame": 61, "release": "cursor_right"},
+  {"frame": 64, "press": "swap"},
+  {"frame": 65, "release": "swap"},
+  {"frame": 70, "prop": "screen", "expect": 1},
+  {"frame": 220, "screenshot": "dual.png"},
+  {"frame": 222, "press": "switch_board"},
+  {"frame": 223, "release": "switch_board"},
+  {"frame": 226, "prop": "focused", "expect": 1},
+  {"frame": 228, "screenshot": "dual_right.png"}
  ]
 }

@@ -66,7 +66,17 @@ func test_poison_shows_real_seconds_at_the_game_speed() -> void:
 func test_the_mechas_charge_says_how_to_fire_it() -> void:
 	var m := PartyMember.new(Hero.create(Classes.MECHA))
 	m.add_charge(10)
-	assert_eq(CombatPanel.charge_text(m, true), "CHARGE 10 / %d  ·  chain to fire" % m.charge_cap())
+	var half := ceili(m.charge_cap() / 2.0)
+	assert_eq(
+		CombatPanel.charge_text(m, true),
+		"CHARGE 10 / %d  ·  fires at %d" % [m.charge_cap(), half],
+		"under half: when a chain will fire it"
+	)
+	m.charge = half
+	assert_eq(
+		CombatPanel.charge_text(m, true),
+		"CHARGE %d / %d  ·  chain to fire" % [half, m.charge_cap()]
+	)
 	m.add_charge(9999)
 	m.buffs.add(&"lock", 3, 5.0, 2)
 	assert_eq(CombatPanel.buff_text(&"lock", 2, m), "LOCK ×2  ·  cannon ×2.0")

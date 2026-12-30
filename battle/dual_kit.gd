@@ -5,7 +5,9 @@ extends RefCounted
 ## the Healer sustains and buffs (Renew, Triage, Lifeline; Inspire, Sanctuary,
 ## Benediction), the Mage controls and bursts (Frostbind, Glacier, Deep Freeze;
 ## Ignite, Meteor, Cataclysm) and the Rogue weakens the foe (Vanish, Backstab,
-## Assassinate; Expose, Cripple, Contagion). D-020, D-023, D-025. Like Kit:
+## Assassinate; Expose, Cripple, Contagion) and the Mecha speeds its partner
+## (Overdrive; its cannon's skills are in Cannon). D-020, D-023, D-025, D-026.
+## Like Kit:
 ## pure, it changes buffs, the
 ## foe and Aggro and returns effects or numbers for Battle. With a party of
 ## one every rule is a no-op (1.0, the slot itself, no effects), so Normal
@@ -21,6 +23,8 @@ const BUFF_NOW: Dictionary = {
 	&"holy": ["hits -%d%%", (1.0 - Synergy.HOLY_MULT) * 100, false],
 	&"opening": ["next strikes crit", 0.0, false],
 	&"clarity": ["spells +%d%%", (Synergy.CLARITY_MULT - 1.0) * 100, false],
+	&"overdrive": ["swings +%d%%", Skills.OVERDRIVE_PER_STACK * 100, true],
+	&"arc": ["next cannon ×2", 0.0, false],
 }
 
 
@@ -71,6 +75,9 @@ static func on_clear(
 	if m.has(&"vanish") and guards >= big:
 		aggro.points[slot] *= 0.5
 		out.append({"say": "VANISH"})
+	if m.has(&"overdrive") and specials >= big:
+		var n := partner.buffs.add(&"overdrive", Skills.MAX_STACKS, Skills.BUFF_TIME)
+		out.append({"say": "OVERDRIVE ×%d" % n})
 	if foe != null:
 		_mage_clear(out, m, attacks >= big, specials >= big, chain, foe, speed)
 	return out

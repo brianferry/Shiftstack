@@ -36,7 +36,7 @@ before and after (`git show <base>:<path>`).
    function whose body changed, write a throwaway GUT test under `/tmp` that
    calls the old and new versions on the same inputs and compares their
    results and side effects. Cover the edges: empty arrays, 0 HP, the last
-   foe, a party of one and of two, Normal and Dual, portrait and landscape,
+   foe, a party of one and of two, portrait and landscape,
    every class, chain 1 and chain 4+.
    - Run the base version from a worktree: `git worktree add --detach /tmp/rr-base <base>`.
    - Run the new version from a copy: `rsync -a --exclude .godot ./ /tmp/rr-head/`.

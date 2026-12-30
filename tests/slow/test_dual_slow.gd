@@ -1,15 +1,14 @@
 extends GutTest
-## Balance of the Dual Mode campaign (slow). A bot that plays one board at a
-## time, switching like a person would (tests/helpers/duo_bot.gd), plays all
-## of Dual's stages (Campaign.DUAL_STAGES) as three pairs of classes,
-## retrying a failed stage like the Normal sim, and spends skill points as
-## they come (the trees Dual offers).
+## Balance of the campaign (slow). A bot that plays one board at a time,
+## switching like a person would (tests/helpers/duo_bot.gd), plays every
+## stage (Campaign.STAGES) as four pairs of classes, the Mecha's included
+## (D-026), retrying a failed stage up to MAX_TRIES, and spends skill points as
+## they come.
 ## The game's partner AI plays the board the bot isn't on.
 ## Targets:
 ##   - it wins nearly every run, and each pair most of its seeds
-##   - a run takes 7.5 to 11 minutes: Normal's four areas and Dual's own four
-##     (D-024; the same bot plays Normal in about 2 to 4). A person plays
-##     about half the bot's pace, so Dual's own areas add about 10 minutes.
+##   - a run takes 7.5 to 11 minutes over the eight areas (D-024). A person
+##     plays about half the bot's pace.
 ##   - it is a real fight: a hero dips low in at least half the runs
 ##   - the partner AI alone, with the player idle, loses stage 1 in most
 ##     seeds, so the player matters
@@ -27,8 +26,9 @@ const PAIRS: Array = [
 	[Classes.KNIGHT, Classes.MAGE],
 	[Classes.HEALER, Classes.ROGUE],
 	[Classes.HEALER, Classes.KNIGHT],
+	[Classes.MECHA, Classes.HEALER],
 ]
-const MIN_WINS: int = 27  ## Of PAIRS.size() * SEEDS.size().
+const MIN_WINS: int = 36  ## Of PAIRS.size() * SEEDS.size(): 90%.
 const MIN_PAIR_WINS: int = 8
 ## Tuned at Campaign.DUAL hp 2.6, dmg 1.7 with the partner AI, aggro, the
 ## Dual trees and synergies: median 197 s over the first four stages (D-022);
@@ -61,8 +61,7 @@ func before_each() -> void:
 	Settings.reset_to_defaults()
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_dual_slow.save"
-	game.run_path = "user://test_run_dual_slow_normal.save"
-	game.dual_run_path = "user://test_run_dual_slow.save"
+	game.run_path = "user://test_run_dual_slow.save"
 	game.profile_path = "user://test_profile_dual_slow.save"
 	add_child_autofree(game)
 	game.set_process(false)
@@ -83,7 +82,6 @@ func after_each() -> void:
 	for p in [
 		"user://test_settings_dual_slow.cfg",
 		"user://test_quest_dual_slow.save",
-		"user://test_run_dual_slow_normal.save",
 		"user://test_run_dual_slow.save",
 	]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))

@@ -477,6 +477,134 @@ def contagion():  # A drop of poison, and the drops it spreads to.
     )
 
 
+def shell_shock():  # A shell bursting into a star of Break.
+    return ascii_art(
+        [
+            "..........R...",
+            "......R..RtR..",
+            ".......RPtwtP.",
+            "........RtwtR.",
+            ".....mmm.RtR..",
+            "....mlllm..R..",
+            "...mlllmd.....",
+            "..mlllmd......",
+            ".mlllmd.......",
+            ".mllmd........",
+            ".bmmd.........",
+            "bbbd..........",
+            ".bb...........",
+        ],
+        1,
+        1,
+    )
+
+
+def bombard():  # A cannon on its wheel.
+    return ascii_art(
+        [
+            "...........PR.",
+            "..........RtP.",
+            "........dd.R..",
+            "......ddmmd...",
+            "....ddmmlmd...",
+            "..ddmmllmd....",
+            ".dmmllmmd.....",
+            ".dmlmmdd......",
+            "..dmdbbbb.....",
+            "...dbrttrb....",
+            "...brtbbtrb...",
+            "...brbrrbrb...",
+            "...brtbbtrb...",
+            "....brttrb....",
+        ],
+        1,
+        1,
+    )
+
+
+def payload():  # A bomb with a lit fuse.
+    return ascii_art(
+        [
+            "..........RPR.",
+            "...........t..",
+            "..........b...",
+            ".........b....",
+            "......ddmd....",
+            "....nnddmdnn..",
+            "...nnnnnnndnn.",
+            "..nnmlnnnnnnn.",
+            "..nmlnnnnnnnn.",
+            "..nnnnnnnnnnn.",
+            "..nnnnnnnnnnn.",
+            "...nnnnnnnnn..",
+            "....nnnnnnn...",
+            "......nnn.....",
+        ],
+        1,
+        1,
+    )
+
+
+def relay():  # A mast sending its signal both ways.
+    return ascii_art(
+        [
+            ".C..........C.",
+            "C..C......C..C",
+            "C.C..CRRC..C.C",
+            "C.C..RtPR..C.C",
+            "C..C..RR..C..C",
+            ".C....md....C.",
+            "......md......",
+            ".....mmdd.....",
+            ".....m..d.....",
+            "....mm..dd....",
+            "....m....d....",
+            "...mm....dd...",
+            "...mmmmmmdd...",
+        ],
+        1,
+        2,
+    )
+
+
+def sync_fire():  # Two bolts striking side by side.
+    return ascii_art(
+        [
+            "....tt.....tt.",
+            "...tt.....tt..",
+            "..tt.....tt...",
+            ".ttttt..ttttt.",
+            "...tt.....tt..",
+            "..tt.....tt...",
+            ".tt.....tt....",
+            "tt.....tt.....",
+        ],
+        1,
+        4,
+    )
+
+
+def overdrive():  # A gear with a bolt through it.
+    return ascii_art(
+        [
+            ".....mm.......",
+            "..m..mm..m....",
+            ".mmmmllmmmm...",
+            "..mllllllm....",
+            "..mll..tt.m...",
+            "mmml..tt..lmm.",
+            "mmml.tttt.lmm.",
+            "..mll..tt.m...",
+            "..mll.tt.lm...",
+            ".mmmmllmmmm...",
+            "..m..mm..m....",
+            ".....mm.......",
+        ],
+        1,
+        2,
+    )
+
+
 ICONS = {
     "intervene": intervene,
     "shield_wall": shield_wall,
@@ -499,6 +627,12 @@ ICONS = {
     "cataclysm": cataclysm,
     "assassinate": assassinate,
     "contagion": contagion,
+    "shell_shock": shell_shock,
+    "bombard": bombard,
+    "payload": payload,
+    "relay": relay,
+    "sync_fire": sync_fire,
+    "overdrive": overdrive,
 }
 
 

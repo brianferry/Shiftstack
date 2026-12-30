@@ -1,14 +1,14 @@
 # gdlint: disable=max-public-methods
 extends GutTest
-## Dual Mode inside the real game: pair select from the menu, the two-board
-## stage (switching by key and touch, garbage routing, the idle board rising),
-## failing and retrying, the skill trees in turn, the Dual save and Continue,
-## the win that unlocks the Rogue, and the partner AI on the idle board.
+## A run inside the real game (every run is a pair, D-026): pair select from
+## the menu, the two-board stage (switching by key and touch, garbage routing,
+## the idle board rising), failing and retrying, the skill trees in turn, the
+## save and Continue, the unlocks along the road, and the partner AI on the
+## idle board.
 
 const MAIN := preload("res://game/main.tscn")
 const DUO_BOT := preload("res://tests/helpers/duo_bot.gd")
 const TEST_RUN := "user://test_dual_run.save"
-const TEST_DUAL_RUN := "user://test_dual_run_dual.save"
 const TEST_SAVE := "user://test_dual_quest.save"
 const TEST_SETTINGS := "user://test_dual_settings.cfg"
 
@@ -24,7 +24,6 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
-	game.dual_run_path = TEST_DUAL_RUN
 	game.profile_path = "user://test_profile_dual.save"
 	add_child_autofree(game)
 	battle = game.battle
@@ -40,7 +39,7 @@ func after_each() -> void:
 		b.reset(1)
 	Settings.reset_to_defaults()
 	Settings.save_path = _real_settings_path
-	for p in [TEST_SAVE, TEST_RUN, TEST_DUAL_RUN, TEST_SETTINGS]:
+	for p in [TEST_SAVE, TEST_RUN, TEST_SETTINGS]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
@@ -59,12 +58,13 @@ func press(name: StringName) -> void:
 		game._unhandled_input(action(name))
 
 
-## From the menu, with the keys: Dual Mode, then the two classes.
+## From the menu, with the keys: New Run, then the two classes (every class
+## open).
 func open_dual(left: StringName = Classes.KNIGHT, right: StringName = Classes.MAGE) -> void:
-	game.profile.normal_wins = 2  # Dual opens; the Healer too.
-	game.menu_index = game.menu_items().find(&"dual")
+	game.profile.best_stage = Campaign.stage_count()
+	game.menu_index = game.menu_items().find(&"new")
 	press(&"swap")
-	assert_eq(game.screen, game.Screen.CLASS_SELECT, "Dual Mode opens pair select")
+	assert_eq(game.screen, game.Screen.CLASS_SELECT, "New Run opens pair select")
 	var select: ClassSelect = game.class_select
 	assert_eq(select.picks, 2)
 	for role in [left, right]:
@@ -102,23 +102,20 @@ func banner() -> String:
 
 func test_pair_select_starts_a_dual_stage_with_both_classes() -> void:
 	open_dual(Classes.HEALER, Classes.KNIGHT)
-	assert_true(game.dual)
 	assert_eq(game.heroes.size(), 2)
 	assert_eq([game.heroes[0].role, game.heroes[1].role], [Classes.HEALER, Classes.KNIGHT])
 	assert_eq(battle.party.size(), 2)
 	assert_true(game.boards[0].active and game.boards[1].active, "both boards run")
 	assert_true(game.boards[1].visible)
-	assert_eq(game.boards[0].position, Layout.board_pos(false, true, 0))
-	assert_eq(game.boards[1].position, Layout.board_pos(false, true, 1))
+	assert_eq(game.boards[0].position, Layout.board_pos(false, 0))
+	assert_eq(game.boards[1].position, Layout.board_pos(false, 1))
 	assert_eq(game.focused, 0, "starts on the left board")
 	assert_true(game.boards[0].player_controlled)
 	assert_false(game.boards[1].player_controlled)
-	assert_true(Profile.load_from(game.profile_path).dual_played, "saved: the Healer unlocks")
 
 
 func test_pair_select_refuses_a_repeat_and_back_unpicks() -> void:
-	game.profile.normal_wins = 1
-	game.menu_index = game.menu_items().find(&"dual")
+	game.menu_index = game.menu_items().find(&"new")
 	press(&"swap")
 	var select: ClassSelect = game.class_select
 	select._lock = 0.0
@@ -130,24 +127,31 @@ func test_pair_select_refuses_a_repeat_and_back_unpicks() -> void:
 	assert_eq(select.picked.size(), 0, "Back un-picks")
 	select.go_back()
 	assert_eq(game.screen, game.Screen.MENU)
-	assert_eq(game.menu_items()[game.menu_index], &"dual", "back on the Dual row")
+	assert_eq(game.menu_items()[game.menu_index], &"new", "back on the New Run row")
 
 
-func test_the_mecha_cant_be_picked_for_dual() -> void:
-	var who := Profile.new()
-	who.normal_wins = 2
-	who.dual_wins = 1
-	who.wins_by_class = {Classes.KNIGHT: 1, Classes.MAGE: 1, Classes.HEALER: 1}
+func test_a_new_player_picks_from_the_knight_and_the_healer() -> void:
 	var select: ClassSelect = game.class_select
-	select.open(who, 2)
-	select._lock = 0.0
-	select.index = Classes.ROSTER.find(Classes.MECHA)
-	assert_false(select.pick(), "Normal Mode only")
-	select.open(who, 1)
-	select._lock = 0.0
-	select.index = Classes.ROSTER.find(Classes.MECHA)
-	assert_true(select.can_pick(Classes.MECHA), "fine for Normal")
+	select.open(Profile.new())
+	for role in Classes.ROSTER:
+		var open := role in [Classes.KNIGHT, Classes.HEALER]
+		assert_eq(select.can_pick(role), open, role)
+		assert_eq(select.state_text(role), "Ready" if open else "LOCKED", role)
 	select.visible = false
+
+
+func test_the_mecha_plays_a_pair_once_unlocked() -> void:
+	var who := Profile.new()
+	who.record_clear(Campaign.stage_count())
+	var select: ClassSelect = game.class_select
+	select.open(who)
+	select._lock = 0.0
+	select.index = Classes.ROSTER.find(Classes.MECHA)
+	assert_true(select.pick(), "D-026: a full Dual kit")
+	select.index = Classes.ROSTER.find(Classes.ROGUE)
+	assert_true(select.pick())
+	assert_eq([game.screen, game.heroes[0].role], [game.Screen.PLAY, Classes.MECHA])
+	assert_eq(PartyPanel.combo_text(battle), "COMBO: SHRAPNEL")
 
 
 # --- Play -------------------------------------------------------------------
@@ -167,14 +171,6 @@ func test_switch_board_moves_control() -> void:
 	assert_eq(game.boards[1].cursor, b0 + Vector2i.UP, "the focused board moves")
 	game._input(action(&"switch_board"))
 	assert_eq(game.focused, 0, "and back")
-
-
-func test_switch_board_does_nothing_in_normal_mode() -> void:
-	game.start_run()
-	game._input(action(&"switch_board"))
-	assert_eq(game.focused, 0)
-	assert_true(game.board.player_controlled)
-	assert_false(game.boards[1].visible)
 
 
 func test_touching_the_other_board_takes_control_of_it() -> void:
@@ -206,10 +202,6 @@ func test_dual_scaling_is_pushed_down() -> void:
 	assert_almost_eq(
 		game.boards[1].rise_mult, Settings.rise_mult() * Campaign.DUAL["rise_mult"], 0.001
 	)
-	game.show_menu()
-	game.start_run()
-	assert_eq(battle.foe_mult["hp"], 1.0, "Normal is unscaled")
-	assert_almost_eq(game.board.rise_mult, Settings.rise_mult(), 0.001)
 
 
 func test_clears_feed_the_hero_of_their_own_board() -> void:
@@ -302,62 +294,83 @@ func test_stage_clear_opens_each_heros_tree_in_turn() -> void:
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2])
 
 
-func test_the_dual_run_saves_apart_and_continues() -> void:
-	game.start_run(Classes.ROGUE)  # A Normal run waits too.
-	game.show_menu()
+func test_the_run_saves_and_continues() -> void:
+	assert_eq(game.menu_items(), [&"new", &"options"] as Array[StringName], "no save: no row")
 	open_dual()
 	clear_stage()
 	game.show_menu()
-	assert_eq(
-		game.menu_items(),
-		[&"continue", &"continue_dual", &"new", &"dual", &"options"] as Array[StringName]
-	)
-	var row: Button = game.main_menu.button(&"continue_dual")
-	assert_string_contains(row.text, "Continue Dual  (Knight + Mage, stage 2)")
-	assert_eq(game.load_run()["heroes"][0].role, Classes.ROGUE, "the Normal save is untouched")
-	game.menu_index = game.menu_items().find(&"continue_dual")
+	assert_eq(game.menu_items(), [&"continue", &"new", &"options"] as Array[StringName])
+	var row: Button = game.main_menu.button(&"continue")
+	assert_string_contains(row.text, "Continue  (Knight + Mage, stage 2)")
+	game.menu_index = game.menu_items().find(&"continue")
 	press(&"swap")
-	assert_eq([game.screen, game.stage, game.dual], [game.Screen.PLAY, 2, true])
+	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2])
 	assert_eq(game.heroes[1].role, Classes.MAGE)
 
 
-func test_dual_asks_before_replacing_only_its_own_save() -> void:
+func test_new_run_asks_before_replacing_the_save() -> void:
 	open_dual()
 	game.show_menu()
 	game._lock = 0.0
-	game.menu_index = game.menu_items().find(&"dual")
+	game.menu_index = game.menu_items().find(&"new")
 	press(&"swap")
 	assert_eq(game.screen, game.Screen.MENU, "first press only asks")
-	assert_string_contains(game.main_menu.button(&"dual").text, "Replace saved run?")
-	game.menu_index = game.menu_items().find(&"new")
-	game.confirm_new = false
+	assert_string_contains(game.main_menu.button(&"new").text, "Replace saved run?")
 	press(&"swap")
-	assert_eq(game.screen, game.Screen.CLASS_SELECT, "Normal has no save: no question")
+	assert_eq(game.screen, game.Screen.CLASS_SELECT, "the second goes on")
 
 
-func test_dual_goes_on_past_normal_s_last_stage() -> void:
+func test_an_old_normal_save_offers_no_continue() -> void:
+	var f := FileAccess.open(TEST_RUN, FileAccess.WRITE)
+	f.store_var(
+		{"version": 3, "mode": "normal", "stage": 2, "score": 0, "heroes": [Hero.new().to_dict()]}
+	)
+	f = null
+	game.show_menu()
+	assert_eq(game.menu_items(), [&"new", &"options"] as Array[StringName])
+	assert_false(game.continue_run())
+
+
+func test_ember_peak_is_not_the_end() -> void:
 	open_dual()
-	game.stage = Campaign.stage_count()
+	game.stage = 4
 	game._start_stage()
 	assert_eq(game.battle.stage_info()["area_name"], "Ember Peak")
 	clear_stage()
-	assert_eq(game.screen, game.Screen.STAGE_CLEAR, "Ember Peak is not the end in Dual")
-	assert_eq(game.profile.dual_wins, 0)
+	assert_eq(game.screen, game.Screen.STAGE_CLEAR, "the road goes on")
+	assert_eq(game.profile.wins, 0)
+
+
+# D-026: the classes open along the road: the Mage at Ember Peak's boss, the
+# Rogue at the mid-boss, the Mecha at the win.
+func test_ember_peaks_boss_unlocks_the_mage() -> void:
+	game.start_run(Classes.KNIGHT, Classes.HEALER)
+	game.stage = 3
+	game._start_stage()
+	clear_stage()
+	assert_false(banner().contains("Unlocked"), "stage 3: nothing yet")
+	game.stage = 4
+	game._start_stage()
+	clear_stage()
+	assert_string_contains(banner(), "Unlocked: Mage!")
+	assert_eq(Profile.load_from(game.profile_path).best_stage, 4, "saved at once")
+	assert_true(game.profile.unlocked(Classes.MAGE))
+	assert_false(game.profile.unlocked(Classes.ROGUE))
 
 
 func test_clearing_ember_peak_goes_on_into_frostfell() -> void:
 	open_dual()
-	game.stage = Campaign.stage_count()
+	game.stage = 4
 	game._start_stage()
 	clear_stage()
 	game._lock = 0.0
 	game._banner_action()
 	while game.screen == game.Screen.SKILLS:
 		game.skill_tree.close()
-	assert_eq([game.screen, game.stage], [game.Screen.PLAY, Campaign.stage_count() + 1])
+	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 5])
 	assert_eq(battle.stage_name, "Frostfell I")
 	assert_eq(battle.enemy.name, "Frost Slime")
-	assert_eq(game.boards[0].level, Campaign.DUAL_STAGES[Campaign.stage_count()]["level"])
+	assert_eq(game.boards[0].level, Campaign.STAGES[4]["level"])
 	battle.foe_index = battle.foe_count() - 1
 	battle._spawn_enemy()
 	game._update_hud()
@@ -367,12 +380,12 @@ func test_clearing_ember_peak_goes_on_into_frostfell() -> void:
 
 
 func test_beating_the_mid_boss_unlocks_the_rogue() -> void:
-	open_dual()
-	game.stage = Campaign.midboss_stage(true) - 1
+	game.start_run(Classes.KNIGHT, Classes.HEALER)
+	game.stage = Campaign.midboss_stage() - 1
 	game._start_stage()
 	clear_stage()
-	assert_false(game.profile.dual_midboss, "the stage before: not yet")
-	game.stage = Campaign.midboss_stage(true)
+	assert_false(game.profile.unlocked(Classes.ROGUE), "the stage before: not yet")
+	game.stage = Campaign.midboss_stage()
 	game._start_stage()
 	battle.foe_index = battle.foe_count() - 1
 	battle._spawn_enemy()
@@ -382,33 +395,24 @@ func test_beating_the_mid_boss_unlocks_the_rogue() -> void:
 	assert_true(battle.enemy.boss, "drawn large")
 	clear_stage()
 	assert_eq(game.screen, game.Screen.STAGE_CLEAR, "the road goes on")
-	assert_true(game.profile.dual_midboss)
 	assert_string_contains(banner(), "MID-BOSS DEFEATED!")
-	assert_string_contains(banner(), "Unlocked: Rogue")
-	assert_true(Profile.load_from(game.profile_path).dual_midboss, "saved at once")
+	assert_string_contains(banner(), "Unlocked: Rogue!")
+	assert_eq(Profile.load_from(game.profile_path).best_stage, 6, "saved at once")
 	assert_true(game.profile.unlocked(Classes.ROGUE))
+	assert_false(game.profile.unlocked(Classes.MECHA))
 
 
-func test_normal_mode_has_no_mid_boss() -> void:
-	game.start_run(Classes.KNIGHT)
-	game.stage = 2
-	game._start_stage()
-	clear_stage()
-	assert_false(game.profile.dual_midboss)
-	assert_false(banner().contains("MID-BOSS"))
-
-
-func test_a_dual_save_past_normal_s_end_continues() -> void:
+func test_a_save_late_on_the_road_continues() -> void:
 	open_dual()
 	game.stage = 7
 	game.save_run()
 	game.show_menu()
 	game._lock = 0.0
-	game.menu_index = game.menu_items().find(&"continue_dual")
+	game.menu_index = game.menu_items().find(&"continue")
 	press(&"swap")
 	while game.screen == game.Screen.SKILLS:
 		game.skill_tree.close()
-	assert_eq([game.screen, game.stage, game.dual], [game.Screen.PLAY, 7, true])
+	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 7])
 	assert_eq(battle.stage_info()["area_name"], "Gloomwood")
 
 
@@ -445,23 +449,25 @@ func test_spare_points_with_every_skill_learned_skip_the_tree() -> void:
 	assert_eq(game.stage, 2)
 
 
-func test_dual_runs_leave_normal_best_progress_alone() -> void:
+func test_runs_record_best_progress() -> void:
 	open_dual()
 	clear_stage()
-	assert_eq(game.best["stage"], 0)
+	assert_eq(game.best["stage"], 1)
+	assert_eq(Saves.load_best(TEST_SAVE)["stage"], 1, "saved")
 
 
-func test_winning_dual_records_it_and_unlocks_the_rogue() -> void:
-	open_dual()
-	game.stage = Campaign.stage_count(true)
+func test_winning_records_it_and_unlocks_the_mecha() -> void:
+	game.profile.best_stage = Campaign.midboss_stage()
+	game.start_run(Classes.ROGUE, Classes.HEALER)
+	game.stage = Campaign.stage_count()
 	game._start_stage()
 	clear_stage()
 	assert_eq(game.screen, game.Screen.VICTORY)
 	var saved := Profile.load_from(game.profile_path)
-	assert_eq(saved.dual_wins, 1)
-	assert_true(saved.unlocked(Classes.ROGUE))
-	assert_string_contains(banner(), "Unlocked: Rogue")
-	assert_true(game.load_run(Saves.DUAL).is_empty(), "the finished run's save is gone")
+	assert_eq(saved.wins, 1)
+	assert_true(saved.unlocked(Classes.MECHA))
+	assert_string_contains(banner(), "Unlocked: Mecha!")
+	assert_true(game.load_run().is_empty(), "the finished run's save is gone")
 
 
 ## Steps only the partner AI, in `dt` steps for up to `seconds`, until row
@@ -501,10 +507,13 @@ func test_leaving_a_run_brings_the_menu_back_on_its_continue_row() -> void:
 	game.pause_menu.activate(&"quit")
 	game.pause_menu.activate(&"quit")
 	assert_eq(game.screen, game.Screen.MENU)
-	assert_eq(game.menu_items()[game.menu_index], &"continue_dual", "not on a shifted row")
+	assert_eq(game.menu_items()[game.menu_index], &"continue", "not on a shifted row")
 	game.menu_index = game.menu_items().find(&"new")
 	press(&"swap")
+	press(&"swap")  # Yes, replace the saved run.
 	game.class_select._lock = 0.0
+	game.class_select.pick()
+	game.class_select.index = Classes.ROSTER.find(Classes.HEALER)
 	game.class_select.pick()
 	press(&"back")
 	game.pause_menu.activate(&"quit")
@@ -512,17 +521,13 @@ func test_leaving_a_run_brings_the_menu_back_on_its_continue_row() -> void:
 	assert_eq(game.menu_items()[game.menu_index], &"continue")
 
 
-# Review F4: pair select kept the last focus, so after looking at the Mecha in
-# Normal select it opened on a card that can't be picked.
+# Review F4: pair select kept the last focus, so it could open on a card that
+# can't be picked.
 func test_pair_select_never_opens_on_a_card_it_cant_pick() -> void:
 	var who := Profile.new()
-	who.normal_wins = 2
-	who.dual_wins = 1
-	who.wins_by_class = {Classes.KNIGHT: 1, Classes.MAGE: 1, Classes.HEALER: 1}
 	var select: ClassSelect = game.class_select
-	select.open(who, 1)
 	select.index = Classes.ROSTER.find(Classes.MECHA)
-	select.open(who, 2)
+	select.open(who)
 	assert_true(select.can_pick(select.focused()), "opened on %s" % select.focused())
 	select.visible = false
 
@@ -588,24 +593,20 @@ func test_the_partner_takes_over_a_board_the_player_leaves() -> void:
 	assert_eq([row[2], row[3]], [0, 1], "the left board, once the player is on the right")
 
 
-# Phase 4 review F4: pair select names each card's Dual role and trees, and
-# the combo the second pick makes with the first; Normal select doesn't.
-func test_pair_select_shows_dual_roles_trees_and_the_pairs_combo() -> void:
+# Phase 4 review F4: pair select names each card's party role and trees, and
+# the combo the second pick makes with the first.
+func test_pair_select_shows_roles_trees_and_the_pairs_combo() -> void:
 	var who := Profile.new()
-	who.normal_wins = 2
-	who.dual_wins = 1
-	who.wins_by_class = {Classes.KNIGHT: 1, Classes.MAGE: 1, Classes.HEALER: 1}
+	who.best_stage = Campaign.stage_count()
 	var select: ClassSelect = game.class_select
 	var knight: Dictionary = select._cards[Classes.ROSTER.find(Classes.KNIGHT)]
 	var mecha: Dictionary = select._cards[Classes.ROSTER.find(Classes.MECHA)]
-	select.open(who, 1)
-	assert_eq((knight["role"] as Label).text, Classes.info(Classes.KNIGHT)["role"])
-	assert_eq(select.dual_text(Classes.KNIGHT), "", "Normal: no Dual words")
-	select.open(who, 2)
+	select.open(who)
 	assert_eq((knight["role"] as Label).text, "Tank")
 	assert_string_contains((knight["trees"] as Label).text, "Bulwark")
-	assert_string_contains((mecha["trees"] as Label).text, "Systems", "the Mecha keeps its own")
-	assert_eq(select.dual_text(Classes.KNIGHT), " Dual role: Tank.", "no combo before a pick")
+	assert_eq((mecha["role"] as Label).text, "DPS · break")
+	assert_string_contains((mecha["trees"] as Label).text, "Siege · Uplink")
+	assert_eq(select.dual_text(Classes.KNIGHT), " Party role: Tank.", "no combo before a pick")
 	select.picked = [Classes.KNIGHT] as Array[StringName]
 	assert_string_contains(select.dual_text(Classes.ROGUE), "With the Knight: Opening.")
 	select.index = Classes.ROSTER.find(Classes.ROGUE)
@@ -624,8 +625,8 @@ func test_every_dual_boss_name_fits_the_party_panel_uncut() -> void:
 	var panel: PartyPanel = game.party_panel
 	var w := panel.size.x - 2 * CombatPanel.PAD
 	var name_w := w - 100 - (CombatPanel.ICON + 4)  # Two "Weak to" icons, the widest.
-	for n in Campaign.stage_count(true):
-		var info := Campaign.stage_info(n + 1, true)
+	for n in Campaign.stage_count():
+		var info := Campaign.stage_info(n + 1)
 		if not info.has("boss"):
 			continue
 		var line: Array = panel.foe_line(info["boss"], name_w)

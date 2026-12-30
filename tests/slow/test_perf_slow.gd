@@ -1,6 +1,7 @@
 extends GutTest
-## Performance guard (slow). The bot plays a busy stage while the game's
-## per-frame work (board, battle, HUD) is timed directly, so the numbers are
+## Performance guard (slow). The bot plays the left board of a busy stage, the
+## partner AI the right, while the game's per-frame work (both boards, the
+## battle, the HUD and the partner) is timed directly, so the numbers are
 ## CPU cost, not headless frame pacing. Budgets are loose regression limits,
 ## far under a 16.7 ms frame, set from the first measurement (median about
 ## 0.15 ms, worst about 0.7 ms on the dev machine). Rendering was measured
@@ -26,10 +27,10 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_perf.save"
 	game.run_path = "user://test_run_perf.save"
-	game.dual_run_path = "user://test_run_dual_perf.save"
 	game.profile_path = "user://test_profile_perf.save"
 	add_child_autofree(game)
-	game.board.set_process(false)
+	for b: StackBoard in game.boards:
+		b.set_process(false)
 	game.battle.set_process(false)
 	game.set_process(false)
 	bot = BOT.new()
@@ -43,7 +44,8 @@ func before_each() -> void:
 func after_each() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.profile_path))
 	Sound.stop_all()
-	game.board.reset(1)
+	for b: StackBoard in game.boards:
+		b.reset(1)
 	Settings.reset_to_defaults()
 	Settings.save_path = _real_settings_path
 	for p in [
@@ -61,7 +63,8 @@ func test_game_frame_cost_stays_small_on_a_busy_board() -> void:
 	for i in FRAMES:
 		bot._process(DT)
 		var t0 := Time.get_ticks_usec()
-		game.board._process(DT)
+		for b: StackBoard in game.boards:
+			b._process(DT)
 		game.battle._process(DT)
 		game._process(DT)
 		costs.append((Time.get_ticks_usec() - t0) / 1000.0)

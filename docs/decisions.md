@@ -19,6 +19,85 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-026 · 2026-12-29 · One mode: Dual is the game
+- **Decision:** the user asked to "remove the normal mode and make the dual
+  mode the only mode in the game, rework the unlocks around just dual mode".
+  Through AskUserQuestion they chose:
+  - **"Full Dual kit" for the Mecha.** It plays pairs now, as "DPS · break",
+    with two trees of three (`Classes.DUAL_ROLE`, `dual_trees`): Siege
+    (**Shell Shock**: each cannon shot adds Break equal to its chain step →
+    **Bombard**: shots ×1.5 on a staggered foe → **Payload**: the full-Charge
+    shot also stalls the foe 1.5 s) and Uplink (**Relay**: each shot gives
+    the partner a swing at once → **Sync Fire**: the partner's ×3 chain also
+    fires the cannon → **Overdrive**: charge matches speed the partner's
+    swings 15% a stack, up to 3, 5 s). The rules are in `battle/cannon.gd`
+    (`Cannon.shot`, `Cannon.gun`) and `DualKit` (Overdrive). It has a combo
+    with each class (`Synergy.COMBOS`): Knight **Iron Wall** (shields and
+    plates: a plate each), Healer **Repair Cycle** (hearts: a quarter of the
+    Charge), Mage **Arc Charge** (freeze and charge: the next shot ×2), Rogue
+    **Shrapnel** (attacks: the Rogue's poison, 2 s). Its six icons are
+    original (`tools/build_skill_icons.py`). Its Charge now shows in the
+    party panel, in place of one buff row, as it did in the one-hero panel.
+  - **"Knight + Healer start" for the unlocks.** They follow the road
+    (`Profile.UNLOCK_STAGE`, by the furthest stage cleared, `best_stage`):
+    the Knight and the Healer from the start, the Mage by beating Ember
+    Peak's boss (stage 4), the Rogue by beating the mid-boss (stage 6), the
+    Mecha by winning a run (stage 12). Each clear that opens a class says
+    "Unlocked: X!" on its banner. An old profile keeps every class it had
+    open (`Profile._old_best_stage`), and its Dual wins become `wins`
+    (Normal's wins were not runs of this game, so they only open classes).
+  - **"Delete it all" for the cleanup,** in two commits: this one makes the
+    game one mode; the next deletes what only Normal used (its trees and
+    their rules, the one-hero panel and layout), gated by `tools/golden.sh`.
+
+  What changed with it:
+  - The menu is Continue (with a saved run), New Run and Options. New Run
+    opens pair select. The "? Mode" row and its lock are gone.
+  - One road, `Campaign.STAGES` (12 stages; Ember Peak's boss is a plain
+    one), and one run save at Dual's old path (`user://run_dual.save`), so a
+    waiting Dual run still continues. A Normal save is not read. Best
+    progress now records every run.
+  - The touch help names the Raise mode ("Hold Raise to lift"), which only
+    the one-hero help did before.
+  - **A shot needs half a Charge** (the user's call after review: "Canon
+    shots need 50% charge"). Charge builds by itself, so a chain, or with
+    Sync Fire every long chain of the partner's, fired scrap shots that
+    still spent the Arc Charge and gave Shell Shock's full Break and a
+    Relay swing. Now a chain fires the cannon only at half a full Charge
+    or more (`Classes.CANNON_MIN_SHARE` 0.5); below it nothing fires and
+    the Charge keeps building. The panel says when it will ("fires at
+    189"). Rejected: a 25% floor (recommended), and keeping every shot.
+  - The one-hero play screen's tile legend (each glyph and what it does) is
+    gone with Normal, so pair select shows the focused class's five tiles as
+    glyph and words under its detail line (`ClassSelect.key_words`). The
+    menu hint names the tiles by shape as well as color ("red weapons
+    strike, pink hearts heal").
+  - `tests/slow/test_balance_slow.gd` (Normal's sim) went in this commit, not
+    the next: it can't play a mode that is gone. `test_dual_slow` plays a
+    fourth pair, Mecha + Healer, and the golden trace plays three pairs that
+    cover every class.
+- **Why:** Dual is the game the user is building; Normal had become the
+  tutorial for it. The Mecha was the only class without pairs (D-018). The
+  sim held without a retune: all 40 runs won, median 475 s, a hero under
+  half HP in 25, the right-hand Knight targeted 74%, the partner alone loses
+  stage 1 in 10 of 10 seeds. The Mecha + Healer pair is the fastest (median
+  405 s with the half-Charge rule, against about 500 s for the others):
+  left as it is, since every target holds and the Mecha is the last unlock.
+- **Rejected:**
+  - For the Mecha: "Keep its own trees" (its Normal trees, Bulwark/Reactor
+    and Lock-on/Barrage, with a third tier each, plus the combos), and
+    "Remove the Mecha".
+  - For the unlocks: "Knight + Mage start" (the Healer at stage 4), and "All
+    four core open" (only the Mecha locked, by a win).
+  - For the cleanup: "Remove from the game only" (the Normal code left in
+    place, unused).
+- **Open:** the in-play help (2 lines under the party panel) names switch,
+  pause, swap and raise, but not the move keys; with the real key names a
+  move line is wider than the 320 px column. Moving a cursor is shown on
+  the menu and in Options.
+- **Status:** active. Supersedes D-002, D-004, D-006 and D-018, and the
+  Normal route of D-025's Rogue.
+
 ## D-025 · 2026-12-29 · Dual's mid-boss unlocks the Rogue; a third tier for the Dual trees
 - **Decision:** after D-024, the user asked for three things:
   - **A mid-boss that unlocks the Rogue.** Through AskUserQuestion they
@@ -65,7 +144,9 @@ conversations behind them. Each one names its source.
     and a 13th stage with a new boss of its own.
   - A third tier for the Normal trees too: Normal heroes rarely reach LV 25,
     so it would mostly go unseen, for about twice the work.
-- **Status:** active. Settles D-024's open notes.
+- **Status:** active, but the Rogue's unlock is now by the stage cleared
+  (D-026: the mid-boss's stage, for every profile), and `dual_midboss` is
+  read only to migrate an old profile. Settles D-024's open notes.
 
 ## D-024 · 2026-12-28 · Dual Mode's own road: four more areas
 - **Decision:** the user asked for about 10 more minutes of Dual Mode play.
@@ -230,7 +311,7 @@ conversations behind them. Each one names its source.
   onto tank, healer or DPS without a redesign. Four classes already give six
   pairs.
 - **Rejected:** making it a fifth Dual class, as a DPS.
-- **Status:** open. Revisit once the Dual roles have been played.
+- **Status:** superseded by D-026 (the Mecha plays pairs, "DPS · break").
 
 ## D-017 · 2026-12-28 · Dual synergies are always on, by tile kind and class pair
 - **Decision:** when the two heroes clear the same kind of tile within 5 s,
@@ -349,8 +430,8 @@ conversations behind them. Each one names its source.
 - **Decision:** a second mode, unlocked by the first Normal win and shown
   as "? Mode (locked)" until then. It plays the same four stages on two
   boards, each feeding its own hero, with foes scaled by `Campaign.DUAL`.
-- **Source:** 39a2926. **Status:** active (reworked by D-014 to D-017; its
-  road made longer by D-024).
+- **Source:** 39a2926. **Status:** superseded by D-026 (Dual is the only
+  mode; reworked by D-014 to D-017, its road made longer by D-024).
 
 ## D-005 · 2026-12-26 · The board and battle run at 125%
 - **Decision:** `Campaign.GAME_SPEED` 1.25 speeds up the board and battle.
@@ -369,7 +450,8 @@ conversations behind them. Each one names its source.
     and Healer.
   - The Mecha opens with all of them, and plays Normal only.
   - The unlocks are saved apart from runs (`Profile`).
-- **Source:** 8fecb81. **Status:** active.
+- **Source:** 8fecb81. **Status:** superseded by D-026 (unlocks by the stage
+  cleared; the Mecha plays pairs).
 
 ## D-003 · 2026-12-26 · Skills trigger on any match of their tile
 - **Decision:** most skills fire on any match of their tile
@@ -383,7 +465,8 @@ conversations behind them. Each one names its source.
 - **Decision:** the campaign is 4 stages, one area each, each ending in a
   boss, about 5 minutes in all. Retune with the `--slow` balance sim.
 - **Why:** it's a quick game.
-- **Source:** 8fecb81. **Status:** active.
+- **Source:** 8fecb81. **Status:** superseded by D-026 (one 12-stage road,
+  D-024's).
 
 ## D-001 · 2026-12-26 · How work is done here
 - **Decision:**

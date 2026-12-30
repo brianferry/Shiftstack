@@ -6,6 +6,12 @@
   {"frame": 6, "release": "swap"},
   {"frame": 27, "press": "swap"},
   {"frame": 28, "release": "swap"},
-  {"frame": 33, "node": "Board", "prop": "reduce_flashing", "expect": true}
+  {"frame": 30, "press": "cursor_right"},
+  {"frame": 31, "release": "cursor_right"},
+  {"frame": 32, "press": "cursor_right"},
+  {"frame": 33, "release": "cursor_right"},
+  {"frame": 34, "press": "swap"},
+  {"frame": 35, "release": "swap"},
+  {"frame": 39, "node": "Board", "prop": "reduce_flashing", "expect": true}
  ]
 }

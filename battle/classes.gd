@@ -10,11 +10,9 @@ const MAGE := &"mage"
 const HEALER := &"healer"
 const ROGUE := &"rogue"
 const MECHA := &"mecha"
-## Class select's order. Every class has content; the Mecha plays Normal
-## Mode only (NORMAL_ONLY).
+## Class select's order. Every class has content.
 const ROSTER: Array[StringName] = [KNIGHT, MAGE, HEALER, ROGUE, MECHA]
 const PLAYABLE: Array[StringName] = [KNIGHT, MAGE, HEALER, ROGUE, MECHA]
-const NORMAL_ONLY: Array[StringName] = [MECHA]
 ## Each Dual class's party role (D-015): the Tank holds the foe (Aggro), the
 ## Healer keeps the party up, the DPS deal damage and control or weaken it.
 const DUAL_ROLE: Dictionary = {
@@ -22,6 +20,7 @@ const DUAL_ROLE: Dictionary = {
 	HEALER: "Healer",
 	MAGE: "DPS · control",
 	ROGUE: "DPS · debuffs",
+	MECHA: "DPS · break",  ## D-026: Break and the partner's tempo.
 }
 
 ## id -> {glyphs (each tile kind's TileArt symbol, in StackBoard.Kind order),
@@ -31,7 +30,7 @@ const DUAL_ROLE: Dictionary = {
 ## (multipliers on Hero's base stats and per-level gains), swing (seconds
 ## between the hero's own attacks; 0 for none), bolt (that attack uses MAG),
 ## trees (the names of its two skill branches), dual_trees (the names of its
-## two Dual Mode branches; none for a Normal-only class), cannon (sword orbs
+## two Dual Mode branches), cannon (sword orbs
 ## also charge a cannon; optional)}
 const DATA: Dictionary = {
 	KNIGHT:
@@ -117,7 +116,8 @@ const DATA: Dictionary = {
 		"legend": ["Strike, charges", "Heal", "Plating: cuts hits", "Charge: the cannon", "EXP"],
 		"name": "Mecha",
 		"role": "Charge cannon",
-		"text": "Its cannon charges from attacks and Charge tiles. A chain fires it.",
+		"text":
+		"Its cannon charges from attacks and Charge tiles. A chain fires it at half Charge.",
 		"sprite": "mecha",
 		"tint": Color.WHITE,
 		"weapon": "",
@@ -127,6 +127,7 @@ const DATA: Dictionary = {
 		"swing": 0.0,
 		"bolt": false,
 		"trees": ["Systems", "Arsenal"],
+		"dual_trees": ["Siege", "Uplink"],
 		"cannon": true,
 	},
 }
@@ -138,6 +139,9 @@ const CHARGE_GAIN: float = 3.5
 const IDLE_CHARGE: float = 0.5
 ## Mecha: Charge holds at most this many times ATK; full, the cannon fires.
 const CHARGE_CAP: float = 21.0
+## Mecha: a chain fires the cannon only with at least this share of a full
+## Charge (D-026, so no shot is a scrap); below it, the Charge keeps building.
+const CANNON_MIN_SHARE: float = 0.5
 ## Mecha: the cannon's multiplier on Charge by chain step (a full Charge
 ## fires by itself at step 1); longer chains use the last.
 const CANNON_MULT: Array[float] = [0.0, 1.5, 2.5, 3.0, 3.5, 4.0]

@@ -14,7 +14,6 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_portrait.save"
 	game.run_path = "user://test_run_portrait.save"
-	game.dual_run_path = "user://test_run_dual_portrait.save"
 	game.profile_path = "user://test_profile_portrait.save"
 	game.force_portrait = true
 	add_child_autofree(game)
@@ -26,7 +25,7 @@ func before_each() -> void:
 func after_each() -> void:
 	Sound.stop_all()
 	Settings.last_device = Settings.Device.KEYBOARD
-	for p in [game.save_path, game.run_path, game.dual_run_path, game.profile_path]:
+	for p in [game.save_path, game.run_path, game.profile_path]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
@@ -41,43 +40,19 @@ func test_a_portrait_window_gets_the_portrait_layout() -> void:
 	assert_eq(get_tree().root.content_scale_size, Layout.PORTRAIT_SIZE)
 
 
-func test_normal_mode_in_portrait_has_a_big_board_and_everything_fits() -> void:
-	game.start_run()
-	var b: StackBoard = game.board
-	assert_eq(b.scale, Vector2.ONE * 1.7, "tiles 68 px")
-	assert_eq(game.battle.width, 720.0)
-	var board := Layout.board_rect(true, false, 0)
-	var parts := {
-		"board": board,
-		"strip": Layout.strip_rect(true),
-		"panel": Layout.COMBAT_PANEL[true],
-		"menu button": Layout.touch_rect(true, "menu"),
-		"raise button": Layout.touch_rect(true, "raise"),
-	}
-	for k: String in parts:
-		assert_true(on_screen(parts[k]), "%s is on screen" % k)
-	var names := parts.keys()
-	for i in names.size():
-		for j in range(i + 1, names.size()):
-			var a: Rect2 = parts[names[i]]
-			assert_false(a.intersects(parts[names[j]]), "%s clear of %s" % [names[i], names[j]])
-	assert_true(
-		board.position.y - 30 * b.scale.y >= Layout.strip_rect(true).end.y,
-		"the threat line fits between the strip and the well"
-	)
-	assert_false(game.get_node("HUD/Side").visible, "the side cards give way to the header")
-
-
-func test_dual_mode_in_portrait_places_both_boards_under_the_party_bar() -> void:
+func test_portrait_places_both_boards_under_the_party_bar() -> void:
 	game.start_run(Classes.KNIGHT, Classes.MAGE)
-	var left := Layout.board_rect(true, true, 0)
-	var right := Layout.board_rect(true, true, 1)
+	assert_eq(game.battle.width, 720.0)
+	var left := Layout.board_rect(true, 0)
+	var right := Layout.board_rect(true, 1)
 	assert_eq(game.boards[1].position, right.position)
 	assert_eq(game.boards[1].scale, Vector2.ONE * 1.3)
 	assert_true(game.party_panel.wide)
 	var bar: Rect2 = Layout.PARTY_PANEL[true]
-	for r: Rect2 in [left, right, bar]:
+	var strip := Layout.strip_rect(true)
+	for r: Rect2 in [left, right, bar, strip]:
 		assert_true(on_screen(r))
+		assert_false(r != strip and r.intersects(strip), "%s clear of the strip" % r)
 	assert_false(left.intersects(right))
 	assert_true(left.position.y - 30 * 1.3 >= bar.end.y, "the threat line clears the bar")
 	for which in ["menu", "raise"]:
@@ -129,7 +104,7 @@ func test_turning_the_phone_mid_stage_moves_the_fight_along() -> void:
 	var hero_x: float = game.battle.party[0].x
 	game.force_portrait = true
 	assert_almost_eq(game.battle.party[0].x, hero_x * 0.75, 0.01, "the hero moved with the strip")
-	assert_eq(game.board.position, Layout.board_pos(true, false, 0))
+	assert_eq(game.board.position, Layout.board_pos(true, 0))
 	game.force_portrait = false
 	assert_almost_eq(game.battle.party[0].x, hero_x, 0.01)
 	assert_eq(get_tree().root.content_scale_size, Layout.LANDSCAPE_SIZE)

@@ -181,30 +181,13 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 24
 text = "    Continue"
 
-[node name="ContinueDual" type="Button" parent="HUD/Menu"]
-visible = false
-custom_minimum_size = Vector2(380, 48)
-layout_mode = 2
-size_flags_horizontal = 4
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "    Continue Dual"
-
 [node name="Start" type="Button" parent="HUD/Menu"]
 custom_minimum_size = Vector2(380, 48)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 theme_override_font_sizes/font_size = 24
-text = "»  Normal Mode"
-
-[node name="Dual" type="Button" parent="HUD/Menu"]
-custom_minimum_size = Vector2(380, 48)
-layout_mode = 2
-size_flags_horizontal = 4
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "    ? Mode  (locked)"
+text = "»  New Run"
 
 [node name="Options" type="Button" parent="HUD/Menu"]
 custom_minimum_size = Vector2(380, 48)
@@ -226,9 +209,9 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.6, 0.65, 1)
 theme_override_font_sizes/font_size = 16
 text = "Swap tiles to make lines of 3+. Every cleared tile
-flies down to your hero: red strikes, pink heals,
-blue guards, yellow is your special, stars give EXP.
-Beat four areas of foes. Every 5 levels, learn a skill.
+flies down to its board's hero: red weapons strike, pink
+hearts heal, blue guards, yellow is the special, stars give EXP.
+Two boards, two heroes: play one, a partner AI the other.
 Up / Down choose, Space select"
 horizontal_alignment = 1
 

@@ -1,9 +1,11 @@
 # Shiftstack
 
-A small Godot 4.7 puzzle adventure. A panel-swap board (match 3+, chains,
-rising stack, garbage) feeds a hero who fights through a short campaign in a
-battle strip at the bottom: 4 stages, one per area, each ending in a boss,
-about 5 minutes in all. Each cleared tile flies to the hero as an orb:
+A small Godot 4.7 puzzle adventure. Two panel-swap boards (match 3+,
+chains, rising stacks, garbage) each feed a hero; the pair fights through a
+campaign in a battle strip at the bottom: 12 stages over eight areas, about
+8 to 9 minutes for the bot (a person takes about twice as long). The player
+plays one board at a time; a partner AI plays the other. Each cleared tile
+flies to its board's hero as an orb:
 
 | Tile | Effect |
 |---|---|
@@ -18,68 +20,78 @@ Each class draws the five in its own symbols and words (`Classes.glyphs`,
 The rules are `Kit.on_orb` (`battle/kit.gd`); chance (crits, dodges, procs)
 rolls on Battle's seeded `Dice` (`battle/dice.gd`).
 
-Enemy heavy attacks hit harder and drop garbage on the board. Chains and 4+
-combos (plain 3-matches only through the Knight's Bash) fill the foe's Break
-gauge. A full gauge
-staggers the foe: no attacks and ×1.5 damage for 3 s. The same clears during a
-heavy attack's wind-up counter it. A threat line over the well shows the next
-hit, so the player can keep their eyes on the board. If the stack tops out or
-the hero falls, the stage fails, and R retries it. Back (Esc, pad B or Start,
-the touch Menu button) never leaves a stage at once: it opens the pause
-menu (`ui/pause_menu.gd`: Resume, Retry stage, Quit to menu); Retry and Quit ask
-again, then puts the heroes and score back to the stage's start.
+There is one mode (D-026: the one-hero Normal Mode is gone; the code and
+some names still say "Dual", e.g. `Campaign.DUAL`, `DualKit`). The main
+menu is Continue (with a saved run), New Run and Options; focus, hover or a
+tap shows each row's tip in a bar at the bottom. New Run opens pair select
+(`ClassSelect.open(profile, 2)`): the left board's class, then a different
+one for the right. Each card names the class's party role and trees, and
+the second pick names the pair's combo.
 
-The player picks a class first (`battle/classes.gd`): Knight (physical),
-Mage (magic bolt swing), Healer (stronger heals; a heart at full HP smites),
-Rogue (fast swing) or Mecha (charge cannon). Each has its own stats from the Knight's table. Only
-the Knight is open at first; the others unlock through `game/profile.gd`
-(`Profile`, saved apart from the run): the Mage on a Normal win, the Healer
-on playing Dual or two Normal wins, the Rogue on beating Dual's mid-boss
-(`Profile.dual_midboss`, D-025; an older Dual win counts too) or Normal wins
-with the Knight, Mage and Healer. The Mecha unlocks with all of them and
-plays Normal Mode only (`Classes.NORMAL_ONLY`): it makes no swings of its
-own. Its attack orbs strike and also store Charge (`PartyMember.charge`,
-capped), which builds slowly by itself too. A chain fires it as a cannon
-shot once the chain's orbs land, ×2.5 to ×4 by chain step
-(`Classes.CANNON_MULT`, `Kit.cannon`); a full Charge fires by itself at ×1.5. Class select (`ui/class_select.tscn`) shows
-locked classes as black silhouettes with their unlock rule in text.
+Enemy heavy attacks hit harder and drop garbage on the board of the hero
+they hit. Chains and 4+ combos (plain 3-matches only through the Knight's
+Bash) fill the foe's Break gauge. A full gauge staggers the foe: no attacks
+and ×1.5 damage for 3 s. The same clears during a heavy attack's wind-up
+counter it, if that hit is aimed at this board's hero. A threat line over
+each well shows the next hit, so the player can keep their eyes on the
+board. If either stack tops out or either hero falls, the stage fails, and
+R retries it. Back (Esc, pad B or Start, the touch Menu button) never leaves
+a stage at once: it opens the pause menu (`ui/pause_menu.gd`: Resume, Retry
+stage, Quit to menu); Retry and Quit ask again, then put the heroes and
+score back to the stage's start.
 
-The main menu has **Normal Mode** and a second row shown as **? Mode
-(locked)** until the first Normal win; focus, hover or a tap shows the rule
-in a tip bar at the bottom. Unlocked, it is **Dual Mode**: two boards at
-once, each feeding its own hero, on a longer road (`Campaign.DUAL_STAGES`,
-D-024): Normal's four areas, with a plain boss at Ember Peak, then four of
-its own (Frostfell, Gloomwood, Storm Spire, Starfall Rift), each a stage
-ending in an elite and one ending in its boss, 12 stages in all. Halfway,
-Frostfell's boss, the Frost Colossus, is the mid-boss (`"midboss"`,
-`Campaign.midboss_stage`), and beating it unlocks the Rogue. Campaign's
-stage functions take the mode (`Campaign.stages(dual)`, `stage_info(n,
-dual)`; Battle asks for Dual's with two heroes); foes keep scaling by stage
-number. The new foes reuse Tiny Dungeon sprites, tinted,
-and three originals drawn by `tools/build_foe_sprites.py`. Pair select
-(`ClassSelect.open(profile, 2)`) picks the left board's class, then a
-different one for the right; the Mecha's card says "Normal Mode only". The
-boards sit either side of a shared party panel (`ui/party_panel.gd`), the
-heroes at either end of the strip with the foe between them. The foe hits
-whoever has the most aggro (`battle/aggro.gd`: damage dealt, half of
+The classes (`battle/classes.gd`): Knight (physical), Mage (magic bolt
+swing), Healer (stronger heals; a heart at full HP smites), Rogue (fast
+swing) and Mecha (charge cannon). Each has its own stats from the Knight's
+table. The Mecha makes no swings of its own: its attack orbs strike and
+also store Charge (`PartyMember.charge`, capped), which builds slowly by
+itself too. A chain fires it as a cannon shot once the chain's orbs land,
+×2.5 to ×4 by chain step (`Classes.CANNON_MULT`, `Kit.cannon`), but only with
+at least half a full Charge (`Classes.CANNON_MIN_SHARE`,
+`PartyMember.charge_to_fire`; below it the Charge keeps building); a full
+Charge fires by itself at ×1.5. The party panel shows its Charge in words
+("CHARGE 120 / 378 · fires at 189").
+
+Unlocks (`game/profile.gd`, `Profile`, saved apart from the run; D-026) go
+by the furthest stage cleared (`Profile.best_stage`, `UNLOCK_STAGE`): the
+Knight and the Healer from the start, the Mage by beating Ember Peak's boss
+(stage 4), the Rogue by beating the mid-boss (stage 6), the Mecha by winning
+a run (stage 12). The clear that opens a class says "Unlocked: X!" on its
+banner. An old profile (Normal and Dual wins, the mid-boss) keeps every
+class it had open (`Profile._old_best_stage`). Class select shows locked
+classes as black silhouettes with their unlock rule in text.
+
+The road (`Campaign.STAGES`, D-024): Meadow, Caverns, Haunted Crypt and
+Ember Peak (whose boss is a plain one), then Frostfell, Gloomwood, Storm
+Spire and Starfall Rift, each a stage ending in an elite and one ending in
+its boss, 12 stages in all. Halfway, Frostfell's boss, the Frost Colossus,
+is the mid-boss (`"midboss"`, `Campaign.midboss_stage`). Foes keep scaling
+by stage number. Dual's foes reuse Tiny Dungeon sprites, tinted, and three
+originals drawn by `tools/build_foe_sprites.py`.
+
+The boards sit either side of a shared party panel (`ui/party_panel.gd`),
+the heroes at either end of the strip with the foe between them. The foe
+hits whoever has the most aggro (`battle/aggro.gd`: damage dealt, half of
 healing, a Tank's at double and also from each Shield orb; it starts over
 with each foe, and taking the foe needs over 10% more than its target,
 `Aggro.STEAL_MARGIN`), and its heavy hits drop garbage on that hero's
 board. A plain hit's aim locks once it winds up, a heavy hit's when the hit
 before it lands, so the threat line stays true (`battle/foe_aim.gd`); the
-party panel shows each hero's AGGRO.
-Either stack topping out or either hero falling fails the stage. Switch board is
-Tab, LB or a tap on the other board; the focused board is framed and named
-ACTIVE in the panel. A partner AI (`board/partner_ai.gd`, seeded by the
-stage) plays the board the player isn't on, and takes over whichever one
-the player leaves. Foes and rising are scaled by `Campaign.DUAL` (foe HP
-×2.6, damage ×1.7), tuned by `tests/slow/test_dual_slow.gd`: a median run of
-about 8.4 min for the bot (a person takes about twice as long), and in Knight pairs the foe on the Knight most of the fight. A Dual win counts in `Profile.dual_wins`.
+party panel shows each hero's AGGRO. Switch board is Tab, LB or a tap on
+the other board; the focused board is framed and named ACTIVE in the panel.
+A partner AI (`board/partner_ai.gd`, seeded by the stage) plays the board
+the player isn't on, and takes over whichever one the player leaves. Foes
+and rising are scaled by `Campaign.DUAL` (foe HP ×2.6, damage ×1.7), tuned
+by `tests/slow/test_dual_slow.gd`: a median run of about 8 min for the bot,
+and in Knight pairs the foe on the Knight most of the fight. A win counts in
+`Profile.wins`.
 
-In Dual each class has two Dual trees in place of its Normal ones
-(`Skills.DUAL_TREES`, branches 2 and 3, named by `Classes.info(role)
-["dual_trees"]`; D-015), built on its party role (`Classes.DUAL_ROLE`).
-Their rules are in `battle/dual_kit.gd` (DualKit), a no-op for a party of one:
+Each class has two party trees (`Skills.DUAL_TREES`, branches 2 and 3,
+named by `Classes.info(role)["dual_trees"]`; D-015), built on its party role
+(`Classes.DUAL_ROLE`), each three deep (`Skills.DUAL_TIERS`, so
+`Skills.tiers(role, true)`). Their rules are in `battle/dual_kit.gd`
+(DualKit) and, for the Mecha's cannon, `battle/cannon.gd` (Cannon); both are
+no-ops beyond Kit for a party of one:
 - Knight, Tank: Bulwark (Taunt: a shield match leaps 20% past the
   partner's aggro and draws the next hit and its garbage → Intervene: the
   Shield soaks the partner's hits too), Vanguard (Shield Wall: a bash match
@@ -104,11 +116,17 @@ Their rules are in `battle/dual_kit.gd` (DualKit), a no-op for a party of one:
   poisoned foe takes 20% more from both → Cripple: its hits 25% weaker).
   Third tiers: Assassinate (double on a foe under 25% HP), Contagion (a
   foe that falls poisoned passes it on).
+- Mecha, DPS break (D-026): Siege (Shell Shock: each cannon shot adds Break
+  equal to its chain step → Bombard: shots ×1.5 on a staggered foe →
+  Payload: the full-Charge shot also stalls the foe 1.5 s), Uplink (Relay:
+  each shot gives the partner a swing at once → Sync Fire: the partner's ×3
+  chain fires the cannon too, `Cannon.gun` → Overdrive: charge matches
+  speed the partner's swings 15% a stack, up to 3).
 
 The audit in D-023 keeps each skill to one job: one aggro skill (Taunt), and
 only the Rogue rewards not being the foe's target.
 
-A save's skills from the other mode's trees, or removed ones, give their
+A save's skills from the old Normal trees, or removed ones, give their
 point back (`Hero.from_dict(d, dual)`).
 
 Synergies need no points (`battle/synergy.gd`, D-017, D-021): when both
@@ -116,51 +134,51 @@ heroes match the same kind within 5 s (wall time), it resonates for both:
 Attack SURGE (+25% damage, 5 s), Heart MEND (5% of max HP), Defense GUARD
 (a small ward), Special BREAKER (2 Break points), Star INSIGHT (+50% star
 EXP, 5 s); that pair of clears is used up. Each class pair's combo fires on
-top: Knight + Healer Holy Bulwark, Knight + Mage Iron Frost, Knight + Rogue
-Opening, Healer + Mage Clarity, Healer + Rogue Second Wind, Mage + Rogue
-Crossfire (`Synergy.COMBOS`). Pair select names the pair's combo and each
-card's Dual role and trees; the party panel names the combo over the feed
-(landscape; portrait has no feed, only the shouts in the strip). A pair's
-combo fires once a clear, and a ward on a class without one reads WARD.
-The icons Tiny Dungeon has no tile
-for are drawn by `tools/build_skill_icons.py` (`Skills.icon_path`). After a
-stage each hero with a point gets their tree in turn, left board first.
+top (`Synergy.COMBOS`, ten pairs): Knight + Healer Holy Bulwark, Knight +
+Mage Iron Frost, Knight + Rogue Opening, Healer + Mage Clarity, Healer +
+Rogue Second Wind, Mage + Rogue Crossfire, and the Mecha's (D-026): Knight
+Iron Wall, Healer Repair Cycle, Mage Arc Charge, Rogue Shrapnel. The party
+panel names the combo over the feed (landscape; portrait has no feed, only
+the shouts in the strip). A pair's combo fires once a clear, and a ward on
+a class without one reads WARD. The icons Tiny Dungeon has no tile for are
+drawn by `tools/build_skill_icons.py` (`Skills.icon_path`). After a stage
+each hero with a point gets their tree in turn, left board first.
 
 The board and battle run at `Campaign.GAME_SPEED` (125%), but not the
 cursor, menus, text, buff timers or the hero's own swing.
 
 Every 5 hero levels gives a skill point (once every skill is learned, spare
-points wait and the tree no longer opens: `Skills.has_choice`), spent after the stage on the
-class's 2 trees × 2 tiers (`battle/skills.gd`; `Skills.TIERS`; a Dual
-tree is 3 deep, `Skills.DUAL_TIERS`, so `Skills.tiers(role, dual)`). The skills
-are combo-driven: any match of a skill's tile (`Skills.BIG_CLEAR`, 3), or a
-chain, adds timed stacks (`battle/buffs.gd`, 5 s, up to 3 unless the skill
-has a `"cap"`), as with the Knight's Rage: up to 5, each +50% to strikes and
-swings and 10% faster swings. Knight: Rage, Cleave (crits) / Fortify (hits
-sent back), Tower. Healer: Zeal, Volley / Overflow, Reflect. A save naming a
-removed skill refunds its point (`Hero.from_dict`). Break and Counter still
-need a chain or a 4+ clear. Their rules are pure, in `battle/kit.gd`;
-`battle/member.gd` holds a party member's buffs, and `battle/battle_view.gd`
-draws the strip.
+points wait and the tree no longer opens: `Skills.has_choice`), spent after
+the stage. The skills are combo-driven: any match of a skill's tile
+(`Skills.BIG_CLEAR`, 3), or a chain, adds timed stacks (`battle/buffs.gd`,
+5 s, up to 3 unless the skill has a `"cap"`). The old Normal trees (Rage,
+Cleave, Fortify and the rest, branches 0 and 1) are still in `skills.gd` and
+`kit.gd` but no hero can learn them; the next commit deletes them. Break and
+Counter still need a chain or a 4+ clear. Their rules are pure, in
+`battle/kit.gd`; `battle/member.gd` holds a party member's buffs, and
+`battle/battle_view.gd` draws the strip.
 
-The combat panel (`ui/combat_panel.gd`, right of the board) spells the fight
-out: the hero's HP and EXP, each buff with what it does now and its timer
-(or, with none up, how to set off the learned skills), the foe's HP, its next
-attack in words ("HEAVY in 1.8 s", "COUNTER NOW"), the Break gauge and its
-status, and a feed of the last clears with what each did
-(`battle/combat_feed.gd`, filled by Battle as orbs land).
+The party panel (`ui/party_panel.gd`, between the boards; it extends
+`ui/combat_panel.gd`, the one-hero panel, now hidden) spells the fight out:
+each hero's HP, AGGRO and buffs with what each does now and its timer (or,
+with none up, how to set off the learned skills), the Mecha's Charge, the
+foe's HP, its next attack in words ("HEAVY in 1.8 s · on MAGE", "COUNTER
+NOW"), the Break gauge and its status, and a feed of the last clears with
+what each did (`battle/combat_feed.gd`, filled by Battle as orbs land).
 
-Each mode has its own run save (`game/saves.gd`, v3: mode, stage, score and
-the heroes; a v2 Normal save still loads), written at each stage start, at
-each stage clear and whenever a skill is learned, so the menu can offer
-Continue Normal and Continue Dual side by side (`ui/main_menu.gd`).
-A save at a stage clear (or in the skill tree after it) offers the tree
-first on Continue; a save at a stage's start goes straight in, so a point
-left unspent there waits for the next stage clear.
+The run save (`game/saves.gd`, v3: mode, stage, score and the two heroes;
+`user://run_dual.save`, Dual's old file, so a waiting Dual run continues; a
+one-hero save is not read) is written at each stage start, at each stage
+clear and whenever a skill is learned, so the menu can offer Continue. A
+save at a stage clear (or in the skill tree after it) offers the tree first
+on Continue; a save at a stage's start goes straight in, so a point left
+unspent there waits for the next stage clear. Best progress (`quest.save`)
+records every run.
 
 It plays with a keyboard, a controller (D-pad or left stick, A swap, X or RB
-raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag a tile sideways to
-swap, on-screen Raise and Menu buttons). Prompts name the device last used.
+raise, LB switch board, B or Start back, Y retry) or touch (tap to aim, drag
+a tile sideways to swap, tap the other board to play it, on-screen Raise and
+Menu buttons). Prompts name the device last used.
 
 On a window taller than wide (a phone held upright) the game lays itself out
 in portrait, 720×1280 (`game/layout.gd`: every position and scale for both
@@ -184,15 +202,17 @@ game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
              layout.gd (Layout: landscape and portrait positions; data),
              hud_view.gd (HudView: the HUD text drawn around the board,
              and the prompt texts for the device in use),
-             profile.gd (Profile: unlocks; pure, saved to profile.save),
-             saves.gd (Saves: best progress and a run save per mode; pure)
+             profile.gd (Profile: unlocks by the stage cleared; pure, saved
+             to profile.save),
+             saves.gd (Saves: best progress and the run save; pure)
 board/       board.gd: StackBoard, every puzzle rule
              board_view.gd (BoardView: draws the board; reads only)
              threat_line.gd (ThreatLine: the next hit over the well)
              tile_art.gd (TileArt: tile faces, glyphs, garbage slabs)
-             partner_ai.gd (PartnerAI: plays Dual's other board)
+             partner_ai.gd (PartnerAI: plays the board the player isn't on)
 battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
-             party of one hero, or two in the dual mode, by slot)
+             party of two heroes by slot, or one, as the menu's backdrop
+             and in tests)
              hero.gd (Hero: class, stats, skill points, save data; pure)
              enemy.gd (Enemy: a foe's state, made from Campaign data)
              classes.gd (Classes: the roster's data, glyphs, tile words),
@@ -202,15 +222,17 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              battle_view.gd (BattleView: draws the strip)
              floats.gd (Floats: the strip's floating numbers and words)
              aggro.gd (Aggro: who the foe wants to hit in Dual; pure)
-             dual_kit.gd (DualKit: the Dual trees' rules; pure)
+             dual_kit.gd (DualKit: the party trees' rules; pure)
+             cannon.gd (Cannon: the Mecha's cannon in a party; pure)
              synergy.gd (Synergy: Dual's resonances and pair combos; pure)
              foe_aim.gd (FoeAim: whom the next hits go to; the threat line)
              combat_feed.gd (CombatFeed: the last events; pure)
              campaign.gd (Campaign: enemies, areas, stages, scaling; data)
              skills.gd (Skills: the skill trees' rules; pure)
 ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
-             combat_panel.gd (CombatPanel: the live fight beside the board),
-             party_panel.gd (PartyPanel: the same for Dual's two heroes),
+             combat_panel.gd (CombatPanel: the one-hero panel, hidden; the
+             base PartyPanel draws with),
+             party_panel.gd (PartyPanel: the live fight between the boards),
              main_menu.gd (MainMenu: the menu rows, their texts and tips),
              pause_menu.gd (PauseMenu: Resume, Retry, Quit to menu),
              portrait_rects.gd (PortraitRects: a menu's portrait rects),
@@ -245,7 +267,7 @@ export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded
 |---|---|
 | `tools/test.sh` | unit, integration, accessibility and e2e (about 10 s) |
 | `tools/test.sh --fast` | unit and accessibility (what the pre-commit hook runs) |
-| `tools/test.sh --slow` | balance sim: the autoplay bot plays the whole campaign as the Knight (40 seeds), as every class (10 seeds each), and the Dual campaign as three pairs (10 seeds each, with the share of the fight the foe spends on the Knight). Its tables print only in GUT's own log |
+| `tools/test.sh --slow` | balance sim: the duo bot plays the whole road as four pairs, the Mecha's included (10 seeds each, with the share of the fight the foe spends on the Knight), and the partner AI alone; plus the frame-cost guard. Its tables print only in GUT's own log |
 | `tools/test.sh --all` | everything |
 | `tools/drive.sh [name]` | visual scenarios; screenshots go to `tests/drive/out/` |
 | `tools/quality.sh [--bench]` | the quality report, `build/quality/report.md`: lint, complexity, Godot's analyzer, dead code, purity, duplication, sizes (about 2 min) |
@@ -277,13 +299,12 @@ These are summarized here; the full standard and its sources are in
 - **Rules stay testable:** use `step(delta)` methods and pure classes, with
   no rules in `_draw()`.
 - **Tests never write the player's real `user://` files.** Point
-  `Settings.save_path`, `game.save_path`, `game.run_path`,
-  `game.dual_run_path` and `game.profile_path` at `user://test_*`. Set the game's paths before `add_child`, because `_ready`
-  reads them.
-- **Campaign length:** edit `Campaign.STAGES` (Dual's road:
-  `Campaign.DUAL_STAGES`, tuned by `test_dual_slow.gd`). Tests check the data's shape,
+  `Settings.save_path`, `game.save_path`, `game.run_path` and
+  `game.profile_path` at `user://test_*`. Set the game's paths before
+  `add_child`, because `_ready` reads them.
+- **Campaign length:** edit `Campaign.STAGES`. Tests check the data's shape,
   not fixed counts. Retune with `--slow`, whose targets are constants at the
-  top of `tests/slow/test_balance_slow.gd`.
+  top of `tests/slow/test_dual_slow.gd`.
 - **Accessibility must not regress:**
   - flashing at 3 Hz or less
   - no information by color alone

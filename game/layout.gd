@@ -13,19 +13,12 @@ const STRIP: Dictionary = {
 	false: {"pos": Vector2(0, 530), "width": 960.0},
 	true: {"pos": Vector2(0, 88), "width": 720.0},
 }
-## Boards: [portrait][dual] -> {pos: [left, right], scale}. Room is left above
-## each well for its threat line and pending garbage (about 30 px at scale 1).
+## Boards: [portrait] -> {pos: [left, right], scale}, either side of the
+## party panel. Room is left above each well for its threat line and pending
+## garbage (about 30 px at scale 1).
 const BOARDS: Dictionary = {
-	false:
-	{
-		false: {"pos": [Vector2(360, 28), Vector2(360, 28)], "scale": 1.0},
-		true: {"pos": [Vector2(60, 40), Vector2(660, 40)], "scale": 1.0},
-	},
-	true:
-	{
-		false: {"pos": [Vector2(12, 336), Vector2(12, 336)], "scale": 1.7},
-		true: {"pos": [Vector2(24, 540), Vector2(384, 540)], "scale": 1.3},
-	},
+	false: {"pos": [Vector2(60, 40), Vector2(660, 40)], "scale": 1.0},
+	true: {"pos": [Vector2(24, 540), Vector2(384, 540)], "scale": 1.3},
 }
 ## The combat panel (Normal) and the party panel (Dual).
 const COMBAT_PANEL: Dictionary = {
@@ -69,18 +62,18 @@ static func screen_size(portrait: bool) -> Vector2i:
 
 
 ## Board `i`'s top-left (its well's, unscaled origin) and its scale.
-static func board_pos(portrait: bool, dual: bool, i: int) -> Vector2:
-	return BOARDS[portrait][dual]["pos"][i]
+static func board_pos(portrait: bool, i: int) -> Vector2:
+	return BOARDS[portrait]["pos"][i]
 
 
-static func board_scale(portrait: bool, dual: bool) -> float:
-	return BOARDS[portrait][dual]["scale"]
+static func board_scale(portrait: bool) -> float:
+	return BOARDS[portrait]["scale"]
 
 
 ## Board `i`'s well on screen.
-static func board_rect(portrait: bool, dual: bool, i: int) -> Rect2:
+static func board_rect(portrait: bool, i: int) -> Rect2:
 	var well := Vector2(StackBoard.COLS, StackBoard.ROWS) * StackBoard.CELL
-	return Rect2(board_pos(portrait, dual, i), well * board_scale(portrait, dual))
+	return Rect2(board_pos(portrait, i), well * board_scale(portrait))
 
 
 ## The battle strip on screen.
@@ -95,14 +88,13 @@ static func touch_rect(portrait: bool, which: String) -> Rect2:
 
 
 ## Moves the game's boards, strip, panels, buttons, banner and menus to the
-## layout for `g.portrait` and `g.dual`.
+## layout for `g.portrait`.
 static func apply(g: Game) -> void:
 	var p: bool = g.portrait
-	var dual: bool = g.dual
 	for i in g.boards.size():
 		var b: StackBoard = g.boards[i]
-		b.position = board_pos(p, dual, i)
-		b.scale = Vector2.ONE * board_scale(p, dual)
+		b.position = board_pos(p, i)
+		b.scale = Vector2.ONE * board_scale(p)
 	var battle: Battle = g.battle
 	battle.position = STRIP[p]["pos"]
 	battle.set_width(STRIP[p]["width"])

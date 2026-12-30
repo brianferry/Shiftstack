@@ -37,7 +37,6 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = TEST_SAVE
 	game.run_path = TEST_RUN
-	game.dual_run_path = "user://test_run_dual_touch.save"
 	game.profile_path = "user://test_profile_touch.save"
 	add_child_autofree(game)
 	board = game.board
@@ -118,6 +117,8 @@ func test_tapping_new_run_starts_a_stage() -> void:
 	await tap_control(game.get_node("HUD/Menu/Start"))
 	assert_eq(game.screen, game.Screen.CLASS_SELECT)
 	await tap_card(Classes.KNIGHT)
+	assert_eq(game.screen, game.Screen.CLASS_SELECT, "now the right board's hero")
+	await tap_card(Classes.HEALER)
 	assert_eq(game.screen, game.Screen.PLAY)
 	assert_eq(Settings.last_device, Settings.Device.TOUCH)
 
@@ -133,7 +134,7 @@ func test_tapping_a_locked_card_only_shows_how_to_unlock_it() -> void:
 	await tap_card(Classes.ROGUE)
 	assert_eq(game.screen, game.Screen.CLASS_SELECT)
 	assert_eq(game.class_select.focused(), Classes.ROGUE)
-	assert_string_contains(game.class_select.get_node("Detail").text, "Beat Dual Mode")
+	assert_string_contains(game.class_select.get_node("Detail").text, "Beat the mid-boss")
 	await tap_control(game.class_select.get_node("BackButton"))
 	assert_eq(game.screen, game.Screen.MENU, "the on-screen Back button")
 
@@ -156,6 +157,7 @@ func test_tapping_new_run_over_a_save_asks_first() -> void:
 	assert_string_contains(start.text, "Tap again")
 	await tap_control(start)
 	await tap_card(Classes.KNIGHT)
+	await tap_card(Classes.HEALER)
 	assert_eq(game.screen, game.Screen.PLAY)
 
 
@@ -216,10 +218,10 @@ func test_tapping_skills_selects_then_learns_and_continue_continues() -> void:
 	tree._lock = 0.0
 	var shield: Control = tree._cells[1][0]["name"].get_parent().get_parent()
 	await tap_control(shield)
-	assert_eq(tree.selected(), &"fortify", "first tap selects")
-	assert_false(game.hero.has_skill(&"fortify"))
+	assert_eq(tree.selected(), &"shield_wall", "first tap selects")
+	assert_false(game.hero.has_skill(&"shield_wall"))
 	await tap_control(shield)
-	assert_true(game.hero.has_skill(&"fortify"), "second tap learns")
+	assert_true(game.hero.has_skill(&"shield_wall"), "second tap learns")
 	await tap_control(tree.get_node("Continue"))
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2])
 
@@ -230,7 +232,7 @@ func test_touch_prompts_and_buttons() -> void:
 	game._process(0.0)
 	assert_true(game.raise_button.visible, "Raise shows on touch")
 	assert_true(game.menu_button.visible)
-	assert_string_contains(game.get_node("HUD/Side/Help").text, "Drag a tile")
+	assert_string_contains(game.dual_help, "Drag tiles")
 	clear_stage()
 	var banner: String = game.get_node("HUD/Banner").text
 	assert_string_contains(banner, "Tap  continue")
@@ -270,7 +272,10 @@ func test_pad_a_on_the_menu_starts_and_b_returns() -> void:
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	assert_eq(game.class_select.focused(), Classes.MAGE, "the D-pad moves between cards")
 	pad(JOY_BUTTON_DPAD_LEFT)
-	pad(JOY_BUTTON_A)
+	pad(JOY_BUTTON_A)  # The Knight on the left board,
+	pad(JOY_BUTTON_DPAD_RIGHT)  # past the locked Mage,
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	pad(JOY_BUTTON_A)  # the Healer on the right.
 	assert_eq(game.screen, game.Screen.PLAY)
 	assert_eq(Settings.last_device, Settings.Device.PAD)
 	pad(JOY_BUTTON_B)
@@ -288,6 +293,7 @@ func test_pad_a_on_the_menu_starts_and_b_returns() -> void:
 func test_touch_menu_button_pauses_and_quit_takes_two_taps() -> void:
 	await tap_control(game.get_node("HUD/Menu/Start"))
 	await tap_card(Classes.KNIGHT)
+	await tap_card(Classes.HEALER)
 	await wait_process_frames(1)
 	assert_true(game.menu_button.visible)
 	Input.action_press(&"back")
@@ -339,7 +345,7 @@ func test_pad_works_the_skill_tree_and_banners() -> void:
 	assert_eq(game.screen, game.Screen.SKILLS)
 	game.skill_tree._lock = 0.0
 	pad(JOY_BUTTON_A)
-	assert_true(game.hero.has_skill(&"rage"))
+	assert_true(game.hero.has_skill(&"taunt"))
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_A)
 	assert_eq([game.screen, game.stage], [game.Screen.PLAY, 2])
@@ -385,17 +391,21 @@ func finger_tap(pos: Vector2, index: int = 0) -> void:
 		get_tree().root.push_input(ev, true)
 
 
+# In portrait the banner lies over the boards (in landscape it sits between).
 func test_a_finger_on_the_retry_banner_does_not_aim_the_board() -> void:
+	game.force_portrait = true
 	game.start_run()
 	game._end_stage(game.Screen.FAILED, "FAILED")
 	game._lock = 0.0
 	board.cursor = Vector2i(2, 8)
 	await wait_process_frames(1)
-	var spot: Vector2 = game.get_node("HUD/Banner").get_global_rect().get_center()
+	var rect: Rect2 = game.get_node("HUD/Banner").get_global_rect()
+	var spot := Vector2(rect.position.x + 20, rect.get_center().y)
 	assert_ne(board.cell_at(board.to_local(spot)), StackBoard.NO_CELL, "banner is over the well")
 	finger_tap(spot)
 	assert_eq(game.screen, game.Screen.PLAY, "the tap retried")
 	assert_eq(board.cursor, Vector2i(2, 8), "and did not also aim the fresh board")
+	game.force_portrait = false
 
 
 func test_holding_raise_with_a_second_finger_keeps_the_drag() -> void:
@@ -486,9 +496,10 @@ func _tappable_controls(root: Node) -> Array[Control]:
 func test_touch_help_follows_the_raise_mode() -> void:
 	game.start_run()
 	Settings.last_device = Settings.Device.TOUCH
-	assert_string_contains(game.get_node("HUD/Side/Help").text, "Hold Raise")
+	assert_string_contains(game.dual_help, "Hold Raise")
 	Settings.set_option("raise_toggle", true)
-	assert_false(game.get_node("HUD/Side/Help").text.contains("Hold Raise"))
+	assert_false(game.dual_help.contains("Hold Raise"))
+	assert_string_contains(game.dual_help, "Tap Raise")
 
 
 func test_options_hint_follows_rebound_pad_directions() -> void:
@@ -505,37 +516,31 @@ func test_options_hint_follows_rebound_pad_directions() -> void:
 	assert_string_contains(hint, "LB", "left/right change values, so they are named too")
 
 
-# Rebinding directions lists four names instead of "D-pad"; the help must
-# still fit its card and stay off the board.
-func test_help_lines_fit_with_rebound_pad_directions() -> void:
+# The help under the party panel names four pad buttons; long names, and the
+# touch lines, must still fit its column (HudView._draw_dual_column: 320 px at 14 px).
+func test_help_lines_fit_with_rebound_pad_buttons() -> void:
 	game.start_run()
 	Settings.last_device = Settings.Device.PAD
-	Settings.rebind_pad(&"cursor_up", JOY_BUTTON_LEFT_SHOULDER)  # Three D-pad names left.
-	await _assert_help_fits("one direction rebound")
-	var buttons: Array[JoyButton] = [
-		JOY_BUTTON_BACK, JOY_BUTTON_GUIDE, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK
-	]
-	var dirs: Array[StringName] = [&"cursor_up", &"cursor_down", &"cursor_left", &"cursor_right"]
-	for i in 4:
-		Settings.rebind_pad(dirs[i], buttons[i])
-	await _assert_help_fits("all four rebound")
-	buttons = [JOY_BUTTON_MISC1, JOY_BUTTON_PADDLE1, JOY_BUTTON_PADDLE2, JOY_BUTTON_TOUCHPAD]
-	for i in 4:
-		Settings.rebind_pad(dirs[i], buttons[i])
-	await _assert_help_fits("share, paddles and touchpad")
+	var actions: Array[StringName] = [&"switch_board", &"back", &"swap", &"raise"]
+	for buttons: Array in [
+		[JOY_BUTTON_BACK, JOY_BUTTON_GUIDE, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK],
+		[JOY_BUTTON_MISC1, JOY_BUTTON_PADDLE1, JOY_BUTTON_PADDLE2, JOY_BUTTON_TOUCHPAD],
+	]:
+		for i in 4:
+			Settings.rebind_pad(actions[i], buttons[i] as JoyButton)
+		await wait_process_frames(1)
+		_assert_help_fits()
+	Settings.last_device = Settings.Device.TOUCH
+	for toggle in [false, true]:
+		Settings.set_option("raise_toggle", toggle)
+		_assert_help_fits()
 
 
-func _assert_help_fits(case: String) -> void:
-	await wait_process_frames(1)
-	var help: Label = game.get_node("HUD/Side/Help")
-	assert_lt(
-		help.get_global_rect().end.x, board.global_position.x, "%s: ends before the well" % case
-	)
-	var font := help.get_theme_font(&"font")
-	var size := help.get_theme_font_size(&"font_size")
-	for line in help.text.split("\n"):
-		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		assert_lte(w, help.size.x, "%s: '%s' fits on one line" % [case, line])
+func _assert_help_fits() -> void:
+	var font := ThemeDB.fallback_font
+	for line in game.dual_help.split("\n"):
+		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		assert_lte(w, 320.0, "'%s' fits its column" % line)
 
 
 # The banner's lock swallows mashed input at a stage's end; a press made

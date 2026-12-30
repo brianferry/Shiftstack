@@ -2,9 +2,10 @@
 # Behavior oracle for refactors: the working tree must play exactly like
 # <base-ref> (default main). Both trees are copied to a scratch folder and run
 # side by side:
-#   1. tests/golden (a per-stage hash of board and battle state, every class)
-#      and the balance sims (the Knight campaign on fixed seeds, every class,
-#      the Dual pairs). Their printed results must match line for line.
+#   1. tests/golden (a per-stage hash of both boards and the battle, as pairs
+#      that cover every class) and the balance sim (tests/slow/test_dual_slow:
+#      every pair, the whole road). Their printed results must match line for
+#      line.
 #   2. Every drive scenario in the working tree must pass its own checks, and
 #      the scenarios in tools/quality/golden_stable.txt (the ones that repeat
 #      exactly; the rest run in real time) must match the base pixel for pixel.
@@ -23,7 +24,6 @@ for a in "$@"; do
 done
 GODOT="${GODOT:-$HOME/Applications/Godot/GodotStable.app}"
 WORK="${GOLDEN_DIR:-${TMPDIR:-/tmp}/shiftstack-golden}"
-SEEDS="3003,4004,5005,11,22,33,44,55"
 
 cleanup() { git -C "$ROOT" worktree remove --force "$WORK/base" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -45,9 +45,8 @@ trace() {
 	mkdir -p "$XDG_DATA_HOME"
 	"$GODOT" --headless --path "$tree" --import >/dev/null 2>&1 || true
 	{
-		for t in res://tests/golden/test_golden_trace.gd res://tests/slow/test_balance_slow.gd \
-			res://tests/slow/test_dual_slow.gd; do
-			SHIFTSTACK_SEEDS="$SEEDS" "$GODOT" --headless --path "$tree" -s addons/gut/gut_cmdln.gd \
+		for t in res://tests/golden/test_golden_trace.gd res://tests/slow/test_dual_slow.gd; do
+			"$GODOT" --headless --path "$tree" -s addons/gut/gut_cmdln.gd \
 				-gtest="$t" -glog=1 -gdisable_colors -gexit 2>&1 || true
 		done
 	} | grep -E '^    ' | grep -vE 'frame cost|^    at line|Orphans|\* \[@' > "$WORK/$1.trace"

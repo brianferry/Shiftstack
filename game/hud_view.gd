@@ -1,11 +1,11 @@
 class_name HudView
 extends RefCounted
-## The words and frames the game draws itself on the play screens: the tile
-## legend beside a landscape Normal board, Dual Mode's centre column, and in
-## portrait the header (stage, foe, score, the last message) and the controls
-## under the boards. Drawing only: the texts come from the game's HUD labels.
-## It also builds the HUD's prompt texts (banner keys, controls, menu hints),
-## named for the device last used, for the game to put in its labels.
+## The words and frames the game draws itself on the play screens: the centre
+## column between the boards in landscape, and in portrait the header (stage,
+## foe, score, the last message) and the controls under the boards. Drawing
+## only: the texts come from the game's HUD labels. It also builds the HUD's
+## prompt texts (banner keys, controls, menu hints), named for the device
+## last used, for the game to put in its labels.
 
 const PANEL_TEXT := Color(0.85, 0.85, 0.9)
 const DIM_TEXT := Color(0.6, 0.6, 0.65)
@@ -40,27 +40,6 @@ static func banner_lines(screen: int, skill_ready: bool) -> PackedStringArray:
 	return lines
 
 
-## How to play the board, for the help text.
-static func controls_text() -> String:
-	if Settings.last_device == Settings.Device.TOUCH:
-		return (
-			"Drag a tile sideways, or tap two, to swap.\n"
-			+ (
-				"Tap Raise to start or stop lifting."
-				if Settings.raise_toggle
-				else "Hold Raise to lift the stack."
-			)
-		)
-	var p := Settings.prompt
-	var move := Settings.moves_prompt()
-	if Settings.last_device == Settings.Device.PAD:
-		move += " or stick"
-	return (
-		"%s  move\n%s  swap   %s  raise   %s  pause"
-		% [move, p.call(&"swap"), p.call(&"raise"), p.call(&"back")]
-	)
-
-
 ## How to choose a menu row.
 static func choose_text() -> String:
 	if Settings.last_device == Settings.Device.TOUCH:
@@ -68,10 +47,11 @@ static func choose_text() -> String:
 	return "%s choose, %s select" % [Settings.moves_prompt(true), Settings.prompt(&"swap")]
 
 
-## Dual Mode's controls, for its centre column.
+## The controls, for the centre column.
 static func dual_help_text() -> String:
 	if Settings.last_device == Settings.Device.TOUCH:
-		return "Tap the other board to play it.\nDrag tiles to swap."
+		var raise := "Tap Raise to lift." if Settings.raise_toggle else "Hold Raise to lift."
+		return "Tap the other board to play it.\nDrag tiles to swap. " + raise
 	var p := Settings.prompt
 	return (
 		"%s  switch board   %s  pause\n%s  swap   %s  raise"
@@ -95,11 +75,9 @@ static func draw(canvas: Game) -> void:
 	if canvas.portrait:
 		_draw_header(canvas, font)
 		_draw_portrait_help(canvas, font)
-	elif canvas.dual:
-		_draw_dual_column(canvas, font)
 	else:
-		_draw_legend(canvas, font)
-	if canvas.dual and canvas.screen in [canvas.Screen.PLAY, canvas.Screen.PAUSED]:
+		_draw_dual_column(canvas, font)
+	if canvas.screen in [canvas.Screen.PLAY, canvas.Screen.PAUSED]:
 		var b: StackBoard = canvas.boards[canvas.focused]
 		var well := Vector2(StackBoard.COLS, StackBoard.ROWS) * StackBoard.CELL * b.scale
 		var top := 34.0 * b.scale.y
@@ -118,19 +96,7 @@ static func _message(canvas: Game) -> Array:
 	return [_text(canvas, "Message").split("\n"), alpha]
 
 
-static func _draw_legend(canvas: Game, font: Font) -> void:
-	var role := canvas.heroes[0].role if not canvas.heroes.is_empty() else Classes.KNIGHT
-	for k in StackBoard.COLOR_COUNT:
-		var c := Vector2(44, 262.0 + k * 36.0)
-		canvas.draw_rect(Rect2(c - Vector2(15, 15), Vector2(30, 30)), StackBoard.PALETTE[k])
-		TileArt.draw_glyph(canvas, Classes.glyphs(role)[k], c, 0.8, TileArt.glyph_color(k))
-		var words := Classes.tile_word(role, k, true)
-		canvas.draw_string(
-			font, c + Vector2(26, 6), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PANEL_TEXT
-		)
-
-
-## Dual Mode's centre column around the panel: the stage line, the message,
+## The centre column around the panel: the stage line, the message,
 ## the controls.
 static func _draw_dual_column(canvas: Game, font: Font) -> void:
 	canvas.draw_string(font, Vector2(320, 22), _text(canvas, "Stage"), MID, 320, 18, Color.WHITE)
@@ -166,11 +132,7 @@ static func _draw_header(canvas: Game, font: Font) -> void:
 ## Portrait: the controls for the device in use, under the boards and between
 ## the touch buttons.
 static func _draw_portrait_help(canvas: Game, font: Font) -> void:
-	var help: PackedStringArray = (
-		canvas.dual_help.split("\n")
-		if canvas.dual
-		else _text(canvas, "Help").split("\n").slice(0, 2)
-	)
+	var help: PackedStringArray = canvas.dual_help.split("\n")
 	for i in help.size():
 		var at := Vector2(HELP_SPAN.x, HELP_Y + i * HELP_ROW)
 		canvas.draw_string(font, at, help[i], MID, HELP_SPAN.y, 15, DIM_TEXT)

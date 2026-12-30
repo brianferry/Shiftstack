@@ -71,7 +71,6 @@ func test_logic_per_frame() -> void:
 	var game: Node2D = MAIN.instantiate()
 	game.save_path = "user://test_quest_bench.save"
 	game.run_path = "user://test_run_bench.save"
-	game.dual_run_path = "user://test_run_dual_bench.save"
 	game.profile_path = "user://test_profile_bench.save"
 	add_child_autofree(game)
 	for n: Node in [game.board, game.battle, game]:

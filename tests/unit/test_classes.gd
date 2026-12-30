@@ -14,7 +14,9 @@ func test_every_class_is_complete() -> void:
 			assert_true(Battle.SPRITES.has(d["weapon"]), "%s weapon" % role)
 	assert_eq(Classes.ROSTER.size(), 5)
 	assert_true(Classes.ROSTER.all(Classes.is_playable), "every class has content")
-	assert_eq(Classes.NORMAL_ONLY, [Classes.MECHA] as Array[StringName])
+	for role in Classes.ROSTER:
+		assert_has(Classes.DUAL_ROLE, role, "%s has a party role (D-026)" % role)
+		assert_eq(Classes.info(role)["dual_trees"].size(), 2, "%s has two trees" % role)
 
 
 func test_the_knight_is_the_tuned_hero() -> void:

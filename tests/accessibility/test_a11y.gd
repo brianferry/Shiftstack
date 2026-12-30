@@ -47,7 +47,6 @@ func before_each() -> void:
 	game = MAIN.instantiate()
 	game.save_path = "user://test_quest_a11y.save"
 	game.run_path = "user://test_run_a11y.save"
-	game.dual_run_path = "user://test_run_dual_a11y.save"
 	game.profile_path = "user://test_profile_a11y.save"
 	add_child_autofree(game)
 
@@ -592,21 +591,79 @@ func test_dual_mode_shows_focus_in_words_and_keeps_touch_buttons_clear() -> void
 		b.reset(1)
 
 
-func test_dual_pair_select_says_why_a_card_cant_be_picked() -> void:
+func test_pair_select_says_why_a_card_cant_be_picked() -> void:
 	var select: ClassSelect = game.class_select
 	var who := Profile.new()
-	who.normal_wins = 2
-	who.dual_wins = 1
-	who.wins_by_class = {Classes.KNIGHT: 1, Classes.MAGE: 1, Classes.HEALER: 1}
-	select.open(who, 2)
-	assert_true(who.playable(Classes.MECHA), "the Mecha is unlocked")
-	assert_eq(select.state_text(Classes.MECHA), "Normal Mode only", "in words")
+	select.open(who)
+	assert_eq(select.state_text(Classes.MECHA), "LOCKED", "in words")
+	select.index = Classes.ROSTER.find(Classes.MECHA)
+	select._refresh()
+	assert_string_contains(select._detail.text, "Win a run", "and how to open it")
 	select.index = Classes.ROSTER.find(Classes.KNIGHT)
 	select.pick()
 	assert_eq(select.state_text(Classes.KNIGHT), "PICKED: left board")
 	assert_false(select.can_pick(Classes.KNIGHT), "no repeats")
 	select._refresh()
 	assert_string_contains(select._detail.text, "Pick a different class")
+	select.visible = false
+
+
+## The tile key under pair select: each tile of the focused class in words
+## beside its glyph (D-026: the play screen's legend went with Normal Mode),
+## none for a locked class, and every class's words fit a portrait cell.
+func test_pair_select_names_each_tile_of_the_focused_class() -> void:
+	var select: ClassSelect = game.class_select
+	var all_open := Profile.new()
+	all_open.best_stage = Campaign.stage_count()
+	select.open(all_open)
+	var font := select.get_theme_default_font()
+	var cell := ClassSelect.PORTRAIT_RECTS["TileKey"].size.x / ClassSelect.KEY_COLUMNS
+	var room: float = cell - ClassSelect.KEY_TILE - 14
+	for i in Classes.ROSTER.size():
+		select.index = i
+		var words := select.key_words()
+		assert_eq(
+			words.size(), StackBoard.COLOR_COUNT, "%s: a word for each tile" % select.focused()
+		)
+		for w in words:
+			var width := font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			assert_lte(width, room, "'%s' fits a portrait cell" % w)
+	select.open(Profile.new())
+	select.index = Classes.ROSTER.find(Classes.MECHA)
+	assert_eq(select.key_words().size(), 0, "a locked class keeps its tiles hidden")
+	assert_gte(ClassSelect.TEXT_FONT_SIZE - 1, MIN_FONT_SIZE)
+	select.visible = false
+
+
+# Re-review F1: a 4-line combo text (Healer, then the Knight) ran into the
+# key in landscape. Every first pick against every second focus, both shapes,
+# with the Label's line spacing (round 2) and a few px to spare.
+func test_pair_select_detail_never_reaches_the_tile_key() -> void:
+	const MARGIN := 4.0
+	var select: ClassSelect = game.class_select
+	var all_open := Profile.new()
+	all_open.best_stage = Campaign.stage_count()
+	var spacing: int = select._detail.get_theme_constant("line_spacing")
+	for portrait: bool in [false, true]:
+		select.set_portrait(portrait)
+		var key: Control = select.get_node("TileKey")
+		var detail: Label = select._detail
+		for first in Classes.ROSTER:
+			for second in Classes.ROSTER:
+				select.open(all_open)
+				select.index = Classes.ROSTER.find(first)
+				select.pick()
+				select.index = Classes.ROSTER.find(second)
+				select._refresh()
+				# The Label's own height: its lines and the spacing between them.
+				var n := detail.get_line_count()
+				var tall := n * detail.get_line_height() + (n - 1) * spacing
+				var bottom := detail.position.y + tall + MARGIN
+				var what := "%s then %s, portrait %s" % [first, second, portrait]
+				assert_lte(bottom, key.position.y, what)
+				var back: Control = select._back_button
+				assert_lte(key.position.y + key.size.y, back.position.y, "key above Back")
+	select.set_portrait(false)
 	select.visible = false
 
 
@@ -625,22 +682,23 @@ func test_class_select_is_in_words_and_reachable_by_keyboard() -> void:
 		select._unhandled_input(right)
 	assert_eq(seen.size(), Classes.ROSTER.size(), "Right visits every card and wraps")
 	for role in Classes.ROSTER:
-		if role != Classes.KNIGHT:
+		if role not in [Classes.KNIGHT, Classes.HEALER]:
 			assert_eq(select.state_text(role), "LOCKED", "%s: locked is said, not just dark" % role)
 	assert_eq(select.state_text(Classes.KNIGHT), "Ready")
+	assert_eq(select.state_text(Classes.HEALER), "Ready")
 	var name: Label = select._cards[1]["name"]
 	assert_false(name.text.contains("Mage"), "a locked card doesn't name the class")
 	select.visible = false
 
 
-func test_menu_tip_is_readable_and_names_the_lock() -> void:
+func test_menu_tip_is_readable_and_says_what_a_row_does() -> void:
 	var tip: Label = game.get_node("HUD/MenuTip/Text")
 	assert_gte(tip.get_theme_font_size("font_size"), 16)
 	var fg: Color = tip.get_theme_color("font_color")
 	var bg: Color = (game.get_node("HUD/MenuTip") as ColorRect).color
 	assert_gte(contrast(fg, Color(bg.r, bg.g, bg.b)), 4.5)
-	game._on_menu_row_hovered(&"dual")
-	assert_string_contains(tip.text, "Locked")
+	game._on_menu_row_hovered(&"new")
+	assert_string_contains(tip.text, "Pick two heroes")
 
 
 func test_options_menu_rows_all_reachable_by_keyboard() -> void:
