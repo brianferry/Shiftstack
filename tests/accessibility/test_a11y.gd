@@ -300,7 +300,7 @@ func test_panel_text_drawn_by_the_game_contrast() -> void:
 		"exp": StackBoard.PALETTE[StackBoard.Kind.STAR].lightened(0.3),
 	}
 	# The side-panel text sits on the cards, which are a little lighter.
-	var card := box_color(game.get_node("Cards/Run").get_theme_stylebox("panel"), game.BG_COLOR)
+	var card := box_color(game.party_panel.get_theme_stylebox("panel", "Panel"), game.BG_COLOR)
 	for key: String in colors:
 		for bg: Color in [StackBoard.BG_COLOR, card]:
 			var ratio := contrast(colors[key], bg)
@@ -309,7 +309,7 @@ func test_panel_text_drawn_by_the_game_contrast() -> void:
 
 func test_combat_panel_text_contrast() -> void:
 	# Every color the panel draws text in, including the dimmest feed rows.
-	var card := box_color(game.get_node("Cards/Run").get_theme_stylebox("panel"), game.BG_COLOR)
+	var card := box_color(game.party_panel.get_theme_stylebox("panel", "Panel"), game.BG_COLOR)
 	for key: String in CombatPanel.COLORS:
 		var ratio := contrast(CombatPanel.COLORS[key], card)
 		assert_gte(ratio, MIN_TEXT_CONTRAST, "panel %s: %.2f:1" % [key, ratio])
@@ -730,21 +730,18 @@ func test_every_skill_is_reachable_and_learnable_by_keyboard() -> void:
 	var tree: SkillTree = game.skill_tree
 	var hero := Hero.new()
 	hero.skill_points = 1
-	for dual: bool in [true, false]:  # Dual's deeper trees, then Normal's.
-		tree.open(hero, "", dual)
-		var seen := {}
-		var branches := Skills.branches(hero.role, dual)
-		for b in branches.size():
-			for t in tree.continue_row():
-				seen[tree.selected()] = true
-				_press(tree, &"cursor_down")
-			_press(tree, &"cursor_right")
-		assert_true(seen.has(&""), "the Continue row is reachable")
-		seen.erase(&"")
-		var all := branches.size() * Skills.tiers(hero.role, dual)
-		assert_eq(seen.size(), all, "arrows visit all skills (dual %s)" % dual)
-		for id: StringName in seen:
-			assert_true(Skills.belongs(hero.role, id), "%s is the hero's" % id)
+	tree.open(hero)
+	var seen := {}
+	for b in Skills.TREES.size():
+		for t in tree.continue_row():
+			seen[tree.selected()] = true
+			_press(tree, &"cursor_down")
+		_press(tree, &"cursor_right")
+	assert_true(seen.has(&""), "the Continue row is reachable")
+	seen.erase(&"")
+	assert_eq(seen.size(), Skills.TREES.size() * Skills.TIERS, "arrows visit all skills")
+	for id: StringName in seen:
+		assert_true(Skills.belongs(hero.role, id), "%s is the hero's" % id)
 	var first := Skills.at(hero.role, 0, 1)
 	assert_eq(tree.selected(), first, "and wrap around")
 	tree._lock = 0.0  # Past the just-opened guard.
@@ -764,21 +761,21 @@ func test_every_skill_is_reachable_and_learnable_by_keyboard() -> void:
 func test_skill_states_are_spelled_out_not_just_colored() -> void:
 	var tree: SkillTree = game.skill_tree
 	var hero := Hero.new()
-	hero.skills[&"rage"] = true
+	hero.skills[&"taunt"] = true
 	tree.open(hero)
 	var states := {
-		"learned": tree.state_text(&"rage"),
-		"needs point": tree.state_text(&"cleave"),
-		"locked": tree.state_text(&"tower"),
+		"learned": tree.state_text(&"taunt"),
+		"needs point": tree.state_text(&"intervene"),
+		"locked": tree.state_text(&"bastion"),
 	}
 	hero.skill_points = 1
-	states["available"] = tree.state_text(&"cleave")
+	states["available"] = tree.state_text(&"intervene")
 	assert_eq(states.values().size(), 4)
 	var unique := {}
 	for v: String in states.values():
 		unique[v] = true
 	assert_eq(unique.size(), 4, "each state reads differently: %s" % states)
-	assert_string_contains(states["locked"], "Fortify", "says what to learn first")
+	assert_string_contains(states["locked"], "Intervene", "says what to learn first")
 	tree._refresh()
 	var shown := ""
 	for label in all_labels(tree):

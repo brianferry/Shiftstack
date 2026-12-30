@@ -20,11 +20,7 @@ const BOARDS: Dictionary = {
 	false: {"pos": [Vector2(60, 40), Vector2(660, 40)], "scale": 1.0},
 	true: {"pos": [Vector2(24, 540), Vector2(384, 540)], "scale": 1.3},
 }
-## The combat panel (Normal) and the party panel (Dual).
-const COMBAT_PANEL: Dictionary = {
-	false: Rect2(624, 12, 324, 508),
-	true: Rect2(432, 284, 276, 868),
-}
+## The party panel, between the boards (portrait: over them).
 const PARTY_PANEL: Dictionary = {
 	false: Rect2(322, 50, 316, 402),
 	true: Rect2(12, 284, 696, 216),
@@ -98,7 +94,6 @@ static func apply(g: Game) -> void:
 	var battle: Battle = g.battle
 	battle.position = STRIP[p]["pos"]
 	battle.set_width(STRIP[p]["width"])
-	place(g.combat_panel, COMBAT_PANEL[p])
 	place(g.party_panel, PARTY_PANEL[p])
 	g.party_panel.wide = p
 	for which: String in ["menu", "raise"]:

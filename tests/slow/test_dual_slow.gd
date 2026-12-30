@@ -136,8 +136,8 @@ func spend_points() -> void:
 		var h: Hero = game.skill_tree.hero
 		while h.skill_points > 0:
 			var picked := false
-			for t in range(1, Skills.tiers(h.role, true) + 1):
-				for b in Skills.branches(h.role, true):
+			for t in range(1, Skills.TIERS + 1):
+				for b in Skills.TREES:
 					if not picked and Skills.learn(h, Skills.at(h.role, b, t)):
 						picked = true
 			if not picked:

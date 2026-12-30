@@ -292,7 +292,6 @@ func _make_card(role: StringName) -> Dictionary:
 	}
 	var s := Classes.stats(role, 1)
 	card["stats"].text = "HP %d  ATK %d  MAG %d" % [s["hp"], s["atk"], s["mag"]]
-	card["trees"].text = "Skills: %s" % " · ".join(d["trees"])
 	for key: String in ["name", "role", "stats", "trees", "state"]:
 		text.add_child(card[key])
 	for c: Control in [art, text] + text.get_children() + art.get_children():

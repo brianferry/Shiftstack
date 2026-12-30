@@ -1,7 +1,7 @@
 class_name SkillTree
 extends Control
 ## The hero's skill tree, shown after a stage when the hero has skill points.
-## Its columns are the hero's class's branches (Skills.branches). Arrows move
+## Its columns are the hero's class's two trees (Skills.TREES). Arrows move
 ## between the branches and tiers and a Continue row below them. Swap learns
 ## the selected skill, or on Continue starts the next stage; Back leaves to the
 ## menu. Every state is spelled out
@@ -40,23 +40,19 @@ const STATE_MIN_WIDTH: float = 140.0
 
 ## The hero being upgraded; set by open(). Learning changes it directly.
 var hero: Hero = Hero.new()
-## True in the dual mode (its own two trees in place of the Normal ones).
-var dual: bool = false
-## Column index into the hero's branches (Skills.branches).
+## Column index into the hero's trees (Skills.TREES).
 var branch: int = 0
 ## 1..the trees' depth for a skill, continue_row() for the Continue row.
 var tier: int = 1
 ## Shown on the Continue row, e.g. "Caverns".
 var next_stage_name: String = ""
-## Whose tree this is in Dual Mode ("left board"), for the title, or "".
+## Whose tree this is ("left board"), for the title, or "".
 var board_name: String = ""
 
 ## [column][tier - 1] -> {name: Label, state: Label, icon: TextureRect}
 var _cells: Array = []
 ## The branch ids shown, one per column.
 var _branches: Array[int] = []
-## How deep those trees go (Skills.tiers).
-var _tiers: int = Skills.TIERS
 var _lock: float = 0.0
 
 @onready var _grid: GridContainer = $Grid
@@ -77,18 +73,17 @@ func _ready() -> void:
 
 
 ## Shows the tree for `who`, starting on the first skill they can learn (or on
-## Continue if there is none). `next_name` labels the Continue row; in Dual
-## Mode `board` names whose tree it is ("left board").
-func open(who: Hero, next_name: String = "", in_dual: bool = false, board: String = "") -> void:
+## Continue if there is none). `next_name` labels the Continue row; `board`
+## names whose tree it is ("left board").
+func open(who: Hero, next_name: String = "", board: String = "") -> void:
 	hero = who
-	dual = in_dual
 	board_name = board
 	next_stage_name = next_name
 	_build()
 	branch = 0
 	tier = continue_row()
 	var found := false
-	for t in range(1, _tiers + 1):
+	for t in range(1, Skills.TIERS + 1):
 		for b in _branches.size():
 			if not found and Skills.can_learn(hero, skill_at(b, t)):
 				branch = b
@@ -122,12 +117,12 @@ func leave() -> void:
 
 ## The selected skill, or &"" on the Continue row.
 func selected() -> StringName:
-	return skill_at(branch, tier) if tier <= _tiers else &""
+	return skill_at(branch, tier) if tier <= Skills.TIERS else &""
 
 
 ## The Continue row's place, below the trees' last tier.
 func continue_row() -> int:
-	return _tiers + 1
+	return Skills.TIERS + 1
 
 
 ## The hero's skill in column `b` at tier `t`.
@@ -141,8 +136,7 @@ func _build() -> void:
 		_grid.remove_child(child)
 		child.queue_free()
 	_cells = []
-	_branches = Skills.branches(hero.role, dual)
-	_tiers = Skills.tiers(hero.role, dual)
+	_branches = Skills.TREES.duplicate()
 	_grid.columns = _branches.size()
 	for b in _branches:
 		var header := Label.new()
@@ -152,7 +146,7 @@ func _build() -> void:
 		header.add_theme_font_size_override("font_size", HEADER_FONT_SIZE)
 		_grid.add_child(header)
 		_cells.append([])
-	for t in range(1, _tiers + 1):
+	for t in range(1, Skills.TIERS + 1):
 		for b in _branches.size():
 			var cell := _make_cell(b, skill_at(b, t))
 			cell.gui_input.connect(_on_cell_input.bind(b, t))
@@ -278,7 +272,7 @@ func _refresh() -> void:
 	if board_name != "":
 		_title.text = "%s:  %s" % [board_name.to_upper(), _title.text]
 	for b in _branches.size():
-		for t in range(1, _tiers + 1):
+		for t in range(1, Skills.TIERS + 1):
 			var cell_id := skill_at(b, t)
 			var cell: Dictionary = _cells[b][t - 1]
 			var is_selected: bool = b == branch and t == tier

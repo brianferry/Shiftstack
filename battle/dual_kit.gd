@@ -10,8 +10,8 @@ extends RefCounted
 ## Like Kit:
 ## pure, it changes buffs, the
 ## foe and Aggro and returns effects or numbers for Battle. With a party of
-## one every rule is a no-op (1.0, the slot itself, no effects), so Normal
-## Mode plays as before. Tests: tests/unit/test_dual_kit.gd.
+## one (the menu's backdrop, and tests) every rule is a no-op (1.0, the slot
+## itself, no effects). Tests: tests/unit/test_dual_kit.gd.
 
 ## The Dual buffs in words: id -> [words, percent, true if per stack].
 const BUFF_NOW: Dictionary = {

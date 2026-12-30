@@ -873,8 +873,6 @@ func test_the_party_panel_follows_the_live_fight() -> void:
 	game._process(0.0)
 	var panel: PartyPanel = game.party_panel
 	assert_true(panel.visible)
-	assert_false(game.combat_panel.visible, "the one-hero panel is unused (D-026)")
-	assert_same(panel.hero, game.hero)
 	assert_same(panel.battle, battle)
 	assert_true(panel.fighting)
 	game.show_menu()

@@ -4,8 +4,8 @@ extends RefCounted
 ## drawn the foe's attention. Damage and healing build it, a Tank builds it
 ## twice as fast and also from each guard orb, and the foe hits whoever has
 ## the most (Battle). It starts over with each foe. Pure: Battle feeds it and
-## reads it; the party panel shows it. Never used with a party of one, so
-## Normal Mode plays as before.
+## reads it; the party panel shows it. Never used with a party of one (the
+## menu's backdrop, and tests).
 
 const PER_DAMAGE: float = 1.0  ## For each point of damage dealt.
 const PER_HEAL: float = 0.5  ## For each point of HP restored.

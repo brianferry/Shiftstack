@@ -29,8 +29,8 @@ func test_a_run_keeps_both_heroes_in_order() -> void:
 	var run := Saves.load_run(PATH)
 	assert_eq([run["stage"], run["score"]], [2, 50])
 	assert_eq([run["heroes"][0].role, run["heroes"][1].role], [Classes.HEALER, Classes.ROGUE])
-	assert_true(run["heroes"][1].has_skill(&"vanish"), "Dual skills are kept")
-	assert_false(run["heroes"][1].has_skill(&"haste"), "Normal's are refunded")
+	assert_true(run["heroes"][1].has_skill(&"vanish"), "party skills are kept")
+	assert_false(run["heroes"][1].has_skill(&"haste"), "an old one-hero skill is refunded")
 	assert_eq(run["heroes"][1].skill_points, 1)
 
 

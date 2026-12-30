@@ -284,9 +284,7 @@ func test_stage_clear_opens_each_heros_tree_in_turn() -> void:
 	assert_eq(game.screen, game.Screen.SKILLS)
 	assert_eq(tree.hero, game.heroes[0], "the left board's hero first")
 	assert_string_contains(tree.get_node("Title").text, "LEFT BOARD")
-	assert_eq(
-		tree._grid.columns, Skills.branches(game.heroes[0].role, true).size(), "its Dual trees"
-	)
+	assert_eq(tree._grid.columns, Skills.TREES.size(), "its two trees")
 	tree.close()
 	assert_eq(game.screen, game.Screen.SKILLS)
 	assert_eq(tree.hero, game.heroes[1], "then the right board's")
@@ -423,8 +421,8 @@ func test_a_level_up_names_a_point_only_if_it_can_be_spent() -> void:
 	game._on_leveled_up(5, 1, 1)
 	assert_string_contains(game.get_node("HUD/Side/Message").text, "Skill point earned")
 	h.skill_points = 7
-	for t in range(1, Skills.tiers(h.role, true) + 1):
-		for b in Skills.branches(h.role, true):
+	for t in range(1, Skills.TIERS + 1):
+		for b in Skills.TREES:
 			Skills.learn(h, Skills.at(h.role, b, t))
 	game._on_leveled_up(25, 1, 1)
 	assert_false(
@@ -437,8 +435,8 @@ func test_spare_points_with_every_skill_learned_skip_the_tree() -> void:
 	open_dual()
 	for h: Hero in game.heroes:
 		h.skill_points = 7
-		for t in range(1, Skills.tiers(h.role, true) + 1):
-			for b in Skills.branches(h.role, true):
+		for t in range(1, Skills.TIERS + 1):
+			for b in Skills.TREES:
 				Skills.learn(h, Skills.at(h.role, b, t))
 	clear_stage()
 	assert_eq(game.screen, game.Screen.STAGE_CLEAR)

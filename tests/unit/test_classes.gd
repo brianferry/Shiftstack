@@ -6,9 +6,9 @@ extends GutTest
 func test_every_class_is_complete() -> void:
 	for role in Classes.ROSTER:
 		var d := Classes.info(role)
-		for key in ["name", "role", "text", "sprite", "tint", "weapon", "swing", "trees"]:
+		for key in ["name", "role", "text", "sprite", "tint", "weapon", "swing", "dual_trees"]:
 			assert_true(d.has(key), "%s has %s" % [role, key])
-		assert_eq(d["trees"].size(), 2, "%s has two trees" % role)
+		assert_eq(d["dual_trees"].size(), 2, "%s has two trees" % role)
 		assert_true(Battle.SPRITES.has(d["sprite"]), "%s sprite" % role)
 		if d["weapon"] != "":
 			assert_true(Battle.SPRITES.has(d["weapon"]), "%s weapon" % role)

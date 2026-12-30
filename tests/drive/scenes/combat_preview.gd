@@ -1,7 +1,7 @@
 extends Node
 ## Test-only scene for tools/drive.sh (tests/drive/combat_panel.json): the
 ## real game, mid-fight, put in the states the combat panel must make clear.
-## A Knight with Rage and Fortify; drive.json sets `step` to move between
+## A Knight with Taunt and Shield Wall; drive.json sets `step` to move between
 ## them and takes a screenshot of each. Not part of the game.
 
 const MAIN := preload("res://game/main.tscn")
@@ -24,8 +24,8 @@ func _ready() -> void:
 	_game.start_run()
 	var h: Hero = _game.hero
 	h.add_exp(Hero._total_for(5))
-	h.skills[&"rage"] = true
-	h.skills[&"fortify"] = true
+	h.skills[&"taunt"] = true
+	h.skills[&"shield_wall"] = true
 
 
 func _process(_delta: float) -> void:

@@ -95,6 +95,15 @@ conversations behind them. Each one names its source.
   pause, swap and raise, but not the move keys; with the real key names a
   move line is wider than the 320 px column. Moving a cursor is shown on
   the menu and in Options.
+- **Cleanup (2026-12-30, the plan's second commit):** the Normal code is
+  deleted: its 20 skills and their Kit rules, the one-hero panel's drawing
+  and nodes, its layout rects, the 20 Kenney icons only it used, its tests.
+  The party trees are now branches 0 and 1 (`Skills.TREES`, `TIERS`).
+  `tools/golden.sh 747bcb9` showed the sims identical; the one screenshot
+  that differed came from its own scene's edit (the scene showed Rage and
+  Echo), and that scene on the old code draws the same pixels. One edge
+  case moves: an old save holding another class's Normal skill now gets
+  its point back, where it was dropped before.
 - **Status:** active. Supersedes D-002, D-004, D-006 and D-018, and the
   Normal route of D-025's Rogue.
 

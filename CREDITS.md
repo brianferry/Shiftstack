@@ -37,35 +37,15 @@ License: CC0 1.0. See `assets/sprites/kenney_tiny_dungeon/License.txt`.
 | `fire_mage.png` | tile_0084 | Fire Mage (tinted); tinted blue as the Mage class |
 | `healer.png` | tile_0099 | The Healer class |
 | `rogue.png` | tile_0112 | The Rogue class |
-| `dagger.png` | tile_0103 | The Rogue's dagger; also the Haste icon |
+| `dagger.png` | tile_0103 | The Rogue's dagger |
 
 Skill tree icons, in `skills/`:
 
 | File | Original tile | Skill |
 |---|---|---|
-| `rage.png` | tile_0107 | Rage (Knight) |
-| `cleave.png` | tile_0118 | Cleave (Knight) |
-| `fortify.png` | tile_0102 | Fortify (Knight) |
-| `tower.png` | tile_0106 | Tower (Knight) |
-| `chill.png` | tile_0130 | Chill (Mage) |
-| `shatter.png` | tile_0128 | Shatter (Mage) |
-| `echo.png` | tile_0129 | Echo (Mage) |
-| `overload.png` | tile_0131 | Overload (Mage) |
-| `zeal.png` | tile_0113 | Zeal (Healer) |
-| `volley.png` | tile_0117 | Volley (Healer) |
-| `overflow.png` | tile_0101 | Overflow (Healer) |
-| `reflect.png` | tile_0115 | Reflect (Healer) |
-| `haste.png` | tile_0103 | Haste (Rogue) |
-| `ambush.png` | tile_0105 | Ambush (Rogue) |
-| `toxin.png` | tile_0114 | Toxin (Rogue) |
-| `rupture.png` | tile_0126 | Rupture (Rogue) |
-| `bulwark.png` | tile_0074 | Bulwark (Mecha) |
-| `reactor.png` | tile_0056 | Reactor (Mecha) |
-| `lock_on.png` | tile_0060 | Lock-on (Mecha) |
-| `barrage.png` | tile_0062 | Barrage (Mecha) |
-| `taunt.png` | tile_0066 | Taunt (Knight, Dual) |
-| `frostbind.png` | tile_0116 | Frostbind (Mage, Dual) |
-| `renew.png` | tile_0127 | Renew (Healer, Dual) |
+| `taunt.png` | tile_0066 | Taunt (Knight) |
+| `frostbind.png` | tile_0116 | Frostbind (Mage) |
+| `renew.png` | tile_0127 | Renew (Healer) |
 
 ## Sprites: original
 
@@ -76,7 +56,7 @@ Made for this game, in Tiny Dungeon's palette. License: CC0 1.0. See
 |---|---|
 | `mecha.png` | The Mecha class |
 | `web_icon_144.png`, `web_icon_180.png`, `web_icon_512.png` | The web app's icons, drawn by `tools/build_icons.py` |
-| `skills/intervene.png`, `shield_wall.png`, `stalwart.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `ignite.png`, `meteor.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png`, and the third tier's `bastion.png`, `breakwater.png`, `lifeline.png`, `benediction.png`, `deep_freeze.png`, `cataclysm.png`, `assassinate.png`, `contagion.png`, and the Mecha's `shell_shock.png`, `bombard.png`, `payload.png`, `relay.png`, `sync_fire.png`, `overdrive.png` | The Dual skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
+| `skills/intervene.png`, `shield_wall.png`, `stalwart.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `ignite.png`, `meteor.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png`, and the third tier's `bastion.png`, `breakwater.png`, `lifeline.png`, `benediction.png`, `deep_freeze.png`, `cataclysm.png`, `assassinate.png`, `contagion.png`, and the Mecha's `shell_shock.png`, `bombard.png`, `payload.png`, `relay.png`, `sync_fire.png`, `overdrive.png` | The skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
 | `foes/golem.png`, `sporecap.png`, `wisp.png` | Dual Mode's Rime and Iron Golems, Frost Colossus (the mid-boss), Sporecap, Rotcap Elder, Storm and Void Wisps, drawn by `tools/build_foe_sprites.py` (license copy in `foes/`) |
 
 ## Sound effects

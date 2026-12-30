@@ -6,7 +6,6 @@
 [ext_resource type="PackedScene" path="res://ui/options_menu.tscn" id="4_options"]
 [ext_resource type="PackedScene" path="res://ui/skill_tree.tscn" id="5_skills"]
 [ext_resource type="PackedScene" path="res://ui/class_select.tscn" id="6_select"]
-[ext_resource type="Script" path="res://ui/combat_panel.gd" id="7_combat"]
 [ext_resource type="Script" path="res://ui/main_menu.gd" id="8_menu"]
 [ext_resource type="Script" path="res://ui/party_panel.gd" id="9_party"]
 
@@ -28,35 +27,6 @@ script = ExtResource("3_battle")
 
 [node name="Cards" type="CanvasLayer" parent="."]
 layer = -1
-
-[node name="Run" type="Panel" parent="Cards"]
-offset_left = 12.0
-offset_top = 12.0
-offset_right = 340.0
-offset_bottom = 160.0
-mouse_filter = 2
-
-[node name="Legend" type="Panel" parent="Cards"]
-offset_left = 12.0
-offset_top = 238.0
-offset_right = 340.0
-offset_bottom = 428.0
-mouse_filter = 2
-
-[node name="Help" type="Panel" parent="Cards"]
-offset_left = 12.0
-offset_top = 432.0
-offset_right = 340.0
-offset_bottom = 527.0
-mouse_filter = 2
-
-[node name="Combat" type="Control" parent="Cards"]
-offset_left = 624.0
-offset_top = 12.0
-offset_right = 948.0
-offset_bottom = 520.0
-mouse_filter = 2
-script = ExtResource("7_combat")
 
 [node name="Party" type="Control" parent="Cards"]
 visible = false
@@ -122,19 +92,6 @@ offset_bottom = 230.0
 theme_override_colors/font_color = Color(1, 0.87, 0.23, 1)
 theme_override_font_sizes/font_size = 20
 autowrap_mode = 3
-
-[node name="Help" type="Label" parent="HUD/Side"]
-layout_mode = 0
-offset_left = 24.0
-offset_top = 436.0
-offset_right = 336.0
-offset_bottom = 524.0
-theme_override_colors/font_color = Color(0.6, 0.6, 0.65, 1)
-theme_override_font_sizes/font_size = 14
-text = "Arrows / WASD move   Space / Z swap
-X / Shift raise   Esc menu
-Match 3+ to feed your hero. Chain or clear
-4+ to break foes and counter heavy hits."
 
 [node name="Banner" type="Label" parent="HUD"]
 visible = false

@@ -106,12 +106,11 @@ func to_dict() -> Dictionary:
 
 
 ## Rebuilds a hero from to_dict() data. Fields that are missing or of the wrong
-## type keep their defaults, an unknown class becomes the Knight, and skills
-## that are unknown or another class's are dropped, so a damaged save gives a
-## valid hero rather than an error. A skill the game no longer has (a class
-## rework), or with `dual` true or false one of the other mode's trees, gives
-## its point back; with `dual` null (a copy) both modes' skills are kept.
-static func from_dict(d: Dictionary, dual: Variant = null) -> Hero:
+## type keep their defaults and an unknown class becomes the Knight, so a
+## damaged save gives a valid hero rather than an error. Another class's
+## skill is dropped; one the game no longer has (a class rework, the old
+## one-hero trees of D-026, or any unknown name) gives its point back.
+static func from_dict(d: Dictionary) -> Hero:
 	var h := Hero.new()
 	var r: Variant = d.get("role", "")
 	if typeof(r) in [TYPE_STRING, TYPE_STRING_NAME] and Classes.is_playable(StringName(r)):
@@ -127,11 +126,10 @@ static func from_dict(d: Dictionary, dual: Variant = null) -> Hero:
 		for id: Variant in learned:
 			if typeof(id) not in [TYPE_STRING, TYPE_STRING_NAME]:
 				continue
-			var wrong_mode: bool = dual is bool and Skills.is_dual(StringName(id)) != dual
-			if Skills.belongs(h.role, id) and not wrong_mode:
+			if Skills.belongs(h.role, id):
 				h.skills[StringName(id)] = true
-			elif not Skills.SKILLS.has(id) or (wrong_mode and Skills.belongs(h.role, id)):
-				h.skill_points += 1  # A removed or other-mode skill: its point comes back.
+			elif not Skills.SKILLS.has(id):
+				h.skill_points += 1  # A removed skill: its point comes back.
 	return h
 
 

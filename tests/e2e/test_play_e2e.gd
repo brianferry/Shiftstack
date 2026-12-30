@@ -74,7 +74,7 @@ func _send_action(action: StringName, pressed: bool) -> void:
 	Input.parse_input_event(ev)
 
 
-## On class select (where Normal Mode leads): waits out its open lock, then
+## On class select (where New Run leads): waits out its open lock, then
 ## picks the focused class (the Knight) with Swap.
 func pick_hero() -> void:
 	assert_eq(game.screen, game.Screen.CLASS_SELECT, "New Run opens pair select")

@@ -79,16 +79,21 @@ func state() -> String:
 
 
 ## Spends each hero's points on the first skill it can learn, tree by tree as
-## the game opens them (as tests/slow/test_dual_slow.gd does).
+## the game opens them (as tests/slow/test_dual_slow.gd does). The party trees
+## are read by constant name, so the trace runs on trees from before D-026's
+## cleanup too (DUAL_TREES and DUAL_TIERS then; TREES and TIERS since).
 func spend_points() -> void:
+	var consts := (Skills as Script).get_script_constant_map()
+	var trees: Array = consts.get("DUAL_TREES", consts.get("TREES"))
+	var depth: int = consts.get("DUAL_TIERS", consts.get("TIERS"))
 	game._lock = 0.0
 	game._banner_action()
 	while game.screen == game.Screen.SKILLS:
 		var h: Hero = game.skill_tree.hero
 		while h.skill_points > 0:
 			var picked := false
-			for t in range(1, Skills.tiers(h.role, true) + 1):
-				for br in Skills.branches(h.role, true):
+			for t in range(1, depth + 1):
+				for br: int in trees:
 					if not picked and Skills.learn(h, Skills.at(h.role, br, t)):
 						picked = true
 			if not picked:

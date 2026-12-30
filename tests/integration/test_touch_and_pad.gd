@@ -570,13 +570,12 @@ func test_touch_buttons_cover_no_panel_the_board_or_the_fighters() -> void:
 	game.start_run()
 	var art: Vector2 = TouchButton.NORMAL.get_size() * TouchButton.SCALE
 	var keep_clear: Dictionary = {
-		"combat panel": game.combat_panel.get_global_rect(),
+		"party panel": game.party_panel.get_global_rect(),
 		"well": Rect2(board.global_position, Vector2(StackBoard.COLS, StackBoard.ROWS) * 40.0),
+		"right well": Layout.board_rect(false, 1),
 		"hero": Rect2(game.battle.position + Vector2(Battle.HERO_X - 60, 20), Vector2(120, 160)),
 		"foe": Rect2(game.battle.position + Vector2(Battle.ENEMY_X - 60, 20), Vector2(200, 160)),
 	}
-	for path in ["Cards/Run", "Cards/Legend", "Cards/Help"]:
-		keep_clear[path] = (game.get_node(path) as Control).get_global_rect()
 	for button: TouchScreenButton in [game.raise_button, game.menu_button]:
 		var r := Rect2(button.position, art)
 		assert_true(Rect2(0, 0, 960, 720).encloses(r), "%s on screen" % button.action)

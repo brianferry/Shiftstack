@@ -597,7 +597,7 @@ func test_a_killing_blow_credits_only_the_hp_it_took() -> void:
 func test_skill_words_share_one_line_and_stay_in_the_strip() -> void:
 	enter_fight()
 	battle._apply_effects([{"say": "A"}, {"say": "B"}], 0, 0)
-	battle._apply_effects([{"say": "C"}], 0, 0)  # Same frame, e.g. Reflect then feed.
+	battle._apply_effects([{"say": "C"}], 0, 0)  # Same frame, e.g. Taunt then feed.
 	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 	assert_eq(says[0]["text"], "A · B · C")
@@ -631,15 +631,10 @@ func test_no_float_ever_rises_out_of_the_strip() -> void:
 			assert_gte(top, 0.0, "%s at t %.2f" % [g["text"], t])
 
 
-## The Knight crits every strike: Cleave, Rage up, dice that always win.
+## The Knight crits its next strikes: Opening stacks (the Knight + Rogue
+## combo's sure crits; Synergy.spend_opening).
 func crits_always() -> void:
-	var m := battle.party[0]
-	m.hero.skills[&"rage"] = true
-	m.hero.skills[&"cleave"] = true
-	m.buffs.add(&"rage", Skills.RAGE_CAP, 10.0, 3)
-	var d := FixedDice.new()
-	d.value = 0.0
-	battle.dice = d
+	battle.party[0].buffs.add(&"opening", 9, 10.0, 9)
 
 
 # Review 1b F7 + R3: a Fury (now crit) strike's number sat on top of the
@@ -668,8 +663,7 @@ func test_a_crit_says_so_and_doubles_the_hit() -> void:
 	crits_always()
 	battle._strike(10, Color.RED, 0)
 	var texts := battle.floats.items.map(func(f: Dictionary) -> String: return f["text"])
-	var raged := roundi(10 * Kit.rage_mult(battle.party[0]))
-	assert_has(texts, "%d CRIT" % roundi(raged * Skills.CRIT_MULT))
+	assert_has(texts, "%d CRIT" % roundi(10 * Skills.CRIT_MULT))
 
 
 ## The drawn box of float `f` (its full text, centred, ascent-high).
@@ -693,14 +687,14 @@ func assert_floats_apart(label: String) -> void:
 # Review 1b round 2 F1: LV UP and the skill words pinned to the same spot.
 func test_a_level_up_joins_the_skill_word_line() -> void:
 	enter_fight()
-	battle.party[0].hero.skills[&"rage"] = true
 	battle.enemy.hp = 1
 	var h := battle.party[0].hero
 	h.add_exp(h.exp_to_next() - 1)
 	battle.feed(tiles(KIND.ATTACK, 3), 1)
+	battle._say("TAUNT", 0)  # A skill's word, as a clear says it.
 	step(0.2)
 	battle._gain_exp(5, 0)
-	assert_floats_apart("level up after a Rage clear")
+	assert_floats_apart("level up after a skill's word")
 	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says.size(), 1)
 
@@ -783,15 +777,6 @@ func test_mecha_never_swings() -> void:
 	m.auto_t = 0.0
 	step(5.0)
 	assert_eq(battle.enemy.hp, 99999)
-	assert_eq(m.swings, 0)
-
-
-func test_reactor_lets_frost_orbs_charge_too() -> void:
-	var m := start_mecha()
-	m.hero.skills[&"reactor"] = true
-	battle.feed(tiles(KIND.DEFENSE, 3), 1)
-	step(0.8)
-	assert_between(m.charge, 3 * m.charge_per_orb(1), 3 * m.charge_per_orb(1) + 5)
 
 
 func cannon_shots() -> int:
@@ -819,17 +804,6 @@ func test_a_full_charge_fires_by_itself_once() -> void:
 	assert_gt(m.charge, 0, "the second match's swords wait for the next shot")
 
 
-# Review mecha F1: a Charge filled by Reactor frost didn't fire.
-func test_a_charge_filled_by_reactor_frost_fires() -> void:
-	var m := start_mecha()
-	m.hero.skills[&"reactor"] = true
-	battle.feed(tiles(KIND.ATTACK, 3) + tiles(KIND.DEFENSE, 3), 1)
-	m.add_charge(m.charge_cap() - 6 * m.charge_per_orb(1))  # Their orbs fill it.
-	step(1.0)
-	assert_eq(cannon_shots(), 1)
-	assert_lt(m.charge, m.charge_cap() / 4)
-
-
 # Review mecha F2: a foe falling mid-shot drops the shot and keeps the Charge.
 func test_a_shot_waiting_on_a_fallen_foe_keeps_the_charge() -> void:
 	var m := start_mecha()
@@ -841,11 +815,9 @@ func test_a_shot_waiting_on_a_fallen_foe_keeps_the_charge() -> void:
 	assert_gt(m.charge, 0)
 
 
-# Review mecha F3: swords banked Charge on a foe that couldn't be hit, while
-# Reactor frost didn't. Neither charges then.
+# Review mecha F3: swords banked Charge on a foe that couldn't be hit.
 func test_no_charge_from_orbs_that_hit_nothing() -> void:
 	var m := start_mecha()
-	m.hero.skills[&"reactor"] = true
 	battle.enemy.hp = 0
 	battle.phase = Battle.Phase.DYING
 	battle._phase_t = -5.0
@@ -894,33 +866,3 @@ func test_a_newer_count_of_a_word_replaces_the_older_one() -> void:
 	battle._say("SHIELD 24", 0)
 	var says := battle.floats.items.filter(func(f: Dictionary) -> bool: return f["key"] == "say0")
 	assert_eq(says[0]["text"], "SHIELD 24")
-
-
-func test_a_raging_strike_hits_harder_without_saying_crit() -> void:
-	enter_fight()
-	battle.enemy.hp = 99999
-	battle.party[0].hero.skills[&"rage"] = true
-	battle.party[0].buffs.add(&"rage", Skills.RAGE_CAP, 10.0, 2)
-	var hp0 := battle.enemy.hp
-	battle._strike(10, Color.RED, 0)
-	assert_eq(hp0 - battle.enemy.hp, roundi(10 * (1.0 + 2 * Skills.RAGE_DAMAGE_PER_STACK)))
-	var texts := battle.floats.items.map(func(f: Dictionary) -> String: return f["text"])
-	assert_false(str(texts).contains("CRIT"), str(texts))
-
-
-# Phase 3 review F6: a heavy hit whose Fortify reflection killed the foe
-# still dropped its garbage.
-func test_a_foe_killed_by_its_own_reflected_hit_drops_no_garbage() -> void:
-	battle.start_stage(1, Hero.create(Classes.KNIGHT))
-	enter_fight()
-	var m := battle.party[0]
-	m.hero.skills[&"fortify"] = true
-	m.buffs.add(&"fortify", Skills.FORTIFY_CAP, 10.0, 5)
-	battle.enemy.hp = 1
-	battle.enemy.garbage_every = 1  # Every hit is heavy.
-	watch_signals(battle)
-	battle.enemy.every = 1.0
-	battle.enemy.clock = 0.999
-	battle.step(1.0 / 60.0)
-	assert_signal_emitted(battle, "enemy_defeated")
-	assert_signal_not_emitted(battle, "garbage_attack")

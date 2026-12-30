@@ -1,9 +1,9 @@
 class_name PartyMember
 extends RefCounted
 ## One member of the battle party: a hero, where it stands and how it is
-## drawn, its own swing timer and hit animation, and its active buffs (Rage,
-## Shield and so on). The numbers its buffs and class give are here; what sets
-## them off is in Kit.
+## drawn, its own swing timer and hit animation, and its active buffs
+## (Shield, Taunt and so on). The numbers its buffs and class give are here;
+## what sets them off is in Kit, DualKit and Synergy.
 
 const HERO_X: float = 230.0
 
@@ -13,13 +13,7 @@ const BUFF_WORDS: Dictionary = {
 	&"ward": "%s %d",
 	&"dodge": "EVADE %d%%",
 	&"plating": "PLATING ×%d",
-	&"rage": "RAGE ×%d",
-	&"fortify": "FORTIFY ×%d",
-	&"zeal": "ZEAL",
 	&"taunt": "TAUNT",
-	&"echo": "ECHO ×%d",
-	&"haste": "HASTE ×%d",
-	&"lock": "LOCK ×%d",
 	&"shield_wall": "SHIELD WALL",
 	&"renew": "RENEW ×%d",
 	&"inspire": "INSPIRE ×%d",
@@ -43,7 +37,6 @@ var auto_t: float = 2.5
 var flash: float = 0.0
 var lunge: float = 0.0
 var buffs := Buffs.new()
-var swings: int = 0  ## Swings this stage, for Ambush's every-3rd.
 var charge: int = 0  ## The Mecha's stored cannon damage.
 var charge_acc: float = 0.0  ## Idle Charge not yet a whole point.
 var renew_acc: float = 0.0  ## Renew's healing not yet a whole point.
@@ -97,13 +90,11 @@ func idle_charge(secs: float) -> void:
 	add_charge(whole)
 
 
-## Seconds between this member's own attacks (its class's, sped up by Haste,
-## Rage and a Mecha partner's Overdrive), or 0 if it makes none.
+## Seconds between this member's own attacks (its class's, sped up by a
+## Mecha partner's Overdrive), or 0 if it makes none.
 func swing_time() -> float:
 	var base: float = Classes.info(hero.role)["swing"]
-	var haste := 1.0 + Skills.HASTE_PER_STACK * buffs.stacks(&"haste")
-	haste *= 1.0 + Skills.OVERDRIVE_PER_STACK * buffs.stacks(&"overdrive")
-	return base / (haste * (1.0 + Skills.RAGE_PER_STACK * buffs.stacks(&"rage")))
+	return base / (1.0 + Skills.OVERDRIVE_PER_STACK * buffs.stacks(&"overdrive"))
 
 
 ## Buff `id` at `n` stacks in words, for a member of class `role`: "RAGE ×3",
@@ -123,20 +114,16 @@ func strike_stat() -> int:
 	return hero.mag if Classes.info(hero.role)["bolt"] else hero.atk
 
 
-## Multiplier on spells against `foe_buffs` (the foe's), from Echo and Chill.
+## Multiplier on spells against `foe_buffs` (the foe's), from Chill.
 func spell_mult(foe_buffs: Buffs) -> float:
 	var chill := foe_buffs.stacks(&"chill") if foe_buffs != null else 0
-	return (
-		(1.0 + Skills.ECHO_PER_STACK * buffs.stacks(&"echo"))
-		* (1.0 + Skills.CHILL_PER_STACK * chill)
-	)
+	return 1.0 + Skills.CHILL_PER_STACK * chill
 
 
 ## Clears buffs and counters for a new stage.
 func reset_for_stage() -> void:
 	flash = 0.0
 	lunge = 0.0
-	swings = 0
 	charge = 0
 	charge_acc = 0.0
 	renew_acc = 0.0

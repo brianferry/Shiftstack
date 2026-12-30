@@ -1,7 +1,7 @@
 # gdlint: disable=max-public-methods
 extends GutTest
 ## DualKit: the Dual trees' rules, pure, one skill at a time, and that every
-## rule is a no-op for a party of one (Normal Mode).
+## rule is a no-op for a party of one (the menu's backdrop, and tests).
 
 const KIND := StackBoard.Kind
 
@@ -276,8 +276,7 @@ func test_expose_and_cripple_work_while_the_foe_is_poisoned() -> void:
 func test_every_rule_is_a_no_op_for_a_party_of_one() -> void:
 	var all: Array = []
 	for id: StringName in Skills.SKILLS:
-		if Skills.is_dual(id):
-			all.append(id)
+		all.append(id)
 	var k := member(Classes.KNIGHT, all)
 	k.buffs.add(&"inspire", 3, 5.0, 3)
 	k.buffs.add(&"shield_wall", 1, 5.0)
@@ -317,7 +316,7 @@ func test_dual_buffs_have_words_for_the_panels() -> void:
 		assert_ne(DualKit.buff_now(id, 2), "", id)
 	assert_eq(DualKit.buff_now(&"renew", 2), "heals 2% HP/s")
 	assert_eq(DualKit.buff_now(&"shield_wall", 1), "hits -30%")
-	assert_eq(DualKit.buff_now(&"rage", 2), "", "not a Dual buff")
+	assert_eq(DualKit.buff_now(&"nope", 2), "", "not a party tree's buff")
 
 
 # Phase 4 review F5: a ward on a class with none of its own is a plain WARD.

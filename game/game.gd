@@ -111,7 +111,6 @@ var _menu_row: StringName = &""
 @onready var options_menu: OptionsMenu = $HUD/OptionsMenu
 @onready var skill_tree: SkillTree = $HUD/SkillTree
 @onready var class_select: ClassSelect = $HUD/ClassSelect
-@onready var combat_panel: CombatPanel = $Cards/Combat
 @onready var party_panel: PartyPanel = $Cards/Party
 @onready var main_menu: MainMenu = $HUD/Menu
 @onready var _side: Control = $HUD/Side
@@ -171,8 +170,6 @@ func _ready() -> void:
 	pause_menu.chosen.connect(_on_pause_chosen)
 	get_tree().root.size_changed.connect(_apply_layout)
 	_side.visible = false  # Its labels hold the HUD's texts; HudView draws them.
-	for c: Control in [$Cards/Run, $Cards/Legend, $Cards/Help, combat_panel]:
-		c.visible = false  # The one-hero panels, unused since D-026.
 	_apply_layout()
 	apply_settings()
 	_refresh_prompts()
@@ -206,10 +203,8 @@ func _process(delta: float) -> void:
 	var panel := party_panel
 	panel.focused = focused
 	panel.switch_prompt = "%s: switch" % Settings.prompt(&"switch_board")
-	panel.hero = hero
 	panel.battle = battle
 	panel.fighting = screen == Screen.PLAY
-	panel.easy = Settings.easy_mode
 	panel.queue_redraw()
 	_update_hud()
 	queue_redraw()
@@ -386,14 +381,14 @@ func open_class_select() -> void:
 ## spend and a skill to spend it on. Returns false if none has.
 func open_skill_tree(from: int = 0) -> bool:
 	for i in range(from, heroes.size()):
-		if not Skills.has_choice(heroes[i], true):
+		if not Skills.has_choice(heroes[i]):
 			continue
 		_tree_slot = i
 		screen = Screen.SKILLS
 		_banner.visible = false
 		main_menu.visible = false
 		var next := "Stage %d  ·  %s" % [stage, Campaign.stage_info(stage)["name"]]
-		skill_tree.open(heroes[i], next, true, BOARD_NAMES[i])
+		skill_tree.open(heroes[i], next, BOARD_NAMES[i])
 		return true
 	return false
 
@@ -654,7 +649,7 @@ func _failed_text(reason: String) -> String:
 ## Banner = headline + what to press, named for the device in use. On touch
 ## the banner itself is the button, and the Menu button is on screen.
 func _refresh_banner() -> void:
-	var points := heroes.any(func(h: Hero) -> bool: return Skills.has_choice(h, true))
+	var points := heroes.any(func(h: Hero) -> bool: return Skills.has_choice(h))
 	_banner.text = _banner_head + "\n\n" + "\n".join(HudView.banner_lines(screen, points))
 
 
@@ -662,7 +657,7 @@ func _refresh_banner() -> void:
 ## Called when bindings or the input device change.
 func _refresh_prompts() -> void:
 	dual_help = HudView.dual_help_text()
-	main_menu.set_hint(HudView.choose_text(), menu_items().size())
+	main_menu.set_hint(HudView.choose_text())
 	if _banner.visible:
 		_refresh_banner()
 	if screen == Screen.MENU:
@@ -713,7 +708,7 @@ func _on_garbage_attack(width: int, slot: int) -> void:
 ## spare points wait unused (Skills.has_choice).
 func _on_leveled_up(lv: int, points: int, slot: int = 0) -> void:
 	Sound.play(&"level_up")
-	if points > 0 and Skills.has_choice(heroes[slot], true):
+	if points > 0 and Skills.has_choice(heroes[slot]):
 		_show_message("LEVEL UP!  LV %d\nSkill point earned" % lv)
 	else:
 		_show_message("LEVEL UP!  LV %d" % lv)

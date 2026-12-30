@@ -29,8 +29,7 @@ const DUAL_ROLE: Dictionary = {
 ## yet), tint, weapon (sprite key drawn in hand, or ""), hp/atk/mag
 ## (multipliers on Hero's base stats and per-level gains), swing (seconds
 ## between the hero's own attacks; 0 for none), bolt (that attack uses MAG),
-## trees (the names of its two skill branches), dual_trees (the names of its
-## two Dual Mode branches), cannon (sword orbs
+## dual_trees (the names of its two skill trees), cannon (sword orbs
 ## also charge a cannon; optional)}
 const DATA: Dictionary = {
 	KNIGHT:
@@ -49,7 +48,6 @@ const DATA: Dictionary = {
 		"mag": 1.0,
 		"swing": 2.5,
 		"bolt": false,
-		"trees": ["Attack", "Defense"],
 		"dual_trees": ["Bulwark", "Vanguard"],
 	},
 	MAGE:
@@ -68,7 +66,6 @@ const DATA: Dictionary = {
 		"mag": 1.4,
 		"swing": 2.5,
 		"bolt": true,
-		"trees": ["Frost", "Storm"],
 		"dual_trees": ["Ice", "Arcane"],
 	},
 	HEALER:
@@ -87,7 +84,6 @@ const DATA: Dictionary = {
 		"mag": 1.3,
 		"swing": 2.5,
 		"bolt": false,
-		"trees": ["Light", "Grace"],
 		"dual_trees": ["Mending", "Blessing"],
 	},
 	ROGUE:
@@ -106,7 +102,6 @@ const DATA: Dictionary = {
 		"mag": 0.9,
 		"swing": 1.8,
 		"bolt": false,
-		"trees": ["Shadow", "Venom"],
 		"dual_trees": ["Stealth", "Affliction"],
 	},
 	MECHA:
@@ -126,7 +121,6 @@ const DATA: Dictionary = {
 		"mag": 0.8,
 		"swing": 0.0,
 		"bolt": false,
-		"trees": ["Systems", "Arsenal"],
 		"dual_trees": ["Siege", "Uplink"],
 		"cannon": true,
 	},

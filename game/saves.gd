@@ -81,7 +81,7 @@ static func load_run(path: String) -> Dictionary:
 	for d: Variant in list:
 		if not d is Dictionary:
 			return {}
-		heroes.append(Hero.from_dict(d, true))
+		heroes.append(Hero.from_dict(d))
 	var tree: bool = save.get("tree", false) is bool and save.get("tree", false)
 	return {"stage": at, "score": maxi(0, pts), "heroes": heroes, "tree": tree}
 

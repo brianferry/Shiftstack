@@ -490,24 +490,11 @@ func test_a_burst_builds_its_makers_aggro() -> void:
 
 func test_a_crit_builds_the_strikers_aggro() -> void:
 	enter_fight()
-	var dice := FixedDice.new()
-	dice.value = 0.0  # Every roll crits.
-	battle.dice = dice
-	knight.skills[&"cleave"] = true
-	battle.party[0].buffs.add(&"rage", 1, Skills.LONG_TIME)
+	battle.party[0].buffs.add(&"opening", 1, Skills.LONG_TIME)  # A sure crit.
 	battle.feed(tiles(KIND.ATTACK, 1), 1, 0)
 	step(0.7)
 	assert_gt(battle.aggro.points[0], 0.0, "the Knight's crit")
 	assert_eq(battle.aggro.points[1], 0.0)
-
-
-func test_a_hit_sent_back_builds_the_hurt_heros_aggro() -> void:
-	enter_fight()
-	battle.enemy.garbage_every = 100
-	knight.skills[&"fortify"] = true
-	battle.party[0].buffs.add(&"fortify", Skills.FORTIFY_CAP, Skills.LONG_TIME)
-	next_attack()
-	assert_gt(battle.aggro.points[0], 0.0, "Fortify's sendback")
 
 
 func test_each_foe_starts_with_no_aggro() -> void:
@@ -541,33 +528,6 @@ func test_the_panel_names_each_heros_aggro() -> void:
 	battle.aggro.points = [63.6, 0.0] as Array[float]
 	assert_eq(PartyPanel.aggro_text(battle, 0), "AGGRO 64")
 	assert_eq(PartyPanel.aggro_text(battle, 1), "AGGRO 0")
-
-
-# Phase 3 review F5: a heal from the Healer didn't count for the Knight's
-# Tower, and a heart at full HP did.
-func test_tower_counts_every_heal_that_restores_hp_even_the_healers() -> void:
-	var healer := Hero.at_level(6, Classes.HEALER)
-	healer.skills[&"triage"] = true
-	knight.skills[&"fortify"] = true
-	knight.skills[&"tower"] = true
-	battle.start_stage(3, knight, healer)
-	enter_fight()
-	var k := battle.party[0]
-	k.buffs.add(&"fortify", Skills.FORTIFY_CAP, 2.0, 2)
-	knight.hp = knight.max_hp - 50
-	battle.feed(tiles(KIND.HEART, 1), 1, 1)  # The Healer's heart; Triage sends it on.
-	step(0.7)
-	assert_lt(knight.hp, knight.max_hp)
-	assert_gt(k.buffs.left(&"fortify"), 2.0, "Tower restarted Fortify")
-	knight.hp = knight.max_hp
-	k.buffs.add(&"fortify", Skills.FORTIFY_CAP, 2.0, 0)
-	var left := k.buffs.left(&"fortify")
-	battle.feed(tiles(KIND.HEART, 1), 1, 0)  # The Knight's own heart, at full HP.
-	step(0.7)
-	assert_lt(k.buffs.left(&"fortify"), left, "a heal of 0 HP restarts nothing")
-
-
-# --- Dual skills in a fight (the rules are in test_dual_kit.gd) -------------
 
 
 func test_intervene_soaks_a_hit_on_the_partner_with_the_knights_shield() -> void:

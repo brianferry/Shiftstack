@@ -32,18 +32,12 @@ const MENU_HINT: String = (
 	+ "Two boards, two heroes: play one, a partner AI the other.\n"
 	+ "%s"
 )
-## With this many menu rows or more, the hint keeps only its controls line,
-## so the menu stays above the battle strip.
-const MENU_ROWS_FOR_SHORT_HINT: int = 5
 ## Row sizes in landscape and on a portrait phone (taller, for thumbs).
 const ROW_SIZE := Vector2(380, 48)
 const PORTRAIT_ROW_SIZE := Vector2(560, 64)
 
 ## The tip bar's text; set by the game (the bar sits outside the menu).
 var tip_label: Label
-
-## True on a portrait phone, where the whole blurb always fits.
-var portrait: bool = false
 
 var _choose: String = ""
 
@@ -59,10 +53,10 @@ func _ready() -> void:
 
 
 ## Sets the blurb's last line, the keys to choose and select ("Up/Down
-## choose, Space select"), for a menu of `rows` rows.
-func set_hint(choose: String, rows: int) -> void:
+## choose, Space select").
+func set_hint(choose: String) -> void:
 	_choose = choose
-	_show_hint(rows)
+	($MenuHint as Label).text = MENU_HINT % _choose
 
 
 ## Shows `items` (in order) with the one at `index` selected. `texts` gives a
@@ -79,17 +73,11 @@ func refresh(items: Array[StringName], index: int, texts: Dictionary, tip_text: 
 		b.theme_type_variation = &"SelectedButton" if selected else &""
 	if tip_label != null:
 		tip_label.text = tip_text
-	_show_hint(items.size())
-
-
-func _show_hint(rows: int) -> void:
-	var short := rows >= MENU_ROWS_FOR_SHORT_HINT and not portrait
-	($MenuHint as Label).text = _choose if short else MENU_HINT % _choose
+	($MenuHint as Label).text = MENU_HINT % _choose
 
 
 ## Lays the menu out for a portrait phone (bigger rows), or back.
 func set_portrait(on: bool) -> void:
-	portrait = on
 	for b in buttons:
 		b.custom_minimum_size = PORTRAIT_ROW_SIZE if on else ROW_SIZE
 

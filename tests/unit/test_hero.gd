@@ -80,24 +80,24 @@ func test_copy_and_dict_keep_skills_and_points() -> void:
 	var h := Hero.new()
 	h.add_exp(500)
 	h.skill_points = 2
-	h.skills[&"rage"] = true
+	h.skills[&"taunt"] = true
 	h.hp = 0
 	var c := h.copy()
 	assert_eq(c.to_dict(), h.to_dict())
 	assert_eq(c.hp, 0, "copy keeps HP exactly")
-	c.skills[&"cleave"] = true
-	assert_false(h.has_skill(&"cleave"), "copies don't share skills")
+	c.skills[&"intervene"] = true
+	assert_false(h.has_skill(&"intervene"), "copies don't share skills")
 	h.hp = 40
 	assert_eq(Hero.from_dict(h.to_dict()).to_dict(), h.to_dict())
 
 
 func test_a_damaged_dict_gives_a_valid_hero() -> void:
 	var h := Hero.from_dict(
-		{"lv": "ten", "hp": 500, "max_hp": 120, "atk": -3, "skills": ["rage", "fly", 7]}
+		{"lv": "ten", "hp": 500, "max_hp": 120, "atk": -3, "skills": ["taunt", "fly", 7]}
 	)
 	assert_eq(h.lv, 1)
 	assert_eq(h.max_hp, 120)
 	assert_eq(h.hp, 120, "HP clamped to max")
 	assert_eq(h.atk, Hero.START_ATK)
-	assert_eq(h.skills.keys(), [&"rage"])
+	assert_eq(h.skills.keys(), [&"taunt"])
 	assert_eq(Hero.from_dict({}).to_dict(), Hero.new().to_dict())

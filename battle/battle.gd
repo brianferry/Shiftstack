@@ -5,10 +5,11 @@ extends Node2D
 ## the board fly down as orbs and add strikes, spells, healing and EXP when
 ## they land. Enemy attacks hurt the hero, and heavy ones send garbage.
 ##
-## The party is usually the one hero. Dual Mode fights with two members, one
-## per board, either side of the foe: `slot` says whose board a clear came
-## from, and the foe attacks the members in turn. Each member's class and skills act
-## through Kit; buffs run on wall time. Drawing is in BattleView.
+## A run fights with two members, one per board, either side of the foe:
+## `slot` says whose board a clear came from, and the foe hits whoever has the
+## most aggro. (A party of one is the menu's backdrop, and tests.) Each
+## member's tiles act through Kit, its skills through DualKit and Cannon;
+## buffs run on wall time. Drawing is in BattleView.
 
 ## A heavy hit sends garbage to the board of the member it hit (`slot`).
 signal garbage_attack(width: int, slot: int)
@@ -254,9 +255,9 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 		kinds[t["color"]] = kinds.get(t["color"], 0) + 1
 	var foe := enemy if _enemy_targetable() else null
 	var id := events.add("", kinds, chain, tiles.size(), slot)
-	var effects := Kit.on_clear(party[slot], kinds, chain, foe, dice)
+	var effects := Kit.on_clear(party[slot], kinds)
 	effects.append_array(DualKit.on_clear(party, slot, kinds, chain, foe, aggro, speed))
-	var casts := _apply_effects(effects, slot, id)
+	_apply_effects(effects, slot, id)
 	if party.size() > 1:
 		_resonate(slot, kinds, foe)
 	var gun := Cannon.gun(party, slot, chain)  # Sync Fire: the Mecha partner's.
@@ -273,7 +274,6 @@ func feed(tiles: Array, chain: int, slot: int = 0) -> void:
 					"kind": t["color"],
 					"chain": chain,
 					"slot": slot,
-					"mult": casts.get(t["color"], 1),
 					"entry": id,
 					"p0": p0,
 					"p1": p1,
@@ -483,7 +483,7 @@ func _swing_party(real: float) -> bool:
 			if m.auto_t <= 0.0:
 				m.auto_t += m.swing_time()
 				m.lunge = LUNGE_TIME
-				var dmg := Kit.swing(m, enemy, dice)
+				var dmg := Kit.swing(m)
 				dmg = roundi(dmg * DualKit.damage_mult(party, i, enemy, false))
 				_aggro(i, _hit_enemy(dmg, Color.WHITE))
 		if phase != Phase.FIGHT:
@@ -575,17 +575,16 @@ func _update_orbs(delta: float) -> void:
 			landed.append(o)
 	for o in landed:
 		_orbs.erase(o)
-		_apply_orb(o["kind"], o["chain"], o.get("slot", 0), o.get("mult", 1), o.get("entry", 0))
+		_apply_orb(o["kind"], o["chain"], o.get("slot", 0), o.get("entry", 0))
 		events.land(o.get("entry", 0))
 		_land_volley(o.get("entry", 0))
 		orb_landed.emit(o["kind"])
 
 
-## One cleared tile's worth of effect, for the member in `slot`. `mult` > 1
-## casts it that many times (Overload, Volley). What it did is credited to
-## its clear's event `entry`. Attack, Heart and Star work alike for every
+## One cleared tile's worth of effect, for the member in `slot`. What it did
+## is credited to its clear's event `entry`. Attack, Heart and Star work alike for every
 ## class; Defense and Special are the class's own (Kit.on_orb).
-func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int = 0) -> void:
+func _apply_orb(kind: int, chain: int, slot: int = 0, entry: int = 0) -> void:
 	var col: Color = StackBoard.PALETTE[kind]
 	var m := party[slot]
 	match kind:
@@ -598,10 +597,8 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 			if chain >= 2 and _enemy_targetable() and not reduce_motion:
 				enemy.knock = maxf(enemy.knock, KNOCKBACK * 0.5)
 			var weak := _weakness(kind)
-			var hits := mult + (1 if Kit.zeal_procs(m, dice) else 0)
-			for i in hits:
-				var amount := m.strike_stat() * chain * weak
-				events.credit(entry, "dmg", _strike(amount, col, slot))
+			var amount := m.strike_stat() * chain * weak
+			events.credit(entry, "dmg", _strike(amount, col, slot))
 			if m.uses_cannon() and _enemy_targetable():  # Only orbs that hit charge it.
 				events.credit(entry, "charge", m.add_charge(m.charge_per_orb(chain)))
 		StackBoard.Kind.HEART:
@@ -610,10 +607,10 @@ func _apply_orb(kind: int, chain: int, slot: int = 0, mult: int = 1, entry: int 
 			if kind == StackBoard.Kind.SPECIAL and not _enemy_targetable():
 				return
 			if kind == StackBoard.Kind.DEFENSE and party.size() > 1:
-				aggro.on_guard(slot, m.hero.role, mult)
-				DualKit.bastion(party, slot, aimed_at(), chain * mult)
-				_apply_effects(DualKit.on_guard_orb(party, slot, chain * mult), 1 - slot, entry)
-			_apply_effects(Kit.on_orb(m, kind, chain, mult), slot, entry)
+				aggro.on_guard(slot, m.hero.role, 1)
+				DualKit.bastion(party, slot, aimed_at(), chain)
+				_apply_effects(DualKit.on_guard_orb(party, slot, chain), 1 - slot, entry)
+			_apply_effects(Kit.on_orb(m, kind, chain), slot, entry)
 		StackBoard.Kind.STAR:
 			var xp := roundi(EXP_PER_TILE * chain * Campaign.exp_scale(stage) * Synergy.exp_mult(m))
 			_gain_exp(xp, slot)
@@ -667,16 +664,12 @@ func _apply_heart(m: PartyMember, chain: int, slot: int, entry: int = 0) -> void
 	var healed := _heal_hero(roundi(heal * DualKit.heal_mult(m, party[to].hero)), to)
 	events.credit(entry, "heal", healed)
 	_aggro(slot, healed, Aggro.PER_HEAL)
-	if healed > 0:
-		Kit.on_heal(party[to])  # Tower: a heal that restores HP restarts Fortify.
 	_fx.append({"pos": _hero_center(to), "t": 0.3, "color": col, "r": 30.0})
 
 
 ## Carries out Kit effects for the member in `slot`, noting them on event
-## `entry`; their words float as one line. Returns this clear's casts: {tile
-## kind: multiplier} for its orbs.
-func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Dictionary:
-	var casts := {}
+## `entry`; their words float as one line.
+func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> void:
 	var words := PackedStringArray()
 	for fx in effects:
 		if fx.has("say"):
@@ -708,25 +701,19 @@ func _apply_effects(effects: Array[Dictionary], slot: int, entry: int = 0) -> Di
 			party[fx["relay"]].auto_t = 0.0
 		if fx.has("spend_heavy") and _enemy_targetable():
 			_spend_heavy(enemy)
-		if fx.has("cast"):
-			casts[fx["cast"]] = fx["mult"]
 	if not words.is_empty():
 		_say(" · ".join(words), slot)
-	return casts
 
 
-## An attack orb's hit, harder with Rage; with Cleave it may crit, and its
-## number then says so ("36 CRIT"). Returns the damage dealt.
+## An attack orb's hit; with Backstab it may crit, and its number then says
+## so ("36 CRIT"). Returns the damage dealt.
 func _strike(amount: int, color: Color, slot: int = 0) -> int:
-	amount = roundi(amount * Kit.rage_mult(party[slot]))
 	amount = roundi(amount * DualKit.damage_mult(party, slot, enemy, false))
-	var mult := Kit.crit_mult(party[slot], dice)
 	var next := enemy != null and party.size() > 1 and aimed_at() != slot  # Backstab's.
-	if mult <= 1.0 and _enemy_targetable() and DualKit.backstabs(party[slot], next, dice):
-		mult = Skills.CRIT_MULT
-	if mult <= 1.0:
+	if not (_enemy_targetable() and DualKit.backstabs(party[slot], next, dice)):
 		return _aggro(slot, _hit_enemy(amount, color))
-	return _aggro(slot, _hit_enemy(roundi(amount * mult), color, true, "%d CRIT", "crit"))
+	var crit := roundi(amount * Skills.CRIT_MULT)
+	return _aggro(slot, _hit_enemy(crit, color, true, "%d CRIT", "crit"))
 
 
 ## Heals the member in `slot`. Returns the HP actually restored.
@@ -798,8 +785,8 @@ func _hit_enemy(
 
 
 ## A foe's hit on the member in `slot`: scaled by difficulty, maybe dodged
-## (Evade), then softened by Plating and a Shield or Bubble (Kit.absorb).
-## Fortify and Reflect send part of it back; a Lifeline holds a fall at 1 HP.
+## (Evade), then softened by Plating and a Shield or Bubble (Kit.absorb). A
+## Lifeline holds a fall at 1 HP.
 func _hurt_hero(amount: int, slot: int = 0) -> void:
 	var m := party[slot]
 	var h := m.hero
@@ -808,10 +795,7 @@ func _hurt_hero(amount: int, slot: int = 0) -> void:
 		_say("EVADED", slot)
 		events.add("Hit EVADED", {}, 1, 0, slot)
 		return
-	var back := Kit.reflected(m, hit)
 	var dealt := Kit.absorb(m, DualKit.intervene(party, slot, hit))
-	if back > 0:
-		_aggro(slot, _hit_enemy(back, Color("#9fd8ff")))
 	if dealt <= 0:
 		_say("BLOCKED", slot)
 		events.add("Hit BLOCKED", {}, 1, 0, slot)

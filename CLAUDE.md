@@ -86,10 +86,10 @@ by `tests/slow/test_dual_slow.gd`: a median run of about 8 min for the bot,
 and in Knight pairs the foe on the Knight most of the fight. A win counts in
 `Profile.wins`.
 
-Each class has two party trees (`Skills.DUAL_TREES`, branches 2 and 3,
-named by `Classes.info(role)["dual_trees"]`; D-015), built on its party role
-(`Classes.DUAL_ROLE`), each three deep (`Skills.DUAL_TIERS`, so
-`Skills.tiers(role, true)`). Their rules are in `battle/dual_kit.gd`
+Each class has two party trees (`Skills.TREES`, branches 0 and 1, named by
+`Classes.info(role)["dual_trees"]`; D-015), built on its party role
+(`Classes.DUAL_ROLE`), each three deep (`Skills.TIERS`). Their rules are in
+`battle/dual_kit.gd`
 (DualKit) and, for the Mecha's cannon, `battle/cannon.gd` (Cannon); both are
 no-ops beyond Kit for a party of one:
 - Knight, Tank: Bulwark (Taunt: a shield match leaps 20% past the
@@ -127,7 +127,7 @@ The audit in D-023 keeps each skill to one job: one aggro skill (Taunt), and
 only the Rogue rewards not being the foe's target.
 
 A save's skills from the old Normal trees, or removed ones, give their
-point back (`Hero.from_dict(d, dual)`).
+point back (`Hero.from_dict`).
 
 Synergies need no points (`battle/synergy.gd`, D-017, D-021): when both
 heroes match the same kind within 5 s (wall time), it resonates for both:
@@ -151,15 +151,13 @@ Every 5 hero levels gives a skill point (once every skill is learned, spare
 points wait and the tree no longer opens: `Skills.has_choice`), spent after
 the stage. The skills are combo-driven: any match of a skill's tile
 (`Skills.BIG_CLEAR`, 3), or a chain, adds timed stacks (`battle/buffs.gd`,
-5 s, up to 3 unless the skill has a `"cap"`). The old Normal trees (Rage,
-Cleave, Fortify and the rest, branches 0 and 1) are still in `skills.gd` and
-`kit.gd` but no hero can learn them; the next commit deletes them. Break and
-Counter still need a chain or a 4+ clear. Their rules are pure, in
-`battle/kit.gd`; `battle/member.gd` holds a party member's buffs, and
-`battle/battle_view.gd` draws the strip.
+5 s, up to 3 unless the skill says otherwise). Break and Counter still need
+a chain or a 4+ clear. The tiles' rules are pure, in `battle/kit.gd`;
+`battle/member.gd` holds a party member's buffs, and `battle/battle_view.gd`
+draws the strip.
 
 The party panel (`ui/party_panel.gd`, between the boards; it extends
-`ui/combat_panel.gd`, the one-hero panel, now hidden) spells the fight out:
+`ui/combat_panel.gd`, its words and drawing helpers) spells the fight out:
 each hero's HP, AGGRO and buffs with what each does now and its timer (or,
 with none up, how to set off the learned skills), the Mecha's Charge, the
 foe's HP, its next attack in words ("HEAVY in 1.8 s · on MAGE", "COUNTER
@@ -218,7 +216,7 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              classes.gd (Classes: the roster's data, glyphs, tile words),
              dice.gd (Dice: seeded chance, faked in tests), member.gd
              (PartyMember), buffs.gd (Buffs: timed stacks; pure)
-             kit.gd (Kit: what each skill does on a clear; pure)
+             kit.gd (Kit: what each class's tiles do; pure)
              battle_view.gd (BattleView: draws the strip)
              floats.gd (Floats: the strip's floating numbers and words)
              aggro.gd (Aggro: who the foe wants to hit in Dual; pure)
@@ -230,8 +228,8 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              campaign.gd (Campaign: enemies, areas, stages, scaling; data)
              skills.gd (Skills: the skill trees' rules; pure)
 ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
-             combat_panel.gd (CombatPanel: the one-hero panel, hidden; the
-             base PartyPanel draws with),
+             combat_panel.gd (CombatPanel: the base PartyPanel draws with:
+             colors, buff and attack words, drawing helpers),
              party_panel.gd (PartyPanel: the live fight between the boards),
              main_menu.gd (MainMenu: the menu rows, their texts and tips),
              pause_menu.gd (PauseMenu: Resume, Retry, Quit to menu),

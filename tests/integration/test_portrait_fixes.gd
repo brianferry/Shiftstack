@@ -120,7 +120,7 @@ func test_portrait_help_line_not_overdrawn_by_board_clip() -> void:
 	var clip_right := b.to_global(Vector2(StackBoard.COLS * StackBoard.CELL + 8, 0)).x
 	var font := ThemeDB.fallback_font
 	var top := HudView.HELP_Y - font.get_ascent(15)
-	var help: String = g.get_node("HUD/Side/Help").text.split("\n")[0]
+	var help: String = g.dual_help.split("\n")[0]  # The help HudView draws.
 	var tw := font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	var left := HudView.HELP_SPAN.x + (HudView.HELP_SPAN.y - tw) / 2.0
 	gut.p(
@@ -132,26 +132,6 @@ func test_portrait_help_line_not_overdrawn_by_board_clip() -> void:
 	assert_true(
 		clip_bottom <= top or left >= clip_right, "the board's clip leaves the help line alone"
 	)
-
-
-func test_portrait_combat_panel_header_fits() -> void:
-	var font := ThemeDB.fallback_font
-	var w: float = Layout.COMBAT_PANEL[true].size.x
-	var pad := CombatPanel.PAD
-	for role in Classes.ROSTER:
-		var h := Hero.create(role)
-		h.lv = 99
-		h.skill_points = 1
-		var who := Classes.display_name(role).to_upper()
-		var lv_end := pad + font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 12
-		lv_end += font.get_string_size("LV 99", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		var room := w - pad - lv_end - CombatPanel.NOTE_GAP
-		var note := CombatPanel.header_note(h, false, room)
-		var note_w := font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		assert_true(note_w <= room, "%s: '%s' fits %d px" % [who, note, room])
-		assert_string_contains(note, "oint", "it still says a point is waiting")
-	var wide := CombatPanel.header_note(Hero.create(), true, 200.0)
-	assert_eq(wide, "Easy mode", "the long form where it fits")
 
 
 # The browser asks before leaving only while a stage can be lost.
