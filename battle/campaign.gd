@@ -20,7 +20,7 @@ const ATTACK_TIME_MULT: float = 0.94
 
 ## Enemy kinds. weak: the tile kind that does extra spell damage.
 ## garbage_every: every Nth attack is heavy and also sends a slab of garbage_w.
-## exp: EXP for defeating it at stage 1. tint: optional sprite tint.
+## exp: EXP for defeating it at stage 1.
 ## "boss", "midboss" and "final" take their name, sprite and weakness from the
 ## stage. Dual Mode's mid-boss (D-025) is between a boss and the final boss.
 ## break: optional Break gauge size (Enemy.BREAK_DEFAULT when absent).
@@ -120,7 +120,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 3,
 		"garbage_w": 4,
-		"sprite": "boss_demon"
+		"sprite": "ember_imp"
 	},
 	"cinder_bat":
 	{
@@ -132,9 +132,8 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 4,
 		"garbage_w": 4,
-		"sprite": "bat",
+		"sprite": "cinder_bat",
 		"hover": 50.0,
-		"tint": Color("#ff9a7a")
 	},
 	"fire_mage":
 	{
@@ -147,7 +146,6 @@ const ENEMIES: Dictionary = {
 		"garbage_every": 3,
 		"garbage_w": 4,
 		"sprite": "fire_mage",
-		"tint": Color("#ffc29a")
 	},
 	"frost_slime":
 	{
@@ -159,8 +157,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 3,
 		"garbage_w": 4,
-		"sprite": "slime",
-		"tint": Color("#a8dcff")
+		"sprite": "frost_slime",
 	},
 	"ice_bat":
 	{
@@ -172,9 +169,8 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 4,
 		"garbage_w": 3,
-		"sprite": "bat",
+		"sprite": "ice_bat",
 		"hover": 50.0,
-		"tint": Color("#b8e6ff")
 	},
 	"rime_golem":
 	{
@@ -186,8 +182,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 2,
 		"garbage_w": 4,
-		"sprite": "golem",
-		"tint": Color("#cfe8ff")
+		"sprite": "rime_golem",
 	},
 	"sporecap":
 	{
@@ -211,8 +206,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 3,
 		"garbage_w": 4,
-		"sprite": "spider",
-		"tint": Color("#b4f0a0")
+		"sprite": "thorn_spider",
 	},
 	"shade_rat":
 	{
@@ -224,8 +218,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 5,
 		"garbage_w": 3,
-		"sprite": "rat",
-		"tint": Color("#c9a8ff")
+		"sprite": "shade_rat",
 	},
 	"storm_wisp":
 	{
@@ -237,7 +230,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 4,
 		"garbage_w": 4,
-		"sprite": "wisp",
+		"sprite": "storm_wisp",
 		"hover": 40.0
 	},
 	"iron_golem":
@@ -250,8 +243,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 2,
 		"garbage_w": 5,
-		"sprite": "golem",
-		"tint": Color("#e0b890")
+		"sprite": "iron_golem",
 	},
 	"void_wisp":
 	{
@@ -263,9 +255,8 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 3,
 		"garbage_w": 4,
-		"sprite": "wisp",
+		"sprite": "void_wisp",
 		"hover": 40.0,
-		"tint": Color("#d9a8ff")
 	},
 	"rift_mimic":
 	{
@@ -277,8 +268,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 2,
 		"garbage_w": 5,
-		"sprite": "mimic",
-		"tint": Color("#e0b0ff")
+		"sprite": "rift_mimic",
 	},
 	"boss":
 	{
@@ -291,7 +281,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 2,
 		"garbage_w": 6,
-		"sprite": "boss_demon"
+		"sprite": "bramble_fiend"
 	},
 	"midboss":
 	{
@@ -304,7 +294,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.ATTACK,
 		"garbage_every": 2,
 		"garbage_w": 6,
-		"sprite": "golem"
+		"sprite": "frost_colossus"
 	},
 	"final":
 	{
@@ -317,7 +307,7 @@ const ENEMIES: Dictionary = {
 		"weak": StackBoard.Kind.SPECIAL,
 		"garbage_every": 2,
 		"garbage_w": 6,
-		"sprite": "boss_mage"
+		"sprite": "rift_sovereign"
 	},
 }
 
@@ -325,63 +315,15 @@ const ENEMIES: Dictionary = {
 const BOSS_KINDS: Array[String] = ["boss", "midboss", "final"]
 
 const AREAS: Array[Dictionary] = [
-	{
-		"name": "Meadow",
-		"music": &"stage_1",
-		"sky": Color("#2b3d5c"),
-		"hill": Color("#2f5a46"),
-		"ground": Color("#3d6b3a")
-	},
-	{
-		"name": "Caverns",
-		"music": &"stage_2",
-		"sky": Color("#1d1a2a"),
-		"hill": Color("#3a3350"),
-		"ground": Color("#4b4458")
-	},
-	{
-		"name": "Sunken Vault",
-		"music": &"stage_1",
-		"sky": Color("#16303a"),
-		"hill": Color("#2a4a52"),
-		"ground": Color("#3b5550")
-	},
-	{
-		"name": "Ember Peak",
-		"music": &"stage_3",
-		"sky": Color("#3a1e1e"),
-		"hill": Color("#5a2b22"),
-		"ground": Color("#5e3b2a")
-	},
+	{"name": "Meadow", "music": &"stage_1", "scenery": "meadow"},
+	{"name": "Caverns", "music": &"stage_2", "scenery": "caverns"},
+	{"name": "Sunken Vault", "music": &"stage_1", "scenery": "vault"},
+	{"name": "Ember Peak", "music": &"stage_3", "scenery": "ember"},
 	# Dual Mode's own areas (D-024), past Ember Peak.
-	{
-		"name": "Frostfell",
-		"music": &"stage_2",
-		"sky": Color("#1a2c44"),
-		"hill": Color("#3a5576"),
-		"ground": Color("#4a6079")
-	},
-	{
-		"name": "Gloomwood",
-		"music": &"stage_1",
-		"sky": Color("#141f1a"),
-		"hill": Color("#24382a"),
-		"ground": Color("#33452c")
-	},
-	{
-		"name": "Storm Spire",
-		"music": &"stage_2",
-		"sky": Color("#222a3f"),
-		"hill": Color("#3d4766"),
-		"ground": Color("#4d5266")
-	},
-	{
-		"name": "Starfall Rift",
-		"music": &"stage_3",
-		"sky": Color("#1a1030"),
-		"hill": Color("#3a2558"),
-		"ground": Color("#43305a")
-	},
+	{"name": "Frostfell", "music": &"stage_2", "scenery": "frostfell"},
+	{"name": "Gloomwood", "music": &"stage_1", "scenery": "gloomwood"},
+	{"name": "Storm Spire", "music": &"stage_2", "scenery": "storm"},
+	{"name": "Starfall Rift", "music": &"stage_3", "scenery": "rift"},
 ]
 
 ## The stages in order (D-026: the only road). area: index into AREAS.
@@ -397,7 +339,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 1,
 		"foes": ["slime", "bat", "rat", "slime", "boss"],
 		"boss": "Bramble Fiend",
-		"boss_sprite": "boss_demon",
+		"boss_sprite": "bramble_fiend",
 		"weak": StackBoard.Kind.SPECIAL,
 	},
 	{
@@ -405,7 +347,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 2,
 		"foes": ["bat", "spider", "rat", "cyclops", "boss"],
 		"boss": "Hollow Wraith",
-		"boss_sprite": "boss_ghost",
+		"boss_sprite": "hollow_wraith",
 		"weak": StackBoard.Kind.ATTACK,
 	},
 	{
@@ -413,8 +355,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 3,
 		"foes": ["spider", "armadillo", "rat", "mimic", "boss"],
 		"boss": "Vault Mimic King",
-		"boss_sprite": "mimic",
-		"boss_tint": Color("#ffe08a"),
+		"boss_sprite": "vault_mimic_king",
 		"weak": StackBoard.Kind.SPECIAL,
 	},
 	{
@@ -422,7 +363,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 4,
 		"foes": ["ember_imp", "cinder_bat", "fire_mage", "cyclops", "boss"],
 		"boss": "Ember Warlock",
-		"boss_sprite": "boss_mage",
+		"boss_sprite": "ember_warlock",
 		"weak": StackBoard.Kind.SPECIAL,
 	},
 	{
@@ -435,8 +376,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 5,
 		"foes": ["ice_bat", "rime_golem", "frost_slime", "armadillo", "midboss"],
 		"boss": "Frost Colossus",
-		"boss_sprite": "golem",
-		"boss_tint": Color("#a8d8ff"),
+		"boss_sprite": "frost_colossus",
 		"weak": StackBoard.Kind.ATTACK,
 	},
 	{
@@ -449,8 +389,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 6,
 		"foes": ["thorn_spider", "sporecap", "shade_rat", "thorn_spider", "boss"],
 		"boss": "Rotcap Elder",
-		"boss_sprite": "sporecap",
-		"boss_tint": Color("#b8d890"),
+		"boss_sprite": "rotcap_elder",
 		"weak": StackBoard.Kind.SPECIAL,
 	},
 	{
@@ -463,8 +402,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 7,
 		"foes": ["iron_golem", "storm_wisp", "spider", "storm_wisp", "boss"],
 		"boss": "Tempest Sage",
-		"boss_sprite": "boss_mage",
-		"boss_tint": Color("#9ad0ff"),
+		"boss_sprite": "tempest_sage",
 		"weak": StackBoard.Kind.ATTACK,
 	},
 	{
@@ -477,8 +415,7 @@ const STAGES: Array[Dictionary] = [
 		"level": 8,
 		"foes": ["rift_mimic", "void_wisp", "iron_golem", "void_wisp", "final"],
 		"boss": "Rift Sovereign",
-		"boss_sprite": "boss_ghost",
-		"boss_tint": Color("#c8a0ff"),
+		"boss_sprite": "rift_sovereign",
 		"weak": StackBoard.Kind.SPECIAL,
 	},
 ]

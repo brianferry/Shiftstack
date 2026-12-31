@@ -89,5 +89,5 @@ alone; the rest of the workflow can only read the repository.
 - **Rolling back:** revert the commit on `main` and push, or re-run an older
   run's deploy job from the Actions tab.
 - **Limits:** Pages caps a site at 1 GB and a file at 100 MB, and has a soft
-  limit of 100 GB of traffic a month. A first visit downloads about 12 MB, so
-  that's roughly 8,000 new players a month; browsers cache it after that.
+  limit of 100 GB of traffic a month. A first visit downloads about 19 MB, so
+  that's roughly 5,000 new players a month; browsers cache it after that.

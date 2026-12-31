@@ -263,18 +263,6 @@ func test_the_quit_note_names_the_level_quitting_restores() -> void:
 	assert_string_contains(game.pause_menu._note.text, "restarts stage 1 at LV 1 / 1.")
 
 
-# Review F3: the note kept the prompts of the device it opened on.
-func test_the_pause_note_follows_the_device_in_use() -> void:
-	game.start_run()
-	game.pause()
-	Settings.last_device = Settings.Device.PAD
-	Settings.device_changed.emit()
-	assert_string_contains(game.pause_menu._note.text, "A select, B resume")
-	Settings.last_device = Settings.Device.TOUCH
-	Settings.device_changed.emit()
-	assert_string_contains(game.pause_menu._note.text, "Tap a row")
-
-
 # --- Board <-> battle wiring ------------------------------------------------
 
 
@@ -442,6 +430,8 @@ func test_settings_are_pushed_to_board_and_battle() -> void:
 	assert_true(board.reduce_flashing)
 	assert_true(battle.reduce_flashing)
 	assert_true(battle.reduce_motion)
+	for b: StackBoard in game.boards:
+		assert_true(b.reduce_motion)
 	assert_true(board.raise_toggle)
 
 
@@ -461,7 +451,6 @@ func test_prompts_follow_remapped_keys() -> void:
 	var banner: String = game.get_node("HUD/Banner").text
 	assert_string_contains(banner, "T  retry")
 	assert_false(banner.contains("R  retry"))
-	assert_string_contains(game.dual_help, "F  swap")
 	game.show_menu()
 	assert_string_contains(game.get_node("HUD/Menu/MenuHint").text, "F select")
 	Settings.rebind(&"cursor_up", KEY_I)
@@ -736,7 +725,7 @@ func test_losing_focus_pauses_the_stage_and_swap_resumes() -> void:
 	assert_true(game.pause_menu.visible)
 	assert_false(game.get_node("HUD/Banner").visible, "the pause menu, not the banner")
 	assert_string_contains(game.pause_menu._buttons[0].text, "Resume")
-	assert_string_contains(game.pause_menu._note.text, "Space select, Esc resume")
+	assert_false(game.pause_menu._note.visible, "no line of keys")
 	press(&"swap")
 	assert_eq(game.screen, game.Screen.PLAY)
 	assert_true(board.active and battle.active)

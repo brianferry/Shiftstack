@@ -25,8 +25,7 @@ const DUAL_ROLE: Dictionary = {
 
 ## id -> {glyphs (each tile kind's TileArt symbol, in StackBoard.Kind order),
 ## words (each kind's effect in a word), legend (in a few), name, role (one
-## line for class select), text, sprite (Battle.SPRITES key, or "" for none
-## yet), tint, weapon (sprite key drawn in hand, or ""), hp/atk/mag
+## line for class select), text, sprite (its art's name, ClayCast), hp/atk/mag
 ## (multipliers on Hero's base stats and per-level gains), swing (seconds
 ## between the hero's own attacks; 0 for none), bolt (that attack uses MAG),
 ## dual_trees (the names of its two skill trees), cannon (sword orbs
@@ -40,9 +39,7 @@ const DATA: Dictionary = {
 		"name": "Knight",
 		"role": "Tank",
 		"text": "Tanky all-rounder. Shields soak hits; Bash hits hard, stuns and fills Break.",
-		"sprite": "hero",
-		"tint": Color.WHITE,
-		"weapon": "sword",
+		"sprite": "knight",
 		"hp": 1.0,
 		"atk": 1.0,
 		"mag": 1.0,
@@ -58,9 +55,7 @@ const DATA: Dictionary = {
 		"name": "Mage",
 		"role": "Magic attack",
 		"text": "Glass cannon. Potions stall the foe; Freeze spells hit hard.",
-		"sprite": "fire_mage",
-		"tint": Color("#a8c8ff"),
-		"weapon": "",
+		"sprite": "mage",
 		"hp": 0.85,
 		"atk": 0.7,
 		"mag": 1.4,
@@ -77,8 +72,6 @@ const DATA: Dictionary = {
 		"role": "Support",
 		"text": "Hearts heal 50% more. Bubbles soak hits; Smite is holy damage.",
 		"sprite": "healer",
-		"tint": Color.WHITE,
-		"weapon": "",
 		"hp": 1.0,
 		"atk": 0.6,
 		"mag": 1.3,
@@ -95,8 +88,6 @@ const DATA: Dictionary = {
 		"role": "Speed and poison",
 		"text": "Fast and slippery. Evade dodges hits; Poison keeps ticking.",
 		"sprite": "rogue",
-		"tint": Color.WHITE,
-		"weapon": "dagger",
 		"hp": 0.9,
 		"atk": 1.0,
 		"mag": 0.9,
@@ -114,8 +105,6 @@ const DATA: Dictionary = {
 		"text":
 		"Its cannon charges from attacks and Charge tiles. A chain fires it at half Charge.",
 		"sprite": "mecha",
-		"tint": Color.WHITE,
-		"weapon": "",
 		"hp": 1.2,
 		"atk": 1.3,
 		"mag": 0.8,

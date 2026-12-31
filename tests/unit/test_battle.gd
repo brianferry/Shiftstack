@@ -232,26 +232,15 @@ func test_enemies_scale_per_stage_and_bosses_come_from_the_stage() -> void:
 	assert_eq(battle.enemy.weak, Campaign.STAGES[1]["weak"])
 
 
-func test_tinted_enemies_and_bosses_carry_their_tint() -> void:
+func test_each_stage_loads_the_art_of_everyone_in_it() -> void:
 	for n in range(1, Campaign.stage_count() + 1):
-		var s: Dictionary = Campaign.STAGES[n - 1]
-		for i in s["foes"].size():
-			battle.start_stage(n, Hero.new())
+		battle.start_stage(n, Hero.new(), Hero.new())
+		var info := Campaign.stage_info(n)
+		assert_eq(battle.scene.area, info["scenery"])
+		for i in info["foes"].size():
 			battle.foe_index = i
 			battle._spawn_enemy()
-			var kind: String = s["foes"][i]
-			var want: Color = Campaign.ENEMIES[kind].get("tint", Color.WHITE)
-			if kind in Campaign.BOSS_KINDS:
-				want = s.get("boss_tint", Color.WHITE)
-			assert_eq(battle.enemy.tint, want, "stage %d %s" % [n, kind])
-
-
-func test_every_enemy_and_boss_has_a_sprite() -> void:
-	for kind: String in Campaign.ENEMIES:
-		assert_has(Battle.SPRITES, Campaign.ENEMIES[kind]["sprite"], kind)
-	for s: Dictionary in Campaign.STAGES:
-		if s.has("boss_sprite"):
-			assert_has(Battle.SPRITES, s["boss_sprite"])
+			assert_true(battle.scene._sheets.has(battle.enemy.sprite), battle.enemy.name)
 
 
 # --- Flash limit ------------------------------------------------------------

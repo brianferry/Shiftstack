@@ -66,9 +66,9 @@ Measured with `tools/export_web.sh`:
 | File | Raw | Gzip |
 |---|---|---|
 | index.wasm (engine) | 37.7 MB | 9.6 MB |
-| index.pck (game) | 2.3 MB | 2.1 MB |
+| index.pck (game) | 9.1 MB | 8.8 MB |
 | index.js and the rest | 0.3 MB | 0.1 MB |
-| **Total** | **40.3 MB** | **11.8 MB** |
+| **Total** | **47.1 MB** | **18.6 MB** |
 
 **The engine.** Most of the download is the stock engine. Building a custom
 2D-only template could roughly halve it, but that needs the Emscripten
@@ -77,7 +77,8 @@ toolchain, and we chose not to.
 **The game's part** is kept small:
 - music is mono 32 kHz Ogg (quality 1)
 - tests, GUT, tools and docs are excluded by the preset's filter
-- textures stay lossless; they're tiny pixel art
+- the clay pictures (D-028, D-030), most of the pack, are lossy WebP at 85%
+  (`compress/lossy_quality` in their `.import` files)
 
 ## Performance
 

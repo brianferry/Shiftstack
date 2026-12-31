@@ -7,8 +7,7 @@ const BREAK_DEFAULT: int = 6
 
 var kind: String
 var name: String
-var sprite: String
-var tint: Color = Color.WHITE
+var sprite: String  ## Its art's name (ClayCast).
 var hover: float = 0.0
 var hp: int
 var max_hp: int
@@ -29,6 +28,7 @@ var stagger: float = 0.0
 var broken: bool = false  ## The stagger is a full Break, not a counter's stun.
 var knock: float = 0.0
 var flash: float = 0.0
+var struck: float = 0.0  ## Seconds left of showing the attack that just landed.
 var x: float = 0.0  ## Set by Battle where it enters.
 var boss: bool = false  ## Drawn large, with a big impact when it falls.
 var target: int = 0  ## The party slot the next attack hits.
@@ -51,7 +51,6 @@ static func from_data(
 	e.name = d["name"]
 	e.weak = d["weak"]
 	e.sprite = d["sprite"]
-	e.tint = d.get("tint", Color.WHITE)
 	e.hover = d.get("hover", 0.0)
 	e.max_hp = roundi(d["hp"] * hp_mult)
 	e.hp = e.max_hp

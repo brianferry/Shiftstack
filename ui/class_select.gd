@@ -28,15 +28,18 @@ const PORTRAIT_RECTS: Dictionary = {
 	"Hint": Rect2(184, 1150, 516, 60),
 	"BackButton": Rect2(24, 1150, 140, 60),
 }
-const SPRITE_SIZE: float = 96.0
+const SPRITE_SIZE: float = 124.0
+## The clay art's square has room round the figure, so it is drawn this much
+## bigger than its place.
+const ART_SCALE: float = 1.25
 const NAME_FONT_SIZE: int = 22
 const TEXT_FONT_SIZE: int = 16
 const SMALL_FONT_SIZE: int = 15
-const SELECTED_COLOR := Color(1, 0.87, 0.23)
-const NORMAL_COLOR := Color(0.88, 0.88, 0.92)
-const DIM_COLOR := Color(0.7, 0.7, 0.76)
-const LOCKED_COLOR := Color(1, 0.62, 0.55)
-const CARD_COLOR := Color(0.13, 0.14, 0.18)
+const SELECTED_COLOR := ClayUi.GOLD
+const NORMAL_COLOR := ClayUi.TEXT
+const DIM_COLOR := ClayUi.SOFT
+const LOCKED_COLOR := ClayUi.BAD
+const FLAT_COLOR: Shader = preload("res://ui/flat_color.gdshader")
 const OUTLINE_COLOR := Color(0.75, 0.75, 0.82)
 ## Swap and taps are ignored this long after opening, so the key that opened
 ## it can't also pick.
@@ -72,6 +75,7 @@ func _ready() -> void:
 	_key.position = KEY_RECT.position
 	_key.size = KEY_RECT.size
 	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key.texture_filter = TileArt.CLAY_FILTER
 	_key.draw.connect(_draw_key)
 	add_child(_key)
 	for i in Classes.ROSTER.size():
@@ -240,39 +244,22 @@ func _make_card(role: StringName) -> Dictionary:
 	var root := Panel.new()
 	root.size = CARD_SIZE
 	root.mouse_filter = Control.MOUSE_FILTER_STOP  # The whole card is one tap target.
-	var style := StyleBoxFlat.new()
-	style.bg_color = CARD_COLOR
-	style.set_border_width_all(2)
-	style.border_color = DIM_COLOR
-	style.set_corner_radius_all(6)
-	root.add_theme_stylebox_override("panel", style)
 	add_child(root)
 	var art := Control.new()
 	art.position = Vector2((CARD_SIZE.x - SPRITE_SIZE) / 2.0, 14)
 	art.size = Vector2(SPRITE_SIZE, SPRITE_SIZE)
 	root.add_child(art)
 	var outline: Array[TextureRect] = []
-	var sprite: TextureRect = null
-	var plate: Label = null
-	if d["sprite"] != "":
-		for off: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
-			var o := _sprite_rect(Battle.SPRITES[d["sprite"]], off)
-			o.modulate = OUTLINE_COLOR
-			art.add_child(o)
-			outline.append(o)
-		sprite = _sprite_rect(Battle.SPRITES[d["sprite"]], Vector2.ZERO)
-		art.add_child(sprite)
-	else:  # No art yet: an outlined plate with a question mark.
-		plate = _label("?", 56, OUTLINE_COLOR)
-		plate.size = art.size
-		plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		plate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0, 0, 0, 0.4)
-		box.set_border_width_all(2)
-		box.border_color = OUTLINE_COLOR
-		plate.add_theme_stylebox_override("normal", box)
-		art.add_child(plate)
+	var flat := ShaderMaterial.new()
+	flat.shader = FLAT_COLOR
+	flat.set_shader_parameter("ink", OUTLINE_COLOR)
+	for off: Vector2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+		var o := _sprite_rect(d["sprite"], off)
+		o.material = flat
+		art.add_child(o)
+		outline.append(o)
+	var sprite := _sprite_rect(d["sprite"], Vector2.ZERO)
+	art.add_child(sprite)
 	var text := VBoxContainer.new()
 	text.position = Vector2(8, SPRITE_SIZE + 24)
 	text.size = Vector2(CARD_SIZE.x - 16, CARD_SIZE.y - SPRITE_SIZE - 32)
@@ -280,10 +267,8 @@ func _make_card(role: StringName) -> Dictionary:
 	root.add_child(text)
 	var card := {
 		"root": root,
-		"style": style,
 		"outline": outline,
 		"sprite": sprite,
-		"tint": d["tint"],
 		"name": _label("", NAME_FONT_SIZE, NORMAL_COLOR),
 		"role": _label(d["role"], TEXT_FONT_SIZE, DIM_COLOR),
 		"stats": _label("", SMALL_FONT_SIZE, NORMAL_COLOR),
@@ -291,7 +276,7 @@ func _make_card(role: StringName) -> Dictionary:
 		"state": _label("", TEXT_FONT_SIZE, NORMAL_COLOR),
 	}
 	var s := Classes.stats(role, 1)
-	card["stats"].text = "HP %d  ATK %d  MAG %d" % [s["hp"], s["atk"], s["mag"]]
+	card["stats"].text = "HP %d ATK %d MAG %d" % [s["hp"], s["atk"], s["mag"]]
 	for key: String in ["name", "role", "stats", "trees", "state"]:
 		text.add_child(card[key])
 	for c: Control in [art, text] + text.get_children() + art.get_children():
@@ -299,14 +284,19 @@ func _make_card(role: StringName) -> Dictionary:
 	return card
 
 
-func _sprite_rect(tex: Texture2D, off: Vector2) -> TextureRect:
+## Class art `id`, standing as it does at rest, `off` px from its place.
+func _sprite_rect(id: String, off: Vector2) -> TextureRect:
+	var sheet := ClayCast.sheet(id)
+	var tex := AtlasTexture.new()
+	tex.atlas = sheet
+	tex.region = ClayCast.region(sheet, ClayCast.Pose.REST, false)
 	var r := TextureRect.new()
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE  # Before its size, or the art's own is its least.
 	r.texture = tex
-	r.position = off
-	r.size = Vector2(SPRITE_SIZE, SPRITE_SIZE)
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.size = Vector2.ONE * SPRITE_SIZE * ART_SCALE
+	r.position = off - Vector2.ONE * SPRITE_SIZE * (ART_SCALE - 1.0) / 2.0
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = TileArt.CLAY_FILTER
 	return r
 
 
@@ -344,13 +334,13 @@ func _refresh() -> void:
 		_card_mode_text(card, card_role)
 		for key: String in ["role", "stats", "trees"]:
 			(card[key] as Label).visible = unlocked
-		var style: StyleBoxFlat = card["style"]
-		style.border_color = SELECTED_COLOR if selected else DIM_COLOR
-		style.set_border_width_all(4 if selected else 2)
-		if card["sprite"] != null:  # Locked: a black shape with a light outline.
-			(card["sprite"] as TextureRect).modulate = card["tint"] if unlocked else Color.BLACK
-			for o: TextureRect in card["outline"]:
-				o.visible = not unlocked
+		var clay := ClayUi.CARD_LIT if selected else ClayUi.CARD  # A yellow rim, not just a color.
+		var root: Control = card["root"]
+		root.add_theme_stylebox_override("panel", ClayBox.of(clay, Vector2(6, 12)))
+		# Locked: a black shape with a light outline.
+		(card["sprite"] as TextureRect).modulate = Color.WHITE if unlocked else Color.BLACK
+		for o: TextureRect in card["outline"]:
+			o.visible = not unlocked
 	var role := focused()
 	if not profile.unlocked(role):
 		_detail.text = "%s is locked. %s" % ["This class", Profile.unlock_text(role)]
@@ -392,18 +382,14 @@ func key_words() -> PackedStringArray:
 	return out
 
 
-## Each tile of the focused class as its glyph on its color, then its words.
+## Each tile of the focused class as it looks on the board, then its words.
 func _draw_key() -> void:
 	var words := key_words()
 	var font := get_theme_default_font()
 	var cell := _key.size.x / KEY_COLUMNS
 	for k in words.size():
 		var at := Vector2((k % KEY_COLUMNS) * cell, floori(float(k) / KEY_COLUMNS) * KEY_ROW)
-		var c := at + Vector2(KEY_TILE / 2.0, KEY_TILE / 2.0)
-		var tile := Rect2(at, Vector2(KEY_TILE, KEY_TILE))
-		_key.draw_rect(tile, StackBoard.PALETTE[k])
-		var glyph: StringName = Classes.glyphs(focused())[k]
-		TileArt.draw_glyph(_key, glyph, c, 0.75, TileArt.glyph_color(k))
+		TileArt.draw_tile(_key, at, KEY_TILE, Classes.glyphs(focused())[k])
 		var text_at := at + Vector2(KEY_TILE + 8, KEY_TILE / 2.0 + 5)
 		var room := cell - KEY_TILE - 14
 		_key.draw_string(

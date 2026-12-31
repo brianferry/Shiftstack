@@ -108,32 +108,6 @@ func test_pause_menu_after_turning_to_landscape() -> void:
 	assert_true(r.end.y <= Layout.strip_rect(false).position.y, "clear of the strip")
 
 
-# F: the board's below-well clip rect overdraws the first help line.
-func test_portrait_help_line_not_overdrawn_by_board_clip() -> void:
-	var g := make_game()
-	g.force_portrait = true
-	g.start_run()
-	var b: StackBoard = g.board
-	var clip_bottom := (
-		b.to_global(Vector2(0, StackBoard.ROWS * StackBoard.CELL + 3 + StackBoard.CELL)).y
-	)
-	var clip_right := b.to_global(Vector2(StackBoard.COLS * StackBoard.CELL + 8, 0)).x
-	var font := ThemeDB.fallback_font
-	var top := HudView.HELP_Y - font.get_ascent(15)
-	var help: String = g.dual_help.split("\n")[0]  # The help HudView draws.
-	var tw := font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	var left := HudView.HELP_SPAN.x + (HudView.HELP_SPAN.y - tw) / 2.0
-	gut.p(
-		(
-			"clip bottom %.1f right %.1f; help '%s' top %.1f x %.1f..%.1f"
-			% [clip_bottom, clip_right, help, top, left, left + tw]
-		)
-	)
-	assert_true(
-		clip_bottom <= top or left >= clip_right, "the board's clip leaves the help line alone"
-	)
-
-
 # The browser asks before leaving only while a stage can be lost.
 func test_the_leave_guard_is_on_only_while_a_stage_runs() -> void:
 	var g := make_game()

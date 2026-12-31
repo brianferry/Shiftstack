@@ -53,16 +53,9 @@ const PAYLOAD_STALL: float = 1.5  ## Seconds, from the full-Charge shot.
 const SYNC_FIRE_CHAIN: int = 3  ## The partner's chain that fires the cannon.
 const OVERDRIVE_PER_STACK: float = 0.15  ## The partner's swings this much faster, a stack.
 
-## Where a skill's icon is: a Tiny Dungeon tile, or with "art": "original"
-## one drawn for the game (tools/build_skill_icons.py).
-const ICON_DIRS: Dictionary = {
-	"": "res://assets/sprites/kenney_tiny_dungeon/skills/%s.png",
-	"original": "res://assets/sprites/original/skills/%s.png",
-}
-
 ## id -> {name, class (Classes id), branch (its tree, in TREES), tier
-## (1-TIERS), cap (most stacks; optional), text, icon, art (where the icon
-## is; optional), hint (how to set it off, for the party panel)}
+## (1-TIERS), cap (most stacks; optional), text}. Its icon is a clay model
+## named after its id (ClayUi.icon_path).
 const SKILLS: Dictionary = {
 	&"taunt":
 	{
@@ -75,8 +68,6 @@ const SKILLS: Dictionary = {
 			"A shield match taunts the foe: your aggro leaps 20% past your partner's, and its"
 			+ " next hit (and garbage) comes to you."
 		),
-		"icon": "taunt",
-		"hint": "Taunt: match shields",
 	},
 	&"intervene":
 	{
@@ -85,9 +76,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 2,
 		"text": "Your Shield also soaks the hits your partner takes.",
-		"icon": "intervene",
-		"art": "original",
-		"hint": "Intervene: keep a Shield up",
 	},
 	&"shield_wall":
 	{
@@ -96,9 +84,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 1,
 		"text": "A bash match shields you both for 5 s: the foe's hits are 30% weaker.",
-		"icon": "shield_wall",
-		"art": "original",
-		"hint": "Shield Wall: match bashes",
 	},
 	&"stalwart":
 	{
@@ -107,9 +92,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 2,
 		"text": "Heavy hits that land on you drop half their garbage (rounded up).",
-		"icon": "stalwart",
-		"art": "original",
-		"hint": "Stalwart: take the heavy hits",
 	},
 	&"renew":
 	{
@@ -122,8 +104,6 @@ const SKILLS: Dictionary = {
 			"Each heart match adds Renew to you and your partner (up to 3, 5 s): a stack heals"
 			+ " 1% of max HP a second."
 		),
-		"icon": "renew",
-		"hint": "Renew: match hearts",
 	},
 	&"triage":
 	{
@@ -132,9 +112,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 2,
 		"text": "Hearts heal whichever of you is lower on HP (by share), 50% more under 30%.",
-		"icon": "triage",
-		"art": "original",
-		"hint": "Triage: hearts go where they're needed",
 	},
 	&"inspire":
 	{
@@ -147,9 +124,6 @@ const SKILLS: Dictionary = {
 			"Each smite match inspires your partner (up to 3, 5 s): a stack makes their"
 			+ " damage 20% higher."
 		),
-		"icon": "inspire",
-		"art": "original",
-		"hint": "Inspire: match smites",
 	},
 	&"sanctuary":
 	{
@@ -158,9 +132,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 2,
 		"text": "Your Bubble orbs give your partner a Bubble too.",
-		"icon": "sanctuary",
-		"art": "original",
-		"hint": "Sanctuary: match bubbles",
 	},
 	&"frostbind":
 	{
@@ -169,8 +140,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 1,
 		"text": "Each freeze match slows the foe's attacks 15% (up to 3 stacks, 5 s).",
-		"icon": "frostbind",
-		"hint": "Frostbind: match freeze",
 	},
 	&"glacier":
 	{
@@ -183,9 +152,6 @@ const SKILLS: Dictionary = {
 			"A chain with a freeze match while a heavy hit winds up (its last 2.4 s) cancels"
 			+ " it: no hit, no garbage."
 		),
-		"icon": "glacier",
-		"art": "original",
-		"hint": "Glacier: chain freeze before a HEAVY",
 	},
 	&"ignite":
 	{
@@ -194,9 +160,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 1,
 		"text": "Your spells hit 50% harder on a stalled or staggered foe.",
-		"icon": "ignite",
-		"art": "original",
-		"hint": "Ignite: cast on a stalled foe",
 	},
 	&"meteor":
 	{
@@ -205,9 +168,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 2,
 		"text": "A chain of ×3 or more with a bolt match calls down a Meteor: 5× MAG.",
-		"icon": "meteor",
-		"art": "original",
-		"hint": "Meteor: chain ×3 with bolts",
 	},
 	&"vanish":
 	{
@@ -216,9 +176,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 1,
 		"text": "An evade match halves your aggro.",
-		"icon": "vanish",
-		"art": "original",
-		"hint": "Vanish: match evades",
 	},
 	&"backstab":
 	{
@@ -228,9 +185,6 @@ const SKILLS: Dictionary = {
 		"tier": 2,
 		"text":
 		"While the foe's next hit is aimed at your partner, strikes have a 50% crit chance.",
-		"icon": "backstab",
-		"art": "original",
-		"hint": "Backstab: strike while your partner is next",
 	},
 	&"expose":
 	{
@@ -239,9 +193,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 1,
 		"text": "A poisoned foe takes 20% more damage from both of you.",
-		"icon": "expose",
-		"art": "original",
-		"hint": "Expose: keep the foe poisoned",
 	},
 	&"cripple":
 	{
@@ -250,9 +201,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 2,
 		"text": "A poisoned foe's hits are 25% weaker.",
-		"icon": "cripple",
-		"art": "original",
-		"hint": "Cripple: keep the foe poisoned",
 	},
 	&"bastion":
 	{
@@ -261,9 +209,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 3,
 		"text": "While the foe's next hit is aimed at you, your Shield orbs give 50% more Shield.",
-		"icon": "bastion",
-		"art": "original",
-		"hint": "Bastion: shield while the foe is after you",
 	},
 	&"breakwater":
 	{
@@ -272,9 +217,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 3,
 		"text": "A heavy hit on you while Shield Wall is up adds 3 to the foe's Break.",
-		"icon": "breakwater",
-		"art": "original",
-		"hint": "Breakwater: take a HEAVY under Shield Wall",
 	},
 	&"lifeline":
 	{
@@ -287,9 +229,6 @@ const SKILLS: Dictionary = {
 			"Once a stage, a hit that would fell either of you leaves them at 1 HP, then"
 			+ " heals 30% of their max HP."
 		),
-		"icon": "lifeline",
-		"art": "original",
-		"hint": "Lifeline: saves a fall once a stage",
 	},
 	&"benediction":
 	{
@@ -298,9 +237,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 3,
 		"text": "Inspire stacks up to 5 (+100% damage) and lasts 10 s.",
-		"icon": "benediction",
-		"art": "original",
-		"hint": "Benediction: match smites",
 	},
 	&"deep_freeze":
 	{
@@ -313,9 +249,6 @@ const SKILLS: Dictionary = {
 			"A freeze chain that brings the foe to 3 Frostbind stacks freezes it solid for 2 s,"
 			+ " spending them."
 		),
-		"icon": "deep_freeze",
-		"art": "original",
-		"hint": "Deep Freeze: chain freeze at 2+ Frostbind",
 	},
 	&"cataclysm":
 	{
@@ -324,9 +257,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 3,
 		"text": "Meteor needs only a ×2 chain with a bolt match.",
-		"icon": "cataclysm",
-		"art": "original",
-		"hint": "Cataclysm: chain ×2 with bolts",
 	},
 	&"assassinate":
 	{
@@ -335,9 +265,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 3,
 		"text": "Your strikes and swings deal double to a foe under 25% HP.",
-		"icon": "assassinate",
-		"art": "original",
-		"hint": "Assassinate: finish a foe under 25%",
 	},
 	&"contagion":
 	{
@@ -346,9 +273,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 3,
 		"text": "A foe that falls poisoned passes its poison on to the next foe.",
-		"icon": "contagion",
-		"art": "original",
-		"hint": "Contagion: finish a poisoned foe",
 	},
 	&"shell_shock":
 	{
@@ -357,9 +281,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 1,
 		"text": "Each cannon shot adds Break equal to its chain step (a full-Charge shot: 1).",
-		"icon": "shell_shock",
-		"art": "original",
-		"hint": "Shell Shock: fire the cannon",
 	},
 	&"bombard":
 	{
@@ -368,9 +289,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 2,
 		"text": "Cannon shots hit 50% harder on a staggered foe.",
-		"icon": "bombard",
-		"art": "original",
-		"hint": "Bombard: fire while it's staggered",
 	},
 	&"payload":
 	{
@@ -379,9 +297,6 @@ const SKILLS: Dictionary = {
 		"branch": 0,
 		"tier": 3,
 		"text": "The shot a full Charge fires by itself also stalls the foe for 1.5 s.",
-		"icon": "payload",
-		"art": "original",
-		"hint": "Payload: let the Charge fill",
 	},
 	&"relay":
 	{
@@ -390,9 +305,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 1,
 		"text": "Each cannon shot gives your partner a swing at once.",
-		"icon": "relay",
-		"art": "original",
-		"hint": "Relay: fire the cannon",
 	},
 	&"sync_fire":
 	{
@@ -401,9 +313,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 2,
 		"text": "Your partner's chains of ×3 or more fire your cannon too.",
-		"icon": "sync_fire",
-		"art": "original",
-		"hint": "Sync Fire: your partner chains ×3",
 	},
 	&"overdrive":
 	{
@@ -412,9 +321,6 @@ const SKILLS: Dictionary = {
 		"branch": 1,
 		"tier": 3,
 		"text": "Each charge match speeds your partner's swings 15% (up to 3 stacks, 5 s).",
-		"icon": "overdrive",
-		"art": "original",
-		"hint": "Overdrive: match charge",
 	},
 }
 
@@ -422,12 +328,6 @@ const SKILLS: Dictionary = {
 ## The name of `role`'s tree `b`, e.g. "Bulwark".
 static func branch_name(role: StringName, b: int) -> String:
 	return Classes.info(role)["dual_trees"][b]
-
-
-## The path of skill `id`'s icon.
-static func icon_path(id: StringName) -> String:
-	var s: Dictionary = SKILLS[id]
-	return ICON_DIRS[s.get("art", "")] % s["icon"]
 
 
 ## `role`'s skill at a branch and tier, or &"" if there is none.

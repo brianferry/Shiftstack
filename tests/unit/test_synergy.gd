@@ -209,7 +209,6 @@ func test_shrapnel_poisons_the_foe_with_the_rogue_s_poison() -> void:
 func test_the_new_buffs_have_words_for_the_panels() -> void:
 	for id: StringName in [&"surge", &"insight", &"holy", &"opening", &"clarity"]:
 		assert_true(PartyMember.BUFF_WORDS.has(id), id)
-		assert_ne(DualKit.buff_now(id, 1), "", id)
 
 
 # Phase 4 review F1: an Evade orb must not lower Second Wind's sure dodge.

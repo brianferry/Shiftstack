@@ -2,9 +2,9 @@
 # Imports the project twice, as a fresh checkout needs, and fails on any
 # import, script or resource error. For CI.
 #
-# The first import of a fresh checkout loads the project theme before its
-# button textures are imported, so Godot logs that those textures, and so the
-# theme, failed to load. Only those lines are allowed, and only on the first
+# The first import of a fresh checkout loads the project theme and font before
+# the clay pictures and Fredoka are imported, so Godot logs that those, and so
+# the theme and font, failed to load. Only those lines are allowed, and only on the first
 # pass; the second pass must be clean. Anything else on either pass fails,
 # including "Error importing" for a broken asset, which only the first pass
 # can report. Set GODOT to choose the engine binary.
@@ -23,16 +23,17 @@ status=0
 "$GODOT" --headless --path . --import >"$first" 2>&1 || status=$?
 "$GODOT" --headless --path . --import >"$second" 2>&1 || status=$?
 
-theme_png='res://assets/ui/kenney_ui_pack/[A-Za-z0-9_-]+\.png'
-theme_ctex='res://\.godot/imported/[A-Za-z0-9_-]+\.png-[0-9a-f]+\.ctex'
+theme_file='res://assets/(sprites/original/clay/ui/[a-z_]+\.png|fonts/Fredoka\.ttf|fonts/fredoka\.tres)'
+imported='res://\.godot/imported/[A-Za-z0-9_-]+\.(png-[0-9a-f]+\.ctex|ttf-[0-9a-f]+\.fontdata)'
 bad=$(
 	{
 		errors_in "$first" |
-			grep -vE "^ERROR: (Unable to open file|Failed loading resource): $theme_ctex\.$" |
-			grep -vE "^ERROR: Failed loading resource: $theme_png\.$" |
-			grep -vE "^ERROR: res://ui/theme\.tres:[0-9]+ - Parse Error: \[ext_resource\] referenced non-existent resource at: $theme_png\.$" |
+			grep -vE "^ERROR: (Unable to open file|Failed loading resource): $imported\.$" |
+			grep -vE "^ERROR: Cannot open file '$imported'\.$" |
+			grep -vE "^ERROR: Failed loading resource: $theme_file\.$" |
+			grep -vE "^ERROR: res://(ui/theme|assets/fonts/fredoka)\.tres:[0-9]+ - Parse Error: \[ext_resource\] referenced non-existent resource at: $theme_file\.$" |
 			grep -vE "^ERROR: Failed loading resource: res://ui/theme\.tres\.$" |
-			grep -vE "^ERROR: Error loading custom project theme 'res://ui/theme\.tres'$" || true
+			grep -vE "^ERROR: Error loading custom project (theme 'res://ui/theme|font 'res://assets/fonts/fredoka)\.tres'$" || true
 		errors_in "$second"
 	} | awk '!seen[$0]++'
 )

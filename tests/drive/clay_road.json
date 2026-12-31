@@ -1,0 +1,29 @@
+{
+ "scene": "res://tests/drive/scenes/clay_road.tscn",
+ "steps": [
+  {"frame": 10, "prop": "step", "set": 1},
+  {"frame": 26, "screenshot": "stage_01.png"},
+  {"frame": 34, "prop": "step", "set": 2},
+  {"frame": 50, "screenshot": "stage_02.png"},
+  {"frame": 58, "prop": "step", "set": 3},
+  {"frame": 74, "screenshot": "stage_03.png"},
+  {"frame": 82, "prop": "step", "set": 4},
+  {"frame": 98, "screenshot": "stage_04.png"},
+  {"frame": 106, "prop": "step", "set": 5},
+  {"frame": 122, "screenshot": "stage_05.png"},
+  {"frame": 130, "prop": "step", "set": 6},
+  {"frame": 146, "screenshot": "stage_06.png"},
+  {"frame": 154, "prop": "step", "set": 7},
+  {"frame": 170, "screenshot": "stage_07.png"},
+  {"frame": 178, "prop": "step", "set": 8},
+  {"frame": 194, "screenshot": "stage_08.png"},
+  {"frame": 202, "prop": "step", "set": 9},
+  {"frame": 218, "screenshot": "stage_09.png"},
+  {"frame": 226, "prop": "step", "set": 10},
+  {"frame": 242, "screenshot": "stage_10.png"},
+  {"frame": 250, "prop": "step", "set": 11},
+  {"frame": 266, "screenshot": "stage_11.png"},
+  {"frame": 274, "prop": "step", "set": 12},
+  {"frame": 290, "screenshot": "stage_12.png"}
+ ]
+}

@@ -25,6 +25,61 @@ const ALL: Array[StringName] = [
 	&"star",
 ]
 
+## The clay tiles and slabs, rendered in Blender as one sheet of CLAY_SQUARE px
+## squares, each with a CLAY_CELL px cell in its middle (see CREDITS.md).
+## Whatever draws from it needs CLAY_FILTER: it is far bigger than on screen.
+const CLAY: Texture2D = preload("res://assets/sprites/original/clay/blocks.png")
+const TRAY: Texture2D = preload("res://assets/sprites/original/clay/board.png")
+## The tray of the board being played: its frame is yellow clay.
+const TRAY_LIT: Texture2D = preload("res://assets/sprites/original/clay/board_lit.png")
+const BALLS: Texture2D = preload("res://assets/sprites/original/clay/balls.png")
+const CLAY_FILTER := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+const CLAY_SQUARE: float = 120.0
+const CLAY_CELL: float = 96.0
+## A tile's shadow on the tray: how dark, and how far off, in tile sizes.
+const SHADOW := Color(0.02, 0.02, 0.06, 0.45)
+const SHADOW_OFFSET := Vector2(0.06, 0.08)
+## Copies of each tile, one a row, so neighbors don't share every fingerprint.
+const CLAY_LOOKS: int = 3
+## The symbol on each column of tiles.
+const CLAY_COLUMNS: Array[StringName] = [
+	&"sword",
+	&"wand",
+	&"staff",
+	&"dagger",
+	&"shell",
+	&"heart",
+	&"shield",
+	&"potion",
+	&"cross",
+	&"shuriken",
+	&"plate",
+	&"diamond",
+	&"star",
+]
+## Where the slab that is 1, 2, ... 6 cells wide starts on the sheet, in px.
+const CLAY_SLABS: Array[Vector2] = [
+	Vector2(624, 480),
+	Vector2(408, 480),
+	Vector2(1104, 360),
+	Vector2(0, 480),
+	Vector2(600, 360),
+	Vector2(0, 360),
+]
+## The tiles' outlines in plain white, one a look, and how far below each slab
+## its own is. Drawn over the clay to flash it.
+const CLAY_FLASH := Vector2(840, 480)
+const CLAY_SLAB_FLASH := Vector2(0, 240)
+## The tray and its frame: TRAY_CELL px a cell, with a margin of half a cell
+## round the well for the frame.
+const TRAY_CELL: float = 80.0
+const TRAY_MARGIN: float = 0.5
+## What a cleared tile is rolled into, and what flies to the hero: as big as
+## this on the battle strip.
+const BALL_RADIUS: float = 13.0
+const BALL_PX: float = 96.0
+const BALL_FILL: float = 1.14  ## Its picture has this much more room than the ball.
+const BALL_GLYPH: float = 22.0  ## The ball's radius that suits a full-size symbol.
 ## Each polygon symbol's points, built once so drawing makes no arrays. The
 ## math matches what was done per draw, so the vertices are bit-identical.
 static var _sword_pts := PackedVector2Array(
@@ -51,37 +106,101 @@ static var _wand_star: PackedVector2Array = _make_star(4, 8.5, 3.0)
 static var _big_star: PackedVector2Array = _make_star(5, 12.0, 5.0)
 
 
-## One tile face, `size` px square at `pos`, with symbol `glyph`.
-static func draw_face(
-	ci: CanvasItem, pos: Vector2, size: int, color: Color, glyph: StringName, glyph_alpha: float
+## One clay tile, `size` px square at `pos`, with symbol `glyph` (which also
+## picks its color: each symbol belongs to one tile kind). `look` picks one of
+## its hand-made copies, `shade` darkens it, `flash` (0 to 1) whitens it.
+static func draw_tile(
+	ci: CanvasItem,
+	pos: Vector2,
+	size: float,
+	glyph: StringName,
+	look: int = 0,
+	shade: Color = Color.WHITE,
+	flash: float = 0.0,
+	stretch: Vector2 = Vector2.ONE,
+	shown: float = 1.0
 ) -> void:
-	ci.draw_rect(Rect2(pos + Vector2(2, 2), Vector2(size - 4, size - 4)), color)
-	ci.draw_rect(Rect2(pos + Vector2(2, 2), Vector2(size - 4, 5)), color.lightened(0.3))
-	ci.draw_rect(Rect2(pos + Vector2(2, size - 7), Vector2(size - 4, 5)), color.darkened(0.25))
-	var g := color.darkened(GLYPH_DARKEN)
-	g.a = glyph_alpha
-	draw_glyph(ci, glyph, pos + Vector2(size, size) / 2.0, 1.0, g)
+	var row := look % CLAY_LOOKS
+	var from := Vector2(CLAY_COLUMNS.find(glyph), row) * CLAY_SQUARE
+	_draw_clay(ci, pos, size, 1, from, shade, stretch, shown)
+	if flash > 0.0:
+		var at := CLAY_FLASH + Vector2(row * CLAY_SQUARE, 0)
+		_draw_clay(ci, pos, size, 1, at, Color(1, 1, 1, flash), stretch)
 
 
-## A garbage slab filling `rect`: bevelled, hatched, outlined.
-static func draw_slab(ci: CanvasItem, rect: Rect2, color: Color) -> void:
-	ci.draw_rect(rect, color)
-	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 6)), color.lightened(0.25))
-	ci.draw_rect(
-		Rect2(rect.position + Vector2(0, rect.size.y - 6), Vector2(rect.size.x, 6)),
-		color.darkened(0.3)
-	)
-	var hatch := color.darkened(0.25)
-	var i := 16.0
-	while i < rect.size.x:
-		ci.draw_line(
-			rect.position + Vector2(i, 9),
-			rect.position + Vector2(i - 10, rect.size.y - 9),
-			hatch,
-			3.0
-		)
-		i += 14.0
-	ci.draw_rect(rect, color.darkened(0.45), false, 2.0)
+## The soft-edged dark shape a tile `size` px wide throws on the tray.
+static func draw_shadow(ci: CanvasItem, pos: Vector2, size: float, w: int, look: int) -> void:
+	var at := CLAY_FLASH + Vector2(look % CLAY_LOOKS * CLAY_SQUARE, 0)
+	if w > 1:
+		at = CLAY_SLABS[w - 1] + CLAY_SLAB_FLASH
+	_draw_clay(ci, pos + SHADOW_OFFSET * size, size, w, at, SHADOW)
+
+
+## A ball of clay in tile kind `kind`'s color, with its symbol on it.
+static func draw_ball(
+	ci: CanvasItem, c: Vector2, radius: float, kind: int, glyph: StringName, alpha: float = 1.0
+) -> void:
+	var from := Rect2(kind * BALL_PX, 0, BALL_PX, BALL_PX)
+	var r := Vector2.ONE * radius * BALL_FILL
+	ci.draw_texture_rect_region(BALLS, Rect2(c - r, r * 2), from, Color(1, 1, 1, alpha))
+	var ink := Color(StackBoard.PALETTE[kind].darkened(GLYPH_DARKEN), alpha)
+	draw_glyph(ci, glyph, c, radius / BALL_GLYPH, ink)
+
+
+## The empty tray and its frame around `well`, yellow if `lit`.
+static func draw_tray(ci: CanvasItem, well: Rect2, cell: float, lit: bool) -> void:
+	ci.draw_texture_rect(TRAY_LIT if lit else TRAY, well.grow(cell * TRAY_MARGIN), false)
+
+
+## The frame's sides and foot again, over whatever pokes past them. The top is
+## left open, so a high stack shows.
+static func draw_frame(ci: CanvasItem, well: Rect2, cell: float, lit: bool) -> void:
+	var edge := cell * TRAY_MARGIN
+	var outer := well.grow(edge)
+	for part: Rect2 in [
+		Rect2(outer.position.x, well.position.y, edge, well.size.y),
+		Rect2(well.end.x, well.position.y, edge, well.size.y),
+		Rect2(outer.position.x, well.end.y, outer.size.x, edge),
+	]:
+		var s := TRAY_CELL / cell
+		var from := Rect2((part.position - outer.position) * s, part.size * s)
+		ci.draw_texture_rect_region(TRAY_LIT if lit else TRAY, part, from)
+
+
+## A garbage slab `w` cells wide, scored with diagonal lines.
+static func draw_slab(
+	ci: CanvasItem, pos: Vector2, size: float, w: int, flash: float, stretch: Vector2 = Vector2.ONE
+) -> void:
+	var at := CLAY_SLABS[w - 1]
+	_draw_clay(ci, pos, size, w, at, Color.WHITE, stretch)
+	if flash > 0.0:
+		_draw_clay(ci, pos, size, w, at + CLAY_SLAB_FLASH, Color(1, 1, 1, flash), stretch)
+
+
+## Draws `w` cells of the clay sheet from `at` (px), its first cell filling
+## `size` px at `pos`. The empty space around it is drawn too, since the clay
+## bulges a little past its cell. `stretch` squashes it, resting on its foot;
+## `shown` under 1 cuts off its lower part.
+static func _draw_clay(
+	ci: CanvasItem,
+	pos: Vector2,
+	size: float,
+	w: int,
+	at: Vector2,
+	color: Color,
+	stretch: Vector2 = Vector2.ONE,
+	shown: float = 1.0
+) -> void:
+	var from := Rect2(at, Vector2((w - 1) * CLAY_CELL + CLAY_SQUARE, CLAY_SQUARE))
+	var s := size / CLAY_CELL
+	var gap := (CLAY_SQUARE - CLAY_CELL) / 2.0
+	if shown < 1.0:
+		from.size.y = gap + CLAY_CELL * shown
+	var foot := pos + Vector2(w * size / 2.0, size)
+	var to := Rect2(pos - Vector2.ONE * gap * s, from.size * s)
+	to.position = foot + (to.position - foot) * stretch
+	to.size *= stretch
+	ci.draw_texture_rect_region(CLAY, to, from, color)
 
 
 ## The symbol color for a tile kind at rest.

@@ -19,6 +19,95 @@ conversations behind them. Each one names its source.
 
 ---
 
+## D-030 · 2026-12-31 · The interface is clay, its words are Fredoka
+- **Decision:** the user found the text, bars and yellow highlight "out of
+  place / sterile" beside the clay, and the skill icons unconverted. Shown the
+  same screen in clay, paint and crayon, they chose: "I like the clay one, but
+  I feel like the font needs some work for readability."
+- **Claude's calls:**
+  - Only the title is modelled in clay. Every other word is in Fredoka, a
+    rounded font picked from seven at real size: flat, cream, with a shadow on
+    plaques or a dark outline over pictures. Contrast is tested against nearly
+    the lightest clay behind it.
+  - Fredoka is under the SIL Open Font License, not CC0: an exception to the
+    asset rule. It may be shipped in a game; its license is beside it.
+  - As in the mock-up the user chose, play no longer shows the clears feed,
+    the combo's name, the score or the skill reminders. The score is still on
+    the stage-end banner and main menu. Buffs are icons with a count and a
+    timer; their names show in the strip as they are won.
+  - The strip lost its second attack clock and Break gauge: the boards and the
+    panel have them.
+  - The board being played has a yellow clay frame instead of a drawn outline.
+  - Shouts ("BREAK!") run along the ground, clear of the damage numbers.
+  - Key hints stay on the main menu, class select, skill tree and options.
+  - Four buffs show at most, with "+n" for the rest; a ward is always one of
+    them. STOP and the coming hit's word share the line over a board.
+  - The clay adds about 7 MB to a first web visit (19 MB in all).
+  - The art this replaced is deleted, with the scripts that drew it: the
+    Kenney UI pack, the last Tiny Dungeon icons, and the old foes, Mecha and
+    skill icons. Git has them before this branch.
+- **Rejected:** painted and crayon interfaces; words modelled in clay.
+- **Source:** this branch, merged at the user's request. **Status:** active.
+
+## D-029 · 2026-12-31 · Less text in play
+- **Decision:** after playing the clay version the user asked for "much less
+  text on the screen", naming: the control labels in play and in the pause
+  menu, the aggro number, the "Active" flag, what the foe is weak to and what
+  it is doing. All are gone, from the panel and the strip's card.
+- **Claude's calls:** the foe's next hit still shows on the board it is aimed
+  at (ThreatLine), which now also says FROZEN, since the panel no longer does.
+  Retry and Quit still say what they cost. The controls are listed in Options.
+- **Source:** this branch. **Status:** done; D-030 is how it looks.
+
+## D-028 · 2026-12-31 · The rest of the game is clay, and it moves like clay
+- **Decision:** the user asked for "the characters / monsters in clay, and the
+  board itself and the background", everything except "the menu UI and the
+  text and the damage numbers". Through AskUserQuestion they chose:
+  - **"Roll into a ball"** for cleared tiles: the last 0.1 s before a tile
+    pops it is pinched into the ball that flies to the hero.
+  - **"Loosely inspired"** characters, with their own shapes.
+  - **"Stop-motion poses"**, six a second.
+  - **"Leave sounds alone".**
+- After seeing the art, the user asked for like colors to match, visible
+  depth, and then for foes to face "whoever they're up against" at a steadier
+  angle. So all figures share one set of clay colors, and each is rendered
+  facing both ways under the same light rather than mirrored.
+- **Claude's calls:**
+  - Recolored foes and bosses have their own art, not tints, which look muddy
+    on clay.
+  - A landing flattens a tile 14% for 0.16 s and the one below less; a slab
+    18%. A swap stretches a tile and changes its fingerprints.
+  - All of that is drawing. The golden trace must match the game without it.
+  - Sky and hills are drawn about 15% dimmer, so foes of the same color stand
+    out.
+  - Pictures load a stage at a time, compressed, about 5 MB in all.
+  - The wind-up pose is a new cue for a coming hit, besides the threat line.
+- **Rejected:** mirroring one picture (the light would flip), and melting or
+  squishing tiles away (the user found those "silly / heavy handed").
+- **Source:** this branch, merged at the user's request. **Status:** active.
+
+## D-027 · 2026-12-31 · The board's blocks are clay
+- **Decision:** the user asked to try "the blocks in the game" in the
+  smoothed clay style from `Games/texture-work`, "with some very bright
+  colorful colors". Tiles and garbage slabs are now drawn from one sheet
+  rendered in Blender (`assets/sprites/original/clay/blocks.png`,
+  `TileArt.draw_tile`, `draw_slab`), and `StackBoard.PALETTE` is brighter to
+  match. Then, so the blocks look "less flat", the user asked for a darker
+  outline with the face recessed inside it and the symbol raised level with
+  the outline: each tile is a rolled rim, a sunken face and a raised symbol,
+  and garbage has a rim and raised strips. An experiment on the
+  `clay-blocks` branch.
+- **Claude's calls:**
+  - Symbols are at least 3:1 against their face, tested on the rendered
+    sheet itself.
+  - Three copies of each tile, so fingerprints don't visibly repeat.
+  - A match flashes at most 60% white (was 80%), so its symbol shows through.
+  - Orbs, the party panel's small icons and the menus' art keep the flat
+    symbols: at that size clay would only blur them.
+- **Rejected:** a clay shader over flat tiles (no real shape or shadow), and
+  symbols drawn by the game over blank clay (they look stuck on).
+- **Source:** this branch, merged at the user's request. **Status:** active.
+
 ## D-026 · 2026-12-29 · One mode: Dual is the game
 - **Decision:** the user asked to "remove the normal mode and make the dual
   mode the only mode in the game, rework the unlocks around just dual mode".

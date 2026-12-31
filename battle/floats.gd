@@ -1,6 +1,6 @@
 class_name Floats
 extends RefCounted
-## The battle strip's floating text: damage and heal numbers, shouts over the
+## The battle strip's floating text: damage and heal numbers, shouts under the
 ## foe ("BREAK!"), short tags ("WEAK!") and skill words over a hero. Each is
 ## {text, pos, t, color, key, n, size}; Battle says where, this keeps the list
 ## and its merge rules (a burst of orbs reads as one total, a hero's words
@@ -50,12 +50,12 @@ func clear() -> void:
 
 
 ## A big word at `pos`, like "BREAK!". A second one from the same clear goes
-## below the first.
+## above the first.
 func shout(text: String, pos: Vector2, color: Color) -> void:
 	for f in items:
 		if f.get("shout", false) and f["t"] > 0.6:
-			pos.y += 34.0
-	add(text, pos + Vector2(0, -70), 1.2, color, text, 30)["shout"] = true
+			pos.y -= 34.0
+	add(text, pos, 1.2, color, text, 30)["shout"] = true
 
 
 ## A short word at `pos`, once per burst (e.g. "WEAK!").

@@ -39,7 +39,6 @@ const ENEMY_ENTER_X: float = 1060.0
 const DUAL_X: Array[float] = [180.0, 780.0]
 const DUAL_FOE_X: float = 480.0
 const SPRITE_SCALE: float = 5.0
-const SWORD_SCALE: float = 4.0
 const BOSS_SCALE: float = 8.0
 
 const HEAL_PER_TILE: int = 5
@@ -74,29 +73,6 @@ const SHAKE_DECAY: float = 40.0  ## Pixels per second.
 const KNOCKBACK: float = 26.0
 ## How far a foe leans toward the member its wind-up is aimed at.
 const LEAN: float = 12.0
-
-const SPRITES: Dictionary = {
-	"hero": preload("res://assets/sprites/kenney_tiny_dungeon/hero_knight.png"),
-	"sword": preload("res://assets/sprites/kenney_tiny_dungeon/sword.png"),
-	"dagger": preload("res://assets/sprites/kenney_tiny_dungeon/dagger.png"),
-	"healer": preload("res://assets/sprites/kenney_tiny_dungeon/healer.png"),
-	"rogue": preload("res://assets/sprites/kenney_tiny_dungeon/rogue.png"),
-	"mecha": preload("res://assets/sprites/original/mecha.png"),
-	"slime": preload("res://assets/sprites/kenney_tiny_dungeon/slime.png"),
-	"bat": preload("res://assets/sprites/kenney_tiny_dungeon/bat.png"),
-	"cyclops": preload("res://assets/sprites/kenney_tiny_dungeon/cyclops.png"),
-	"boss_demon": preload("res://assets/sprites/kenney_tiny_dungeon/boss_demon.png"),
-	"boss_ghost": preload("res://assets/sprites/kenney_tiny_dungeon/boss_ghost.png"),
-	"boss_mage": preload("res://assets/sprites/kenney_tiny_dungeon/boss_mage.png"),
-	"rat": preload("res://assets/sprites/kenney_tiny_dungeon/rat.png"),
-	"spider": preload("res://assets/sprites/kenney_tiny_dungeon/spider.png"),
-	"armadillo": preload("res://assets/sprites/kenney_tiny_dungeon/armadillo.png"),
-	"mimic": preload("res://assets/sprites/kenney_tiny_dungeon/mimic.png"),
-	"fire_mage": preload("res://assets/sprites/kenney_tiny_dungeon/fire_mage.png"),
-	"golem": preload("res://assets/sprites/original/foes/golem.png"),
-	"sporecap": preload("res://assets/sprites/original/foes/sporecap.png"),
-	"wisp": preload("res://assets/sprites/original/foes/wisp.png"),
-}
 
 const HP_GOOD := Color("#5cd67a")
 const HP_LOW := Color("#ff5b5b")
@@ -144,6 +120,7 @@ var foe_mult: Dictionary = {"hp": 1.0, "dmg": 1.0, "every": 1.0}
 var floats := Floats.new()
 ## Who the foe wants to hit, in a party (Aggro); unused with one hero.
 var aggro := Aggro.new()
+var scene: ClayScene = null  ## This stage's pictures, which BattleView draws.
 var synergy := Synergy.new()  ## Dual: the heroes' clears that may resonate.
 
 # BattleView, Battle's drawing half, reads these underscored fields.
@@ -162,6 +139,10 @@ var _volleys: Dictionary = {}
 var _orbs: Array[Dictionary] = []
 ## Short-lived bursts: {pos, t, color, r}
 var _fx: Array[Dictionary] = []
+
+
+func _init() -> void:
+	texture_filter = TileArt.CLAY_FILTER
 
 
 func _process(delta: float) -> void:
@@ -218,6 +199,7 @@ func _sx(x: float) -> float:
 func _begin(n: int) -> void:
 	stage = n
 	stage_name = stage_info()["name"]
+	scene = ClayScene.new(stage_info()["scenery"], _cast())
 	foe_index = 0
 	_orbs.clear()
 	floats.clear()
@@ -234,6 +216,18 @@ func _begin(n: int) -> void:
 	_shake = 0.0
 	_clearing = false
 	_spawn_enemy()
+
+
+## Everyone who appears this stage, by their art's name.
+func _cast() -> Array[String]:
+	var out: Array[String] = []
+	for m in party:
+		out.append(m.sprite)
+	var info := stage_info()
+	for kind: String in info["foes"]:
+		var boss := kind in Campaign.BOSS_KINDS
+		out.append(info["boss_sprite"] if boss else Campaign.ENEMIES[kind]["sprite"])
+	return out
 
 
 ## Puts the strip in an idle state with no enemy, for the menu backdrop.
@@ -399,6 +393,7 @@ func step(delta: float) -> void:
 	_fx = _fx.filter(func(f: Dictionary) -> bool: return f["t"] > 0.0)
 	if enemy != null:
 		enemy.flash = maxf(0.0, enemy.flash - delta)
+		enemy.struck = maxf(0.0, enemy.struck - delta)
 		enemy.knock = maxf(0.0, enemy.knock - KNOCKBACK * 4.0 * delta)
 
 	match phase:
@@ -455,7 +450,6 @@ func _spawn_enemy() -> void:
 		e.name = info["boss"]
 		e.weak = info["weak"]
 		e.sprite = info["boss_sprite"]
-		e.tint = info.get("boss_tint", Color.WHITE)
 	enemy = e
 	aggro.reset(party.size())
 	phase = Phase.WALK
@@ -530,6 +524,7 @@ func _tick_foe_clock(delta: float) -> void:
 func _foe_attack() -> void:
 	var e := enemy
 	e.clock = 0.0
+	e.struck = ClayCast.STRIKE_TIME
 	var heavy := e.next_is_heavy()
 	var slot := aimed_at()
 	var taunted := slot != e.target
@@ -846,10 +841,10 @@ func _impact(hold: float, shake: float) -> void:
 		_shake = maxf(_shake, shake)
 
 
-## A big word over the foe, like "BREAK!".
+## A big word under the foe, like "BREAK!": the numbers and names are over it.
 func _shout(text: String, color: Color) -> void:
-	var pos := Vector2(enemy_home_x, GROUND_Y - 150) if enemy == null else _enemy_center()
-	floats.shout(text, pos, color)
+	var x := enemy_home_x if enemy == null else enemy.x
+	floats.shout(text, Vector2(x, HEIGHT - 4.0), color)
 
 
 ## A short word near the foe, once per burst (e.g. "WEAK!").

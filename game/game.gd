@@ -65,6 +65,7 @@ var run_path: String = DEFAULT_RUN_PATH
 ## Where the profile is saved. Tests point this at a throwaway file (before
 ## the scene enters the tree).
 var profile_path: String = DEFAULT_PROFILE_PATH
+var desk: Desk
 ## On-screen touch buttons, shown only while the player is using touch.
 var raise_button: TouchScreenButton
 var menu_button: TouchScreenButton
@@ -83,8 +84,6 @@ var force_portrait: bool = false:
 			_apply_layout()
 ## Seconds left on the message line (HudView fades it out).
 var message_timer: float = 0.0
-## The controls line under the centre panel, for the device in use.
-var dual_help: String = ""
 
 ## The banner's headline; its key prompts are added by _refresh_banner().
 var _banner_head: String = ""
@@ -127,6 +126,7 @@ var _menu_row: StringName = &""
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(BG_COLOR)
+	desk = Desk.lay(self)
 	load_best()
 	profile = Profile.load_from(profile_path)
 	for i in boards.size():
@@ -201,8 +201,6 @@ func _process(delta: float) -> void:
 	if screen == Screen.PLAY:
 		_step_partner(delta)
 	var panel := party_panel
-	panel.focused = focused
-	panel.switch_prompt = "%s: switch" % Settings.prompt(&"switch_board")
 	panel.battle = battle
 	panel.fighting = screen == Screen.PLAY
 	panel.queue_redraw()
@@ -450,6 +448,7 @@ func open_options() -> void:
 func apply_settings() -> void:
 	for b in boards:
 		b.reduce_flashing = Settings.reduce_flashing
+		b.reduce_motion = Settings.reduce_motion
 		b.raise_toggle = Settings.raise_toggle
 		b.rise_mult = Settings.rise_mult() * Campaign.DUAL["rise_mult"]
 		b.speed = Campaign.GAME_SPEED
@@ -656,7 +655,6 @@ func _refresh_banner() -> void:
 ## Rewrites the on-screen key prompts from the current bindings.
 ## Called when bindings or the input device change.
 func _refresh_prompts() -> void:
-	dual_help = HudView.dual_help_text()
 	main_menu.set_hint(HudView.choose_text())
 	if _banner.visible:
 		_refresh_banner()

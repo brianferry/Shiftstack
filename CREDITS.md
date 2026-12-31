@@ -1,7 +1,8 @@
 # Credits
 
-Every third-party file in this project is CC0 1.0 (public domain). Credit isn't
-required, but it's given here anyway. Each pack's own license file is kept
+Every third-party file in this project is CC0 1.0 (public domain), except the
+font, which is under the SIL Open Font License. CC0 doesn't require credit, but
+it's given here anyway. Each pack's own license file is kept
 next to its files under `assets/`.
 
 Game code, tile symbols, the battle strip's scenery and all names are original
@@ -14,50 +15,22 @@ to this project.
 | Godot Engine 4.7 | Godot contributors | https://godotengine.org | MIT |
 | GUT 9.7.1 (test framework, `addons/gut/`) | Butch Wesley and contributors | https://github.com/bitwes/Gut | MIT (`addons/gut/LICENSE.md`) |
 
-## Sprites: Tiny Dungeon by Kenney
-
-Source: https://kenney.nl/assets/tiny-dungeon (downloaded from the
-OpenGameArt mirror, https://opengameart.org/content/tiny-dungeon).
-License: CC0 1.0. See `assets/sprites/kenney_tiny_dungeon/License.txt`.
-
-| File | Original tile | Used as |
-|---|---|---|
-| `hero_knight.png` | tile_0097 | The hero |
-| `sword.png` | tile_0104 | The hero's sword |
-| `slime.png` | tile_0108 | Slime; tinted as Dual's Frost Slime |
-| `bat.png` | tile_0120 | Bat; tinted as the Cinder Bat and Dual's Ice Bat |
-| `cyclops.png` | tile_0109 | Cyclops |
-| `boss_demon.png` | tile_0110 | Meadow boss, Bramble Fiend; also the Ember Imp |
-| `boss_ghost.png` | tile_0121 | Caverns boss, Hollow Wraith; tinted as Dual's final boss, Rift Sovereign |
-| `boss_mage.png` | tile_0111 | Ember Peak's boss, Ember Warlock (Normal's final boss); tinted blue as Dual's Tempest Sage |
-| `rat.png` | tile_0123 | Rat; tinted as Dual's Shade Rat |
-| `spider.png` | tile_0122 | Spider; tinted as Dual's Thorn Spider |
-| `armadillo.png` | tile_0124 | Stonehide |
-| `mimic.png` | tile_0092 | Mimic; tinted gold as the Vault Mimic King, violet as Dual's Rift Mimic |
-| `fire_mage.png` | tile_0084 | Fire Mage (tinted); tinted blue as the Mage class |
-| `healer.png` | tile_0099 | The Healer class |
-| `rogue.png` | tile_0112 | The Rogue class |
-| `dagger.png` | tile_0103 | The Rogue's dagger |
-
-Skill tree icons, in `skills/`:
-
-| File | Original tile | Skill |
-|---|---|---|
-| `taunt.png` | tile_0066 | Taunt (Knight) |
-| `frostbind.png` | tile_0116 | Frostbind (Mage) |
-| `renew.png` | tile_0127 | Renew (Healer) |
-
 ## Sprites: original
 
-Made for this game, in Tiny Dungeon's palette. License: CC0 1.0. See
+Made for this game. License: CC0 1.0. See
 `assets/sprites/original/License.txt`.
 
 | File | Used for |
 |---|---|
-| `mecha.png` | The Mecha class |
 | `web_icon_144.png`, `web_icon_180.png`, `web_icon_512.png` | The web app's icons, drawn by `tools/build_icons.py` |
-| `skills/intervene.png`, `shield_wall.png`, `stalwart.png`, `triage.png`, `inspire.png`, `sanctuary.png`, `glacier.png`, `ignite.png`, `meteor.png`, `vanish.png`, `backstab.png`, `expose.png`, `cripple.png`, and the third tier's `bastion.png`, `breakwater.png`, `lifeline.png`, `benediction.png`, `deep_freeze.png`, `cataclysm.png`, `assassinate.png`, `contagion.png`, and the Mecha's `shell_shock.png`, `bombard.png`, `payload.png`, `relay.png`, `sync_fire.png`, `overdrive.png` | The skills' icons, drawn by `tools/build_skill_icons.py` (license copy in `skills/`) |
-| `foes/golem.png`, `sporecap.png`, `wisp.png` | Dual Mode's Rime and Iron Golems, Frost Colossus (the mid-boss), Sporecap, Rotcap Elder, Storm and Void Wisps, drawn by `tools/build_foe_sprites.py` (license copy in `foes/`) |
+| `clay/blocks.png` | The board's tiles and garbage slabs, in clay (and the class select's tile key). Rendered in Blender from the sibling `Games/texture-work` folder (`clay_blocks.blend`, `scripts/render_blocks.py --install`; license copy in `clay/`) |
+| `clay/cast/*.png` | The five heroes and 28 foes in clay, posed, facing each way. Loosely inspired by the sprites they replaced (Tiny Dungeon by Kenney, CC0). Modelled and rendered in Blender (`clay_cast.blend`, `scripts/render_cast.py`, `install_game_art.py`) |
+| `clay/areas/*.png` | The eight areas' skies, hills and ground, in clay (`clay_areas.blend`, `scripts/render_areas.py`) |
+| `clay/board.png`, `desk.png` | The tray and frame the tiles sit in, and the table behind everything (`clay_board.blend`, `scripts/render_board.py`) |
+| `clay/balls.png` | What cleared tiles are rolled into (`scripts/render_balls.py`) |
+| `clay/board_lit.png` | The board being played: its frame in yellow clay (`scripts/render_board.py`) |
+| `clay/ui/*.png` | The interface: plaques, cards, buttons, bars, pips, the cursor's ring and the title (`scripts/render_ui.py`, `render_title.py`; the title's letters are cut from Fredoka) |
+| `clay/icons/*.png` | The skill and buff icons (`scripts/render_icons.py`) |
 
 ## Sound effects
 
@@ -116,18 +89,12 @@ Converted from WAV to Ogg Vorbis, then re-encoded to mono 32 kHz (quality 1) to 
 | `level_3.ogg` | Level 3 | Ember Peak |
 | `ending.ogg` | Ending | Victory |
 
-## Interface art
+## Font
 
-**UI Pack 2.0 by Kenney.** Source: https://kenney.nl/assets/ui-pack (downloaded
-from the OpenGameArt mirror, https://opengameart.org/content/ui-pack).
-License: CC0 1.0. See `assets/ui/kenney_ui_pack/License.txt`. Tinted in
-`ui/theme.tres` (built by `tools/build_theme.gd`).
+**Fredoka** by the Fredoka Project Authors. Source:
+https://github.com/google/fonts/tree/main/ofl/fredoka. License: SIL Open Font
+License 1.1, see `assets/fonts/OFL.txt`.
 
-| File | Original file | Used as |
-|---|---|---|
-| `grey_button_rectangle_depth_flat.png` | PNG/Grey/Default/button_rectangle_depth_flat.png | Buttons (tinted dark) |
-| `grey_button_rectangle_flat.png` | PNG/Grey/Default/button_rectangle_flat.png | Pressed buttons, side-panel cards, banner (tinted) |
-| `yellow_button_rectangle_depth_flat.png` | PNG/Yellow/Default/button_rectangle_depth_flat.png | Selected menu item |
-| `yellow_button_rectangle_flat.png` | PNG/Yellow/Default/button_rectangle_flat.png | Selected menu item, pressed |
-| `grey_button_round_depth_flat.png` | PNG/Grey/Default/button_round_depth_flat.png | On-screen touch buttons |
-| `grey_button_round_flat.png` | PNG/Grey/Default/button_round_flat.png | On-screen touch buttons, pressed |
+| File | Used as |
+|---|---|
+| `assets/fonts/Fredoka.ttf` | Every word in the game, through `fredoka.tres` (weight 600) |

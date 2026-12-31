@@ -133,7 +133,6 @@ func test_overdrive_speeds_the_partner_s_swings() -> void:
 func test_the_new_buffs_have_words_for_the_panels() -> void:
 	for id: StringName in [&"overdrive", &"arc"]:
 		assert_true(PartyMember.BUFF_WORDS.has(id), id)
-		assert_ne(DualKit.buff_now(id, 1), "", id)
 
 
 # --- In Battle -----------------------------------------------------------------

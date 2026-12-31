@@ -57,8 +57,3 @@ func top(current: int) -> int:
 		if points[i] > points[current] * (1.0 + STEAL_MARGIN) and points[i] > points[best]:
 			best = i
 	return best
-
-
-## The member in `slot`'s aggro, rounded, for the panel.
-func shown(slot: int) -> int:
-	return roundi(points[slot]) if slot < points.size() else 0

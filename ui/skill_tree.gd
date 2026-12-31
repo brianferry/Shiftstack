@@ -16,11 +16,13 @@ signal learned(id: StringName)
 const NAME_FONT_SIZE: int = 18
 const STATE_FONT_SIZE: int = 15
 const HEADER_FONT_SIZE: int = 22
-const ICON_SIZE: int = 48
-const SELECTED_COLOR := Color(1, 0.87, 0.23)
-const NORMAL_COLOR := Color(0.88, 0.88, 0.92)
-const LEARNED_COLOR := Color(0.55, 0.88, 0.58)
-const DIM_COLOR := Color(0.64, 0.64, 0.7)
+const ICON_SIZE: int = 60
+const SELECTED_COLOR := ClayUi.GOLD
+const NORMAL_COLOR := ClayUi.TEXT
+const LEARNED_COLOR := ClayUi.GOOD
+const DIM_COLOR := ClayUi.SOFT
+## How far a skill's plaque reaches past what is on it.
+const PLAQUE_ROOM := Vector2(14, 7)
 ## Learn and close keys are ignored this long after opening, so the Space
 ## that dismissed the stage-clear banner (or a mashed one) can't spend a point.
 const OPEN_LOCK: float = 0.5
@@ -30,8 +32,8 @@ const PORTRAIT_RECTS: Dictionary = {
 	"Backdrop": Rect2(0, 0, 720, 1280),
 	"Title": Rect2(60, 60, 600, 48),
 	"Points": Rect2(60, 112, 600, 28),
-	"Grid": Rect2(20, 170, 680, 520),
-	"Continue": Rect2(60, 720, 600, 48),
+	"Grid": Rect2(34, 170, 652, 520),
+	"Continue": Rect2(60, 720, 600, 60),
 	"Detail": Rect2(40, 800, 640, 200),
 	"Hint": Rect2(40, 1120, 640, 120),
 }
@@ -207,7 +209,7 @@ func _make_cell(b: int, id: StringName) -> Control:
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.add_theme_constant_override("separation", 10)
 	var icon := TextureRect.new()
-	icon.texture = load(Skills.icon_path(id))
+	icon.texture = load(ClayUi.icon_path(id))
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -224,6 +226,7 @@ func _make_cell(b: int, id: StringName) -> Control:
 	state_label.custom_minimum_size.x = STATE_MIN_WIDTH
 	text.add_child(name_label)
 	text.add_child(state_label)
+	cell.draw.connect(_draw_plaque.bind(cell, b, Skills.SKILLS[id]["tier"]))
 	cell.add_child(icon)
 	cell.add_child(text)
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP  # The whole cell is one tap target.
@@ -231,6 +234,13 @@ func _make_cell(b: int, id: StringName) -> Control:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(_cells[b] as Array).append({"name": name_label, "state": state_label, "icon": icon})
 	return cell
+
+
+## The plaque under a skill, with a yellow rim if it is the one selected.
+func _draw_plaque(cell: Control, b: int, t: int) -> void:
+	var on := b == branch and t == tier
+	var r := Rect2(-PLAQUE_ROOM, cell.size + PLAQUE_ROOM * 2.0)
+	ClayUi.plaque(cell, ClayUi.PLAQUE_LIT if on else ClayUi.PLAQUE, r)
 
 
 ## Tap: the first tap on a skill selects it, a tap on the selected skill
@@ -276,6 +286,7 @@ func _refresh() -> void:
 			var cell_id := skill_at(b, t)
 			var cell: Dictionary = _cells[b][t - 1]
 			var is_selected: bool = b == branch and t == tier
+			((cell["icon"] as Control).get_parent() as Control).queue_redraw()
 			var state := state_text(cell_id)
 			(cell["name"] as Label).text = (
 				("» " if is_selected else "   ") + String(Skills.SKILLS[cell_id]["name"])
@@ -299,8 +310,12 @@ func _refresh() -> void:
 	var on_continue := id == &""
 	var goal := next_stage_name if not next_stage_name.is_empty() else "the next stage"
 	_continue.text = ("» " if on_continue else "   ") + "Continue to %s" % goal
+	_continue.add_theme_color_override("font_color", ClayUi.INK if on_continue else NORMAL_COLOR)
 	_continue.add_theme_color_override(
-		"font_color", SELECTED_COLOR if on_continue else NORMAL_COLOR
+		"font_shadow_color", Color.TRANSPARENT if on_continue else Color(0.03, 0.03, 0.08, 0.7)
+	)
+	_continue.add_theme_stylebox_override(
+		"normal", ClayBox.of(ClayUi.BUTTON_LIT if on_continue else ClayUi.BUTTON)
 	)
 	_points.text = "Skill points: %d" % hero.skill_points
 	if on_continue:

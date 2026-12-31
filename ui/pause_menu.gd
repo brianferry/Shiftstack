@@ -27,8 +27,8 @@ const FONT_SIZE: int = 24
 const PORTRAIT_ROW_SIZE := Vector2(560, 72)
 const PORTRAIT_FONT_SIZE: int = 28
 const NOTE_SIZE: int = 16
-const TITLE_COLOR := Color(1, 0.87, 0.23)
-const NOTE_COLOR := Color(0.92, 0.92, 0.96)
+const TITLE_COLOR := ClayUi.GOLD
+const NOTE_COLOR := ClayUi.TEXT
 
 ## The selected row, an index into ROWS.
 var index: int = 0
@@ -69,7 +69,6 @@ func _ready() -> void:
 	_note.add_theme_font_size_override("font_size", NOTE_SIZE)
 	_note.add_theme_color_override("font_color", NOTE_COLOR)
 	box.add_child(_note)
-	Settings.device_changed.connect(_on_device_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -144,30 +143,10 @@ func _refresh() -> void:
 			text = ASKS[id][0]
 		_buttons[i].text = ("»  " if on else "    ") + text
 		_buttons[i].theme_type_variation = &"SelectedButton" if on else &""
-	_note.text = _note_text()
+	_note.visible = confirming != &""
+	if _note.visible:  # The row itself says to choose it again.
+		_note.text = "%s restarts %s." % [ASKS[confirming][1], restart_at]
 	reset_size()
-
-
-## The line under the rows: the keys, or while a row asks, what it drops and
-## how to confirm.
-func _note_text() -> String:
-	var touch := Settings.last_device == Settings.Device.TOUCH
-	if confirming != &"":
-		var cost := "%s restarts %s." % [ASKS[confirming][1], restart_at]
-		var word: String = (LABELS[confirming] as String).split(" ")[0]
-		var again := "Tap %s again to confirm." % word
-		if not touch:
-			again = (
-				"%s again to confirm, %s to resume."
-				% [Settings.prompt(&"swap"), Settings.prompt(&"back")]
-			)
-		return "%s\n%s" % [cost, again]
-	if touch:
-		return "Tap a row to choose it."
-	return (
-		"%s choose, %s select, %s resume"
-		% [Settings.moves_prompt(true), Settings.prompt(&"swap"), Settings.prompt(&"back")]
-	)
 
 
 func _on_row_pressed(id: StringName) -> void:
@@ -184,9 +163,3 @@ func _on_row_hovered(id: StringName) -> void:
 	index = ROWS.find(id)
 	confirming = &""
 	_refresh()
-
-
-## The note names the device in use, so it follows a switch while paused.
-func _on_device_changed() -> void:
-	if visible:
-		_refresh()

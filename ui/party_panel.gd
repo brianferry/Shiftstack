@@ -1,211 +1,183 @@
 class_name PartyPanel
-extends CombatPanel
-## Dual Mode's combat panel, in the centre column between the two boards: a
-## short block per hero (name, level, which board is in play, HP, buffs), the
-## foe (HP, its next attack and whom it hits, the Break gauge) and the last
-## clears, each marked L or R for the board it came from. On a portrait phone
-## (`wide`) it is a bar over both boards: the heroes side by side, the foe
-## under them, no feed. Each hero's row shows their aggro, brighter for the
-## hero the foe's next hit is aimed at (which the foe's line names). Every state is in
-## words; the game pushes `battle`, `fighting`, `focused`, `switch_prompt` and
-## `wide`.
+extends Control
+## The live fight, between the two boards: a clay plaque per hero (name,
+## level, HP, the Mecha's Charge, and an icon with a timer per buff) and one
+## for the foe (name, HP, the Break gauge). On a portrait phone (`wide`) it is
+## a bar over both boards: the heroes side by side, the foe under them. What
+## the foe does next is on the boards (ThreatLine), and a buff is named in the
+## strip as it is won. The game pushes `battle`, `fighting` and `wide`.
 
-const MEMBER_H: float = 100.0
-const FOE_H: float = 112.0
-const MEMBER_BUFF_ROWS: int = 2
-const FEED_ROWS: int = 3
-const SIDE_TAGS: Array[String] = ["L", "R"]
-const AGGRO_W: float = 96.0  ## Room for "AGGRO 999" at the HP row's end.
-const FOE_NAME_SIZE: int = 18
-const FOE_NAME_MIN: int = 15  ## The foe's name shrinks this far before it is cut.
+const MIN_TEXT_SIZE: int = 14
+const MEMBER_H: float = 112.0
+const FOE_H: float = 104.0
+const WIDE_FOE_H: float = 76.0  ## Its pips go beside the name.
+const GAP: float = 8.0
+const PAD: float = 18.0
+const NAME_SIZE: int = 22
+const NAME_MIN: int = 16  ## A name shrinks this far before it is cut.
+const TEXT_SIZE: int = 17
+const BAR_H: float = 20.0
+const CHARGE_H: float = 12.0
+const BUFFS_SHOWN: int = 4
+const BUFF_W: float = 36.0
+const BUFF_ICON: float = 28.0
+const PIP_STEP: float = 24.0
 
-## The board (and hero) the player controls: 0 left, 1 right.
-var focused: int = 0
-## How to switch boards, for the other hero's block ("Tab: switch").
-var switch_prompt: String = ""
+## Every text color, named, so the accessibility test checks them all.
+const COLORS: Dictionary = {
+	"text": ClayUi.TEXT,
+	"soft": ClayUi.SOFT,
+	"level": ClayUi.GOLD,
+	"calm": ClayUi.CALM,
+}
+
+var battle: Battle
+## A stage is being played: show the foe.
+var fighting: bool = false
 ## True for the portrait bar: heroes side by side over their boards.
 var wide: bool = false
 
+var _font: Font
+var _icons: Dictionary = {}
+
+
+func _ready() -> void:
+	_font = ThemeDB.fallback_font
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 
 func _draw() -> void:
-	draw_style_box(get_theme_stylebox("panel", "Panel"), Rect2(Vector2.ZERO, size))
 	if battle == null or battle.party.size() < 2:
 		return
-	var y := 8.0
-	if wide:
-		for i in 2:
-			_draw_member(i, y, i * size.x / 2.0, size.x / 2.0)
-		y += MEMBER_H - 8.0
-		_divider(y - 6)
-		if fighting and battle.enemy != null:
-			_draw_party_foe(battle.enemy, y)
-		return
+	var w := (size.x - GAP) / 2.0 if wide else size.x
+	var step := Vector2(w + GAP, 0) if wide else Vector2(0, MEMBER_H + GAP)
 	for i in 2:
-		_draw_member(i, y)
-		y += MEMBER_H
-		_divider(y - 6)
+		_draw_member(battle.party[i], Rect2(step * i, Vector2(w, MEMBER_H)))
 	if fighting and battle.enemy != null:
-		_draw_party_foe(battle.enemy, y)
-	y += FOE_H
-	_divider(y - 6)
-	if fighting:
-		_draw_tagged_feed(y)
+		var top := (MEMBER_H + GAP) * (1 if wide else 2)
+		_draw_foe(battle.enemy, Rect2(0, top, size.x, WIDE_FOE_H if wide else FOE_H))
 
 
-## The foe's next attack in words, naming whom it hits.
-static func party_attack_text(t: Dictionary, e: Enemy, speed: float, who: String) -> String:
-	var words := attack_text(t, e, speed)
-	if not t.get("active", true) or t["staggered"] or t["frozen"]:
-		return words
-	return "%s  ·  on %s" % [words, who]
-
-
-## Hero `i`'s block at height `y`, `x0` from the left and `block_w` wide
-## (the whole panel by default).
-func _draw_member(i: int, y: float, x0: float = 0.0, block_w: float = -1.0) -> void:
-	var m := battle.party[i]
+func _draw_member(m: PartyMember, r: Rect2) -> void:
 	var h := m.hero
-	var top := battle.enemy != null and battle.aimed_at() == i
-	var bw := size.x if block_w < 0.0 else block_w
-	var left := x0 + PAD
-	var right := x0 + bw - PAD
-	var w := bw - 2 * PAD
-	var who := "%s  %s" % [SIDE_TAGS[i], m.label]
-	_text(Vector2(left, y + 18), who, 18, "text")
-	var name_w := _font.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	_text(Vector2(left + name_w + 10, y + 18), "LV %d" % h.lv, 18, "level")
-	if i == focused:
-		_text_right(Vector2(right, y + 18), "ACTIVE", 15, "level")
-	else:
-		_text_right(Vector2(right, y + 18), _fit(switch_prompt, 15, w - name_w - 70), 15, "dim")
-	_text(Vector2(left, y + 40), "HP  %d / %d" % [h.hp, h.max_hp], 15, "text")
-	var low := h.is_low()
-	_bar(
-		Vector2(left + 120, y + 30),
-		w - 120 - AGGRO_W,
-		float(h.hp) / h.max_hp,
-		Battle.HP_LOW if low else Battle.HP_GOOD
-	)
-	_text_right(Vector2(right, y + 40), aggro_text(battle, i), 15, "level" if top else "dim")
-	var row := y + 50
-	var rows := MEMBER_BUFF_ROWS
-	if m.uses_cannon():  # The Mecha's Charge always shows, on the first row.
-		var in_reach := fighting and battle.phase == Battle.Phase.FIGHT
-		_text(Vector2(left, row + 15), _fit(charge_text(m, in_reach), 15, w), 15, "calm")
-		_bar(Vector2(left, row + 18), w, float(m.charge) / m.charge_cap(), COLORS["calm"], 3.0)
-		row += 22
-		rows -= 1
-	var lines := buff_lines(m, rows)
-	for line: Dictionary in lines:
-		_text(Vector2(left, row + 15), _fit(line["text"], 15, w - 48), 15, "buff")
-		_text_right(Vector2(right, row + 15), "%.1f s" % line["left"], 15, "panel")
-		_bar(Vector2(left, row + 18), w, line["fraction"], COLORS["buff"], 3.0)
-		row += 22
-	if lines.is_empty() and rows > 0:
-		_text(Vector2(left, row + 15), _fit(_hint(m), 15, w), 15, "dim")
+	ClayUi.plaque(self, ClayUi.PLAQUE, r)
+	var at := r.position + Vector2(PAD, 0)
+	var w := r.size.x - 2 * PAD
+	_text(at + Vector2(0, 29), m.label.capitalize(), NAME_SIZE, "text")
+	_text_right(at + Vector2(w, 29), "Lv %d" % h.lv, TEXT_SIZE, "level")
+	var roll := ClayUi.RED if h.is_low() else ClayUi.GREEN
+	var hp := Rect2(at + Vector2(0, 38), Vector2(w, BAR_H))
+	var row := 62.0  # The top of the line with the HP in numbers and the buffs.
+	if m.uses_cannon():
+		hp = Rect2(at + Vector2(0, 36), Vector2(w, 18))
+		var full := float(m.charge) / m.charge_cap()
+		ClayUi.bar(self, Rect2(at + Vector2(0, 56), Vector2(w, CHARGE_H)), full, ClayUi.BLUE)
+		row = 70.0
+		_text(at + Vector2(0, 103), charge_text(m), MIN_TEXT_SIZE, "calm")
+	ClayUi.bar(self, hp, float(h.hp) / h.max_hp, roll)
+	_text(at + Vector2(0, row + 17), "%d / %d" % [h.hp, h.max_hp], TEXT_SIZE, "text")
+	_draw_buffs(m, at + Vector2(w, row))
 
 
-## The member in `slot`'s aggro, for their row ("AGGRO 64").
-static func aggro_text(b: Battle, slot: int) -> String:
-	return "AGGRO %d" % b.aggro.shown(slot)
+## The Mecha's Charge in a word: FULL fires by itself, READY fires on a chain.
+static func charge_text(m: PartyMember) -> String:
+	if m.charge >= m.charge_cap():
+		return "Charge FULL"
+	return "Charge READY" if m.charge >= m.charge_to_fire() else "Charge"
 
 
-## Member `m`'s buff rows, {text, left, fraction} each: one per buff, but
-## with more buffs than `rows` the last row names the rest
-## ("FORTIFY ×1  ·  TAUNT"), timed by the soonest to run out.
-static func buff_lines(m: PartyMember, rows: int = MEMBER_BUFF_ROWS) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var ids := m.buffs.ids()
-	for i in ids.size():
-		var id := ids[i]
+## `m`'s buffs from the right edge at `end` leftwards, the soonest to run out
+## first: each an icon, its stacks, and what is left of its time.
+func _draw_buffs(m: PartyMember, end: Vector2) -> void:
+	var shown := buffs_shown(m)
+	for i in shown.size():
+		var id := shown[i]
+		var at := end - Vector2(BUFF_W * (i + 1) - (BUFF_W - BUFF_ICON), 0)
+		draw_texture_rect(_icon(id, m), Rect2(at, Vector2.ONE * BUFF_ICON), false)
 		var n := m.buffs.stacks(id)
-		if ids.size() <= rows or i < rows - 1:
-			out.append(
-				{
-					"text": buff_text(id, n, m),
-					"left": m.buffs.left(id),
-					"fraction": m.buffs.fraction(id)
-				}
-			)
-			continue
-		var label := buff_name(id, n, m)
-		if out.size() < rows:
-			out.append({"text": label, "left": m.buffs.left(id), "fraction": m.buffs.fraction(id)})
-			continue
-		var last: Dictionary = out[-1]
-		last["text"] += "  ·  " + label
-		if m.buffs.left(id) < last["left"]:
-			last["left"] = m.buffs.left(id)
-			last["fraction"] = m.buffs.fraction(id)
-	return out
+		if n > 1:
+			var corner := at + Vector2(BUFF_ICON + 3, BUFF_ICON)
+			_text_right(corner, str(n), MIN_TEXT_SIZE, "text", true)
+		var left := Rect2(at + Vector2(0, BUFF_ICON + 3), Vector2(BUFF_ICON, 6))
+		ClayUi.bar(self, left, m.buffs.fraction(id), ClayUi.YELLOW)
+	var more := m.buffs.ids().size() - shown.size()
+	if more > 0:
+		var beside := end - Vector2(BUFF_W * shown.size() + 4, -20)
+		_text_right(beside, "+%d" % more, MIN_TEXT_SIZE, "soft")
 
 
-## How to set off this hero's skills, or when a skill point comes.
-func _hint(m: PartyMember) -> String:
-	return "   ".join(skill_hints(m.hero))
+## The buffs of `m` there is room for, the soonest to run out first. A ward is
+## always one of them: how much it still soaks is written nowhere else.
+static func buffs_shown(m: PartyMember) -> Array[StringName]:
+	var ids := m.buffs.ids()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return _sooner(m, a, b))
+	var shown := ids.slice(0, BUFFS_SHOWN)
+	if m.buffs.has(&"ward") and &"ward" not in shown:
+		shown[-1] = &"ward"
+	return shown
 
 
-func _draw_party_foe(e: Enemy, y: float) -> void:
-	var w := size.x - 2 * PAD
-	var icons := BattleView.weak_roles(battle.party, e.weak).size()
-	var name_w := w - 100 - (ICON + 4) * (icons - 1)
-	var line := foe_line(e.name, name_w)
-	_text(Vector2(PAD, y + 18), line[0], line[1], "text")
-	_weak_icons(e, y + 17, y + 12)
-	_text(Vector2(PAD, y + 40), "HP  %d / %d" % [e.hp, e.max_hp], 15, "panel")
-	_bar(Vector2(PAD + 120, y + 30), w - 120, float(e.hp) / e.max_hp, Battle.HP_LOW)
-	var slot := mini(battle.aimed_at(), battle.party.size() - 1)
-	var t := battle.threat(slot)
-	var style := threat_style(t)
-	var key: String = style[0]
-	var fill: Color = style[1]
-	var words := party_attack_text(t, e, battle.speed, battle.party[slot].label)
-	_text(Vector2(PAD, y + 66), _fit(words, 15, w), 15, key)
-	_bar(Vector2(PAD, y + 71), w, t["frac"], fill, 6.0)
-	var gauge := "BREAK  %d / %d" % [e.break_pts, e.break_max]
-	_text(Vector2(PAD, y + 98), gauge, 15, "calm" if e.broken else "panel")
-	_draw_break_ticks(e, Vector2(PAD + 124, y + 86), w - 124)
+static func _sooner(m: PartyMember, a: StringName, b: StringName) -> bool:
+	return m.buffs.left(a) < m.buffs.left(b)
 
 
-## The foe's name line and its font size, to fit `width` beside the "Weak to"
-## icons: "FOE  name" at 18 px, then smaller down to 15, then the name alone,
-## and only then cut short.
-func foe_line(foe_name: String, width: float) -> Array:
-	for words: String in ["FOE  " + foe_name, foe_name]:
-		for px in range(FOE_NAME_SIZE, FOE_NAME_MIN - 1, -1):
-			if _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
-				return [words, px]
-	return [_fit(foe_name, FOE_NAME_MIN, width), FOE_NAME_MIN]
+## The name of buff `id`'s icon on a hero of class `role`: a ward is a Bubble
+## for the Healer and a Shield for the rest.
+static func buff_icon(id: StringName, role: StringName) -> StringName:
+	return &"guard" if id == &"ward" and role != Classes.HEALER else id
 
 
-## The pair's combo (Synergy), for the feed's header: "COMBO: IRON FROST".
-static func combo_text(b: Battle) -> String:
-	var c := Synergy.combo(b.party[0].hero.role, b.party[1].hero.role)
-	return "" if c.is_empty() else "COMBO: %s" % String(c["name"]).to_upper()
+func _icon(id: StringName, m: PartyMember) -> Texture2D:
+	var named := buff_icon(id, m.hero.role)
+	if not _icons.has(named):
+		_icons[named] = load(ClayUi.icon_path(named))
+	return _icons[named]
 
 
-## The last clears, newest first, each led by the board it came from.
-func _draw_tagged_feed(y: float) -> void:
-	_text(Vector2(PAD, y + 12), "LAST CLEARS", 14, "dim")
-	var w := size.x - 2 * PAD
-	_text_right(Vector2(PAD + w, y + 12), combo_text(battle), 14, "dim")
-	var entries := battle.events.entries()
-	if entries.is_empty():
-		_text(Vector2(PAD, y + 32), "Match tiles to fight", 15, "dim")
-	for i in mini(entries.size(), FEED_ROWS):
-		var e: Dictionary = entries[i]
-		var base := y + 32 + i * FEED_ROW_H
-		var key: String = FEED_COLORS[mini(i, FEED_COLORS.size() - 1)]
-		var x := PAD
-		var slot: int = e.get("slot", -1)
-		if slot >= 0:
-			_text(Vector2(x, base), SIDE_TAGS[slot], 15, key)
-			x += 16
-		if e["text"] != "":
-			_text(Vector2(x, base), _fit(e["text"], 15, PAD + w - x), 15, key)
-			continue
-		var who: StringName = battle.party[slot].hero.role if slot >= 0 else &""
-		x = _draw_kinds(e["kinds"], x, base, key, who)
-		var said := CombatFeed.describe(e)
-		if said != "":
-			_text(Vector2(x, base), _fit(": " + said, 15, PAD + w - x), 15, key)
+func _draw_foe(e: Enemy, r: Rect2) -> void:
+	ClayUi.plaque(self, ClayUi.PLAQUE_FOE, r)
+	var at := r.position + Vector2(PAD, 0)
+	var w := r.size.x - 2 * PAD
+	var line := name_line(e.name, w)
+	_text(at + Vector2(0, 29), line[0], line[1], "text")
+	var hp := Rect2(at + Vector2(0, 38), Vector2(w, BAR_H))
+	ClayUi.bar(self, hp, float(e.hp) / e.max_hp, ClayUi.RED)
+	var n := maxi(1, e.break_max)
+	var step := minf(PIP_STEP, w / n)
+	var pips := at + (Vector2(w - step * n, 10) if wide else Vector2(0, 67))
+	ClayUi.pips(self, pips, step, n, n if e.broken else e.break_pts)
+
+
+## A foe's name and the font size that fits it in `width`: smaller down to
+## NAME_MIN, and only then cut short.
+func name_line(foe_name: String, width: float) -> Array:
+	for px in range(NAME_SIZE, NAME_MIN - 1, -1):
+		if _font.get_string_size(foe_name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+			return [foe_name, px]
+	var cut := foe_name
+	while cut.length() > 1:
+		cut = cut.left(cut.length() - 1)
+		var tried := cut.strip_edges() + "..."
+		if _font.get_string_size(tried, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_MIN).x <= width:
+			return [tried, NAME_MIN]
+	return ["...", NAME_MIN]
+
+
+## Words with a soft shadow, so they sit on the clay; or with a dark outline
+## (`edged`), over a picture.
+func _text(at: Vector2, words: String, px: int, key: String, edged: bool = false) -> void:
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	if edged:
+		draw_string_outline(
+			_font, at, words, left, -1, maxi(MIN_TEXT_SIZE, px), 6, Color(0.05, 0.04, 0.1)
+		)
+	else:
+		var shade := Color(0.03, 0.03, 0.08, 0.7)
+		draw_string(_font, at + Vector2(1, 2), words, left, -1, maxi(MIN_TEXT_SIZE, px), shade)
+	draw_string(_font, at, words, left, -1, maxi(MIN_TEXT_SIZE, px), COLORS[key])
+
+
+## Text whose right edge is at `at`.
+func _text_right(at: Vector2, words: String, px: int, key: String, edged: bool = false) -> void:
+	var w := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	_text(at - Vector2(w, 0), words, px, key, edged)

@@ -49,8 +49,8 @@ itself too. A chain fires it as a cannon shot once the chain's orbs land,
 ×2.5 to ×4 by chain step (`Classes.CANNON_MULT`, `Kit.cannon`), but only with
 at least half a full Charge (`Classes.CANNON_MIN_SHARE`,
 `PartyMember.charge_to_fire`; below it the Charge keeps building); a full
-Charge fires by itself at ×1.5. The party panel shows its Charge in words
-("CHARGE 120 / 378 · fires at 189").
+Charge fires by itself at ×1.5. The party panel shows its Charge as a bar and
+in a word ("Charge READY" once a chain can fire it, "Charge FULL").
 
 Unlocks (`game/profile.gd`, `Profile`, saved apart from the run; D-026) go
 by the furthest stage cleared (`Profile.best_stage`, `UNLOCK_STAGE`): the
@@ -66,8 +66,15 @@ Ember Peak (whose boss is a plain one), then Frostfell, Gloomwood, Storm
 Spire and Starfall Rift, each a stage ending in an elite and one ending in
 its boss, 12 stages in all. Halfway, Frostfell's boss, the Frost Colossus,
 is the mid-boss (`"midboss"`, `Campaign.midboss_stage`). Foes keep scaling
-by stage number. Dual's foes reuse Tiny Dungeon sprites, tinted, and three
-originals drawn by `tools/build_foe_sprites.py`.
+by stage number.
+
+Everything but the menus, text and numbers is clay, modelled in Blender in
+the sibling `Games/texture-work` and copied in by its
+`scripts/install_game_art.py` (D-027, D-028). Each character has one sheet of
+poses, facing right and left under the same light; a foe faces the hero it is
+after. Its name is the `sprite` in `Campaign`, `Classes` or a stage's
+`boss_sprite`. How the board's clay gives (landings, swaps, tiles rolled into
+balls) is drawing only: no rule reads `Tile.look`, `squash` or `press`.
 
 The boards sit either side of a shared party panel (`ui/party_panel.gd`),
 the heroes at either end of the strip with the foe between them. The foe
@@ -76,9 +83,9 @@ healing, a Tank's at double and also from each Shield orb; it starts over
 with each foe, and taking the foe needs over 10% more than its target,
 `Aggro.STEAL_MARGIN`), and its heavy hits drop garbage on that hero's
 board. A plain hit's aim locks once it winds up, a heavy hit's when the hit
-before it lands, so the threat line stays true (`battle/foe_aim.gd`); the
-party panel shows each hero's AGGRO. Switch board is Tab, LB or a tap on
-the other board; the focused board is framed and named ACTIVE in the panel.
+before it lands, so the threat line stays true (`battle/foe_aim.gd`).
+Switch board is Tab, LB or a tap on the other board; the focused board is
+framed and its cursor is the bright one.
 A partner AI (`board/partner_ai.gd`, seeded by the stage) plays the board
 the player isn't on, and takes over whichever one the player leaves. Foes
 and rising are scaled by `Campaign.DUAL` (foe HP ×2.6, damage ×1.7), tuned
@@ -137,11 +144,9 @@ EXP, 5 s); that pair of clears is used up. Each class pair's combo fires on
 top (`Synergy.COMBOS`, ten pairs): Knight + Healer Holy Bulwark, Knight +
 Mage Iron Frost, Knight + Rogue Opening, Healer + Mage Clarity, Healer +
 Rogue Second Wind, Mage + Rogue Crossfire, and the Mecha's (D-026): Knight
-Iron Wall, Healer Repair Cycle, Mage Arc Charge, Rogue Shrapnel. The party
-panel names the combo over the feed (landscape; portrait has no feed, only
-the shouts in the strip). A pair's combo fires once a clear, and a ward on
-a class without one reads WARD. The icons Tiny Dungeon has no tile for are
-drawn by `tools/build_skill_icons.py` (`Skills.icon_path`). After a stage
+Iron Wall, Healer Repair Cycle, Mage Arc Charge, Rogue Shrapnel. The class
+select names a pair's combo, and a shout along the strip's ground names it as
+it fires, once a clear. A ward on a class without one reads WARD. After a stage
 each hero with a point gets their tree in turn, left board first.
 
 The board and battle run at `Campaign.GAME_SPEED` (125%), but not the
@@ -156,13 +161,21 @@ a chain or a 4+ clear. The tiles' rules are pure, in `battle/kit.gd`;
 `battle/member.gd` holds a party member's buffs, and `battle/battle_view.gd`
 draws the strip.
 
-The party panel (`ui/party_panel.gd`, between the boards; it extends
-`ui/combat_panel.gd`, its words and drawing helpers) spells the fight out:
-each hero's HP, AGGRO and buffs with what each does now and its timer (or,
-with none up, how to set off the learned skills), the Mecha's Charge, the
-foe's HP, its next attack in words ("HEAVY in 1.8 s · on MAGE", "COUNTER
-NOW"), the Break gauge and its status, and a feed of the last clears with
-what each did (`battle/combat_feed.gd`, filled by Battle as orbs land).
+The party panel (`ui/party_panel.gd`, between the boards) has a clay plaque
+per hero (HP, the Mecha's Charge, and up to four buffs as icons with their
+stacks and time left, the soonest to run out first, a ward always among
+them, and "+n" for the rest) and one for the foe (HP
+and the Break gauge). The foe's next hit is on the board it is aimed at, in
+words (`board/threat_line.gd`). The clears feed, combo name, skill reminders,
+score, aggro numbers, weaknesses and key hints are not shown in play, by the
+user's wish (D-029, D-030). `battle/combat_feed.gd` still records what each
+clear did, for the tests.
+
+The interface is clay too (D-030): plaques and buttons are `ClayBox`
+styleboxes (`ui/clay_box.gd`), and `ClayUi` (`ui/clay_ui.gd`) draws the bars,
+pips, ring and icons and holds the colors words are written in. The pictures
+are rendered in the sibling `Games/texture-work` folder. Words are set in
+Fredoka, flat and solid, never modelled in clay (except the title).
 
 The run save (`game/saves.gd`, v3: mode, stage, score and the two heroes;
 `user://run_dual.save`, Dual's old file, so a waiting Dual run continues; a
@@ -198,6 +211,7 @@ engine knowledge and its `gd` tool for checks.
 ```
 game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
              layout.gd (Layout: landscape and portrait positions; data),
+             desk.gd (Desk: the clay table behind everything),
              hud_view.gd (HudView: the HUD text drawn around the board,
              and the prompt texts for the device in use),
              profile.gd (Profile: unlocks by the stage cleared; pure, saved
@@ -206,7 +220,9 @@ game/        main.tscn, game.gd (screens, wiring), scoring.gd (pure),
 board/       board.gd: StackBoard, every puzzle rule
              board_view.gd (BoardView: draws the board; reads only)
              threat_line.gd (ThreatLine: the next hit over the well)
-             tile_art.gd (TileArt: tile faces, glyphs, garbage slabs)
+             tile_art.gd (TileArt: clay tiles and garbage slabs, drawn from
+             a sheet rendered in Blender, D-027; the tray, balls and flat
+             glyphs)
              partner_ai.gd (PartnerAI: plays the board the player isn't on)
 battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              party of two heroes by slot, or one, as the menu's backdrop
@@ -218,6 +234,8 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              (PartyMember), buffs.gd (Buffs: timed stacks; pure)
              kit.gd (Kit: what each class's tiles do; pure)
              battle_view.gd (BattleView: draws the strip)
+             clay_cast.gd (ClayCast: which pose a hero or foe strikes)
+             clay_scene.gd (ClayScene: one stage's clay pictures, scrolled)
              floats.gd (Floats: the strip's floating numbers and words)
              aggro.gd (Aggro: who the foe wants to hit in Dual; pure)
              dual_kit.gd (DualKit: the party trees' rules; pure)
@@ -228,8 +246,8 @@ battle/      battle.gd (Battle: enemies, orbs, skill effects, drawing; a
              campaign.gd (Campaign: enemies, areas, stages, scaling; data)
              skills.gd (Skills: the skill trees' rules; pure)
 ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
-             combat_panel.gd (CombatPanel: the base PartyPanel draws with:
-             colors, buff and attack words, drawing helpers),
+             clay_box.gd (ClayBox: a clay plaque or button as a StyleBox),
+             clay_ui.gd (ClayUi: clay bars, pips, ring, icons, text colors),
              party_panel.gd (PartyPanel: the live fight between the boards),
              main_menu.gd (MainMenu: the menu rows, their texts and tips),
              pause_menu.gd (PauseMenu: Resume, Retry, Quit to menu),
@@ -239,17 +257,14 @@ ui/          options_menu.tscn/.gd, skill_tree.tscn/.gd, class_select.tscn/.gd,
              held-direction repeat), theme.tres (project theme; built by
              tools/build_theme.gd)
 autoload/    settings.gd (Settings), sound.gd (Sound)
-assets/      CC0 sprites and audio, each pack with its License.txt
+assets/      CC0 sprites and audio, and the font (OFL), each with its license
 addons/gut/  GUT 9.7.1 (vendored; don't edit)
 tests/       unit/ integration/ accessibility/ e2e/ slow/ drive/ helpers/
              golden/ (the state-hash trace tools/golden.sh compares)
 tools/       test.sh, drive.sh, export_web.sh, serve_web.py, embed_test.html,
              quality.sh and quality/ (the quality report and its ratchet),
              golden.sh (the behavior oracle for refactors),
-             build_icons.py (the web app icons), build_foe_sprites.py
-             (Dual's original foes), build_skill_icons.py
-             (the Dual skill icons),
-             build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
+             build_icons.py (the web app icons), build_theme.gd, install_godot.sh, import_check.sh and smoke.sh (CI)
 docs/        best-practices.md, accessibility.md, workcycle.md, web.md, ci.md,
              decisions.md (the decision log: what was decided, when, why)
 export_presets.cfg  the Web preset (no threads; tests, GUT, tools, docs excluded)
@@ -310,12 +325,13 @@ These are summarized here; the full standard and its sources are in
   - everything remappable and keyboard-operable, and also usable with a
     controller alone and with touch alone
   - touch targets at least 44 px at the base 960×720 size
-  - only characters in Godot's bundled font, since the web build has no
+  - only characters in Fredoka (`assets/fonts/`), since the web build has no
     system fonts to fall back on
 
   See `docs/accessibility.md`.
-- **Assets:** CC0 only. Each pack's license file goes beside its files, with
-  a `CREDITS.md` row for each file used. Commit only files the game uses.
+- **Assets:** CC0 only, except the font (Fredoka, SIL OFL 1.1, D-030). Each
+  pack's license file goes beside its files, with a `CREDITS.md` row for each
+  file used. Commit only files the game uses.
 - **Decisions:** record each design or process decision the user makes in
   `docs/decisions.md` (dated, with the why and what was rejected). Read it
   before reopening a settled question.

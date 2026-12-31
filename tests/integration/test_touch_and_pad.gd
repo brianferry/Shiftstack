@@ -232,7 +232,6 @@ func test_touch_prompts_and_buttons() -> void:
 	game._process(0.0)
 	assert_true(game.raise_button.visible, "Raise shows on touch")
 	assert_true(game.menu_button.visible)
-	assert_string_contains(game.dual_help, "Drag tiles")
 	clear_stage()
 	var banner: String = game.get_node("HUD/Banner").text
 	assert_string_contains(banner, "Tap  continue")
@@ -305,13 +304,12 @@ func test_touch_menu_button_pauses_and_quit_takes_two_taps() -> void:
 	assert_eq(game.screen, game.Screen.PAUSED)
 	await wait_process_frames(1)
 	assert_false(game.menu_button.visible, "no Menu button over the pause menu")
-	assert_string_contains(game.pause_menu._note.text, "Tap a row")
 	var quit: Button = game.pause_menu._buttons[2]
 	for b: Button in game.pause_menu._buttons:
 		assert_gte(b.size.y, 44.0, "%s is a 44 px target" % b.text)
 	await tap_control(quit)
 	assert_eq(game.screen, game.Screen.PAUSED, "the first tap only asks")
-	assert_string_contains(game.pause_menu._note.text, "Tap Quit again to confirm")
+	assert_string_contains(quit.text, "Quit? Choose again")
 	await tap_control(quit)
 	assert_eq(game.screen, game.Screen.MENU)
 
@@ -493,15 +491,6 @@ func _tappable_controls(root: Node) -> Array[Control]:
 	return out
 
 
-func test_touch_help_follows_the_raise_mode() -> void:
-	game.start_run()
-	Settings.last_device = Settings.Device.TOUCH
-	assert_string_contains(game.dual_help, "Hold Raise")
-	Settings.set_option("raise_toggle", true)
-	assert_false(game.dual_help.contains("Hold Raise"))
-	assert_string_contains(game.dual_help, "Tap Raise")
-
-
 func test_options_hint_follows_rebound_pad_directions() -> void:
 	Settings.rebind_pad(&"cursor_up", JOY_BUTTON_LEFT_SHOULDER)
 	Settings.last_device = Settings.Device.PAD
@@ -514,33 +503,6 @@ func test_options_hint_follows_rebound_pad_directions() -> void:
 	game.options_menu._on_device_changed()
 	hint = game.options_menu._hint.text
 	assert_string_contains(hint, "LB", "left/right change values, so they are named too")
-
-
-# The help under the party panel names four pad buttons; long names, and the
-# touch lines, must still fit its column (HudView._draw_dual_column: 320 px at 14 px).
-func test_help_lines_fit_with_rebound_pad_buttons() -> void:
-	game.start_run()
-	Settings.last_device = Settings.Device.PAD
-	var actions: Array[StringName] = [&"switch_board", &"back", &"swap", &"raise"]
-	for buttons: Array in [
-		[JOY_BUTTON_BACK, JOY_BUTTON_GUIDE, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK],
-		[JOY_BUTTON_MISC1, JOY_BUTTON_PADDLE1, JOY_BUTTON_PADDLE2, JOY_BUTTON_TOUCHPAD],
-	]:
-		for i in 4:
-			Settings.rebind_pad(actions[i], buttons[i] as JoyButton)
-		await wait_process_frames(1)
-		_assert_help_fits()
-	Settings.last_device = Settings.Device.TOUCH
-	for toggle in [false, true]:
-		Settings.set_option("raise_toggle", toggle)
-		_assert_help_fits()
-
-
-func _assert_help_fits() -> void:
-	var font := ThemeDB.fallback_font
-	for line in game.dual_help.split("\n"):
-		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		assert_lte(w, 320.0, "'%s' fits its column" % line)
 
 
 # The banner's lock swallows mashed input at a stage's end; a press made

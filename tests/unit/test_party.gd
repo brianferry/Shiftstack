@@ -523,13 +523,6 @@ func test_alone_aggro_is_never_used() -> void:
 	assert_eq(solo.enemy.target, 0)
 
 
-func test_the_panel_names_each_heros_aggro() -> void:
-	enter_fight()
-	battle.aggro.points = [63.6, 0.0] as Array[float]
-	assert_eq(PartyPanel.aggro_text(battle, 0), "AGGRO 64")
-	assert_eq(PartyPanel.aggro_text(battle, 1), "AGGRO 0")
-
-
 func test_intervene_soaks_a_hit_on_the_partner_with_the_knights_shield() -> void:
 	enter_fight()
 	knight.skills[&"intervene"] = true
@@ -916,36 +909,3 @@ func test_the_countdown_under_frostbind_matches_when_the_hit_lands() -> void:
 		battle.step(1.0 / 60.0)
 		t += 1.0 / 60.0
 	assert_almost_eq(t, said, 0.1)
-
-
-# Audit review F4 (rounds 0 and 1): a hero's buff rows keep clear of the foe
-# and its card, wrapping to more lines on a narrow (portrait) strip.
-func test_buff_rows_keep_clear_of_the_foe_and_its_card() -> void:
-	for w: float in [Battle.WIDTH, 720.0]:
-		battle.set_width(w)
-		for boss: bool in [false, true]:
-			battle.enemy.boss = boss
-			var e := battle.enemy
-			var half := 8.0 * (Battle.BOSS_SCALE if boss else Battle.SPRITE_SCALE)
-			var card_right := e.x + half + BattleView.CARD_GAP + BattleView.card_width()
-			var right := BattleView.row_span(battle, battle.party[1])
-			var left := BattleView.row_span(battle, battle.party[0])
-			var at := "width %d, boss %s" % [w, boss]
-			assert_gt(right.x, card_right, "the right hero's rows start after the card, " + at)
-			assert_lte(right.y, w, at)
-			assert_lt(left.y, e.x - half, "the left hero's end before the foe, " + at)
-			assert_gt(right.y - right.x, 80.0, "room for a label, " + at)
-
-
-func test_a_buff_row_wraps_to_fit_its_room() -> void:
-	var widths: Array[float] = [80.0, 60.0, 50.0]
-	assert_eq(BattleView.wrap_row(widths, 10.0, 1000.0), [[0, 1, 2]] as Array[Array])
-	assert_eq(BattleView.wrap_row(widths, 10.0, 150.0), [[0, 1], [2]] as Array[Array])
-	assert_eq(BattleView.wrap_row(widths, 10.0, 70.0), [[0], [1], [2]] as Array[Array], "1 a line")
-
-
-func test_a_lone_heros_buff_row_has_the_whole_strip() -> void:
-	battle.start_stage(3, knight)
-	var span := BattleView.row_span(battle, battle.party[0])
-	assert_eq(span.x, -INF)
-	assert_eq(span.y, INF)

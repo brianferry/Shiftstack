@@ -34,7 +34,9 @@ func test_every_foe_exists_and_stages_have_a_handful() -> void:
 		assert_between(foes.size(), MIN_FOES, MAX_FOES, "stage %d foe count" % n)
 		for kind: String in foes:
 			assert_has(Campaign.ENEMIES, kind, "stage %d" % n)
-			assert_has(Battle.SPRITES, Campaign.ENEMIES[kind]["sprite"], kind)
+			assert_true(
+				ResourceLoader.exists(ClayCast.path(Campaign.ENEMIES[kind]["sprite"])), kind
+			)
 
 
 func test_each_area_ends_with_a_boss_and_bosses_only_come_last() -> void:
@@ -50,7 +52,7 @@ func test_each_area_ends_with_a_boss_and_bosses_only_come_last() -> void:
 		if last_in_area:
 			for key in ["boss", "boss_sprite", "weak"]:
 				assert_true(s.has(key), "stage %d has %s" % [n, key])
-			assert_has(Battle.SPRITES, s["boss_sprite"])
+			assert_true(ResourceLoader.exists(ClayCast.path(s["boss_sprite"])), s["boss"])
 
 
 func test_every_boss_has_its_own_name() -> void:
@@ -76,9 +78,9 @@ func test_stage_info_merges_area_and_names_the_stage() -> void:
 	var area: Dictionary = Campaign.AREAS[Campaign.STAGES[1]["area"]]
 	assert_string_starts_with(info["name"], area["name"])
 	assert_eq(info["area_name"], area["name"])
-	assert_eq(info["sky"], area["sky"])
+	assert_eq(info["scenery"], area["scenery"])
 	assert_eq(info["foes"], Campaign.STAGES[1]["foes"])
-	for key in ["music", "sky", "hill", "ground", "level"]:
+	for key in ["music", "scenery", "level"]:
 		assert_true(info.has(key), key)
 
 

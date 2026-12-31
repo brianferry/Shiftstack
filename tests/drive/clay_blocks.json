@@ -1,0 +1,10 @@
+{
+ "scene": "res://tests/drive/scenes/clay_preview.tscn",
+ "steps": [
+  {"frame": 10, "prop": "step", "set": 1},
+  {"frame": 420, "screenshot": "garbage.png"},
+  {"frame": 425, "prop": "step", "set": 2},
+  {"frame": 428, "screenshot": "flash.png"},
+  {"frame": 468, "screenshot": "popping.png"}
+ ]
+}

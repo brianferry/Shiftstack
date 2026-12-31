@@ -73,17 +73,32 @@ static func contrast(a: Color, b: Color) -> float:
 	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 
 
-## The color a stylebox paints behind text: a flat box's fill, or the middle
-## of a texture box's art times its tint, blended over `under`.
-static func box_color(sb: StyleBox, under: Color) -> Color:
-	var c := Color.TRANSPARENT
-	if sb is StyleBoxFlat:
-		c = (sb as StyleBoxFlat).bg_color
-	elif sb is StyleBoxTexture:
-		var t := sb as StyleBoxTexture
-		var img := t.texture.get_image()
-		c = img.get_pixel(img.get_width() / 2, img.get_height() / 2) * t.modulate_color
-	return under.lerp(Color(c, 1.0), c.a)
+## The mean color of the square of `sheet` within `r` px of `at`.
+static func average(sheet: Image, at: Vector2, r: int) -> Color:
+	var sum := Color(0, 0, 0, 0)
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			sum += sheet.get_pixelv(at + Vector2(x, y))
+	return sum / pow(2 * r + 1, 2)
+
+
+## The color behind text on a clay stylebox.
+static func box_color(sb: StyleBox) -> Color:
+	var box := sb as ClayBox
+	return clay_color(box.picture, 44) * box.tint
+
+
+## A clay picture behind text, `edge` px in from its sides: as bright as all
+## but its lightest hundredth.
+static func clay_color(art: Texture2D, edge: int = 0, dark: bool = false) -> Color:
+	var img := art.get_image()
+	img.decompress()
+	var all: Array[Color] = []
+	for y in range(edge, img.get_height() - edge, 4):
+		for x in range(edge, img.get_width() - edge, 4):
+			all.append(img.get_pixel(x, y))
+	all.sort_custom(func(a: Color, b: Color) -> bool: return a.get_luminance() < b.get_luminance())
+	return all[all.size() / 100] if dark else all[all.size() * 99 / 100]
 
 
 static func simulate_cvd(c: Color, m: Array) -> Color:
@@ -203,13 +218,18 @@ static func squash(src: String) -> String:
 	return re.sub(src, " ", true)
 
 
+func desk_color() -> Color:
+	return clay_color(Desk.PICTURE)
+
+
 # --- Contrast ---------------------------------------------------------------
 
 
 func test_hud_label_text_contrast() -> void:
+	var desk := desk_color()
 	for label in all_labels(game.get_node("HUD/Side")) + all_labels(game.get_node("HUD/Menu")):
 		var c := label.get_theme_color("font_color") * label.modulate
-		var ratio := contrast(c, StackBoard.BG_COLOR)
+		var ratio := contrast(c, desk)
 		assert_gte(ratio, MIN_TEXT_CONTRAST, "%s: %.2f:1" % [label.name, ratio])
 
 
@@ -218,7 +238,7 @@ func test_menu_buttons_readable_selected_or_not() -> void:
 	for variation: StringName in [&"", &"SelectedButton"]:
 		b.theme_type_variation = variation
 		for state in ["normal", "hover", "pressed"]:
-			var bg := box_color(b.get_theme_stylebox(state), StackBoard.BG_COLOR)
+			var bg := box_color(b.get_theme_stylebox(state))
 			var ratio := contrast(b.get_theme_color("font_color"), bg)
 			assert_gte(ratio, MIN_TEXT_CONTRAST, "%s %s: %.2f:1" % [variation, state, ratio])
 	game._update_menu()
@@ -226,28 +246,27 @@ func test_menu_buttons_readable_selected_or_not() -> void:
 
 func test_touch_button_labels_readable() -> void:
 	var label: Label = game.raise_button.get_child(0)
-	var art: Image = TouchButton.NORMAL.get_image()
-	var bg := art.get_pixel(art.get_width() / 2, art.get_height() / 2)
+	var bg := clay_color(TouchButton.NORMAL, 44, true)
 	var ratio := contrast(label.get_theme_color("font_color"), bg)
 	assert_gte(ratio, MIN_TEXT_CONTRAST, "touch button: %.2f:1" % ratio)
 
 
 func test_options_text_contrast() -> void:
 	var menu: OptionsMenu = game.options_menu
-	var bg: Color = menu.get_node("Backdrop").color
-	for c: Color in [
-		OptionsMenu.SELECTED_COLOR,
-		OptionsMenu.NORMAL_COLOR,
-		menu.get_node("Hint").get_theme_color("font_color")
+	var hint: Color = menu.get_node("Hint").get_theme_color("font_color")
+	var lit := clay_color(ClayUi.BUTTON_LIT, 44, true)
+	for pair: Array in [
+		[OptionsMenu.SELECTED_COLOR, lit],
+		[OptionsMenu.NORMAL_COLOR, clay_color(ClayUi.PLAQUE, 44)],
+		[hint, desk_color()],
 	]:
-		assert_gte(
-			contrast(c, bg), MIN_TEXT_CONTRAST, "options text %s: %.2f:1" % [c, contrast(c, bg)]
-		)
+		var ratio := contrast(pair[0], pair[1])
+		assert_gte(ratio, MIN_TEXT_CONTRAST, "options text %s: %.2f:1" % [pair[0], ratio])
 
 
 func test_skill_tree_text_contrast() -> void:
 	var tree: SkillTree = game.skill_tree
-	var bg: Color = tree.get_node("Backdrop").color
+	var bg := clay_color(ClayUi.PLAQUE_LIT, 44)  # Lighter than the table.
 	for c: Color in [
 		SkillTree.SELECTED_COLOR,
 		SkillTree.NORMAL_COLOR,
@@ -265,10 +284,8 @@ func test_skill_tree_text_contrast() -> void:
 func test_banner_text_contrast() -> void:
 	var banner: Label = game.get_node("HUD/Banner")
 	var box := banner.get_theme_stylebox("normal")
-	assert_true(box is StyleBoxTexture or box is StyleBoxFlat, "banner has its own backdrop")
-	# The banner sits over the board, so blend it over the brightest tile.
-	var under: Color = StackBoard.PALETTE[StackBoard.Kind.HEART]
-	var ratio := contrast(banner.get_theme_color("font_color"), box_color(box, under))
+	assert_true(box is ClayBox, "banner has its own backdrop")
+	var ratio := contrast(banner.get_theme_color("font_color"), box_color(box))
 	assert_gte(ratio, MIN_TEXT_CONTRAST, "banner: %.2f:1" % ratio)
 
 
@@ -278,8 +295,8 @@ func test_pause_menu_text_contrast_and_words() -> void:
 	game.pause()
 	var menu: PauseMenu = game.pause_menu
 	var box := menu.get_theme_stylebox("panel")
-	assert_true(box is StyleBoxTexture or box is StyleBoxFlat, "the menu has its own backdrop")
-	var bg := box_color(box, StackBoard.PALETTE[StackBoard.Kind.HEART])
+	assert_true(box is ClayBox, "the menu has its own backdrop")
+	var bg := box_color(box)
 	for c: Color in [PauseMenu.TITLE_COLOR, PauseMenu.NOTE_COLOR]:
 		assert_gte(
 			contrast(c, bg), MIN_TEXT_CONTRAST, "pause text %s: %.2f:1" % [c, contrast(c, bg)]
@@ -290,55 +307,22 @@ func test_pause_menu_text_contrast_and_words() -> void:
 	assert_string_contains(menu._note.text, "restarts stage 1", "it says what quitting drops")
 
 
-func test_panel_text_drawn_by_the_game_contrast() -> void:
-	var colors := {
-		"dim": HudView.DIM_TEXT,
-		"panel": HudView.PANEL_TEXT,
-		"level": Color("#ffe066"),
-		"atk": StackBoard.PALETTE[StackBoard.Kind.ATTACK].lightened(0.3),
-		"mag": StackBoard.PALETTE[StackBoard.Kind.DEFENSE].lightened(0.3),
-		"exp": StackBoard.PALETTE[StackBoard.Kind.STAR].lightened(0.3),
-	}
-	# The side-panel text sits on the cards, which are a little lighter.
-	var card := box_color(game.party_panel.get_theme_stylebox("panel", "Panel"), game.BG_COLOR)
-	for key: String in colors:
-		for bg: Color in [StackBoard.BG_COLOR, card]:
-			var ratio := contrast(colors[key], bg)
-			assert_gte(ratio, MIN_TEXT_CONTRAST, "%s on %s: %.2f:1" % [key, bg, ratio])
+func test_text_on_the_clay_table_contrast() -> void:
+	var desk := desk_color()
+	for c: Color in [ClayUi.TEXT, ClayUi.SOFT, ClayUi.GOLD]:
+		assert_gte(contrast(c, desk), MIN_TEXT_CONTRAST, "%s: %.2f:1" % [c, contrast(c, desk)])
 
 
-func test_combat_panel_text_contrast() -> void:
-	# Every color the panel draws text in, including the dimmest feed rows.
-	var card := box_color(game.party_panel.get_theme_stylebox("panel", "Panel"), game.BG_COLOR)
-	for key: String in CombatPanel.COLORS:
-		var ratio := contrast(CombatPanel.COLORS[key], card)
-		assert_gte(ratio, MIN_TEXT_CONTRAST, "panel %s: %.2f:1" % [key, ratio])
-
-
-func test_combat_panel_says_the_foes_state_in_words() -> void:
-	var e := Enemy.new()
-	var t := {
-		"staggered": false,
-		"broken": false,
-		"frozen": false,
-		"counterable": false,
-		"heavy": true,
-		"in": 1.5,
-	}
-	assert_string_contains(CombatPanel.attack_text(t, e, 1.0), "HEAVY")
-	t["counterable"] = true
-	assert_string_contains(CombatPanel.attack_text(t, e, 1.0), "COUNTER NOW")
-	t["staggered"] = true
-	e.stagger = 2.0
-	assert_string_contains(CombatPanel.attack_text(t, e, 1.0), "STAGGERED")
-	t["staggered"] = false
-	t["frozen"] = true
-	e.frost = 1.0
-	assert_string_contains(CombatPanel.attack_text(t, e, 1.0), "FROZEN")
-	assert_false(
-		FileAccess.get_file_as_string("res://ui/combat_panel.gd").contains("sin("),
-		"nothing in the panel pulses or flashes"
-	)
+func test_plaque_text_contrast() -> void:
+	# Every color words are written in, on every plaque they are written on.
+	var colors: Array = PartyPanel.COLORS.values()
+	colors.append_array([ClayUi.GOOD, ClassSelect.LOCKED_COLOR])
+	for art: Texture2D in [ClayUi.PLAQUE, ClayUi.PLAQUE_FOE, ClayUi.CARD, ClayUi.CARD_LIT]:
+		var bg := clay_color(art, 44)
+		for c: Color in colors:
+			var ratio := contrast(c, bg)
+			var at := "%s on %s: %.2f:1" % [c, art.resource_path.get_file(), ratio]
+			assert_gte(ratio, MIN_TEXT_CONTRAST, at)
 
 
 func test_battle_numbers_contrast_with_their_outline() -> void:
@@ -365,6 +349,46 @@ func test_tile_symbols_contrast_with_their_tile() -> void:
 	for k in StackBoard.COLOR_COUNT:
 		var ratio := contrast(StackBoard.PALETTE[k], TileArt.glyph_color(k))
 		assert_gte(ratio, MIN_SYMBOL_CONTRAST, "kind %d symbol: %.2f:1" % [k, ratio])
+
+
+## The clay tiles as rendered, not just the palette they were made from.
+func test_clay_tiles_are_their_kinds_color_and_their_symbols_stand_out() -> void:
+	var sheet := TileArt.CLAY.get_image()
+	var sets: Array = [TileArt.GENERIC]
+	for role: StringName in Classes.ROSTER:
+		sets.append(Classes.glyphs(role))
+	for glyphs: Array in sets:
+		for k in StackBoard.COLOR_COUNT:
+			var column := TileArt.CLAY_COLUMNS.find(glyphs[k])
+			assert_gte(column, 0, "%s has a clay tile" % glyphs[k])
+			for look in TileArt.CLAY_LOOKS:
+				var center := (Vector2(column, look) + Vector2.ONE * 0.5) * TileArt.CLAY_SQUARE
+				# Every symbol covers its tile's middle; none reaches the face's lower right.
+				var symbol := average(sheet, center, 3)
+				var face := average(sheet, center + Vector2(27, 27), 4)
+				var nearest := 0
+				for other in StackBoard.COLOR_COUNT:
+					var gap := distance(face, StackBoard.PALETTE[other])
+					if gap < distance(face, StackBoard.PALETTE[nearest]):
+						nearest = other
+				assert_eq(nearest, k, "%s look %d is its kind's color" % [glyphs[k], look])
+				var ratio := contrast(face, symbol)
+				assert_gte(
+					ratio, MIN_SYMBOL_CONTRAST, "%s look %d: %.2f:1" % [glyphs[k], look, ratio]
+				)
+
+
+func test_every_garbage_width_has_a_clay_slab_and_flash() -> void:
+	var sheet := TileArt.CLAY.get_image()
+	assert_eq(TileArt.CLAY_SLABS.size(), StackBoard.COLS)
+	for w in range(1, StackBoard.COLS + 1):
+		for at: Vector2 in [Vector2.ZERO, TileArt.CLAY_SLAB_FLASH]:
+			var from: Vector2 = TileArt.CLAY_SLABS[w - 1] + at
+			var end := from + Vector2(w * TileArt.CLAY_CELL + 23, 60)
+			var middle := Vector2(from.x + w * TileArt.CLAY_CELL / 2.0 + 12, from.y + 60)
+			assert_eq(sheet.get_pixelv(middle).a, 1.0, "slab %d is there" % w)
+			assert_eq(sheet.get_pixelv(from + Vector2(0, 60)).a, 0.0, "slab %d starts clear" % w)
+			assert_eq(sheet.get_pixelv(end).a, 0.0, "slab %d ends clear" % w)
 
 
 # --- Color blindness --------------------------------------------------------
@@ -424,12 +448,8 @@ func test_report_colors_that_converge_under_color_blindness() -> void:
 
 
 func test_heavy_attack_warning_is_not_color_alone() -> void:
-	var src := squash(FileAccess.get_file_as_string("res://battle/battle_view.gd"))
-	var at := src.find("elif heavy: text(")
-	assert_gt(at, -1, "heavy attacks draw an outlined mark")
-	assert_string_contains(
-		src.substr(at, 160), '"!"', "the red heavy-attack bar is paired with a ! mark"
-	)
+	# The hero's board says it in words over its red bar.
+	assert_eq(ThreatLine.label_for({"heavy": true}), "! HEAVY")
 
 
 # --- Flashing ---------------------------------------------------------------
@@ -512,7 +532,7 @@ func test_drawn_text_is_at_least_min_size() -> void:
 		"res://board/threat_line.gd",
 		"res://battle/battle_view.gd",
 		"res://game/hud_view.gd",
-		"res://ui/combat_panel.gd",
+		"res://ui/party_panel.gd",
 	]:
 		var src := FileAccess.get_file_as_string(path).replace("canvas.draw_", "draw_")
 		var calls := RegEx.create_from_string("(?<![\\w.])draw_\\w*(string|char)\\w*\\(")
@@ -570,10 +590,10 @@ func test_switch_board_works_on_every_device() -> void:
 	assert_true(Settings.TOUCH_PROMPTS.has(&"switch_board"), "touch: tap the other board")
 
 
-func test_dual_mode_shows_focus_in_words_and_keeps_touch_buttons_clear() -> void:
+func test_dual_mode_shows_focus_by_shape_and_keeps_touch_buttons_clear() -> void:
 	game.start_run(Classes.KNIGHT, Classes.MAGE)
-	var src := FileAccess.get_file_as_string("res://ui/party_panel.gd")
-	assert_string_contains(src, '"ACTIVE"', "the focused board is named in text, not color alone")
+	assert_true(game.boards[0].player_controlled, "its cursor is bright, inside the frame")
+	assert_false(game.boards[1].player_controlled, "the other's is faint, with no frame")
 	assert_true(game.party_panel.visible)
 	var art: Vector2 = TouchButton.NORMAL.get_size() * TouchButton.SCALE
 	assert_gte(art.x, 44.0, "touch targets")
@@ -695,8 +715,8 @@ func test_menu_tip_is_readable_and_says_what_a_row_does() -> void:
 	var tip: Label = game.get_node("HUD/MenuTip/Text")
 	assert_gte(tip.get_theme_font_size("font_size"), 16)
 	var fg: Color = tip.get_theme_color("font_color")
-	var bg: Color = (game.get_node("HUD/MenuTip") as ColorRect).color
-	assert_gte(contrast(fg, Color(bg.r, bg.g, bg.b)), 4.5)
+	var bg := box_color((game.get_node("HUD/MenuTip") as Panel).get_theme_stylebox("panel"))
+	assert_gte(contrast(fg, bg), MIN_TEXT_CONTRAST)
 	game._on_menu_row_hovered(&"new")
 	assert_string_contains(tip.text, "Pick two heroes")
 
@@ -805,7 +825,8 @@ func test_skill_tree_opens_on_continue_when_nothing_is_learnable() -> void:
 # Web builds have no system fonts to fall back on, so every character the UI
 # prints must be in the bundled default font ("▶" showed as a box on the web).
 func test_every_ui_character_is_in_the_bundled_font() -> void:
-	var font := ThemeDB.fallback_font
+	var font: Font = load("res://assets/fonts/Fredoka.ttf")
+	assert_eq(ThemeDB.fallback_font.resource_path, "res://assets/fonts/fredoka.tres")
 	var missing := {}
 	for dir in ["res://game", "res://ui", "res://battle", "res://board", "res://autoload"]:
 		for file in DirAccess.get_files_at(dir):
@@ -851,14 +872,17 @@ func test_every_direction_the_class_select_hint_names_moves() -> void:
 	select.visible = false
 
 
-# Phase 3 review F3: the weakness was drawn with the generic sword, so a
-# Mage (wand) matched it to its tile by color alone. It shows each hero's own.
-func test_a_foes_weakness_shows_each_heros_own_symbol() -> void:
-	var mage: Array[PartyMember] = [PartyMember.new(Hero.create(Classes.MAGE))]
-	var roles := BattleView.weak_roles(mage, StackBoard.Kind.ATTACK)
-	assert_eq(roles, [Classes.MAGE] as Array[StringName])
-	var pair: Array[PartyMember] = [
-		PartyMember.new(Hero.create(Classes.KNIGHT)), PartyMember.new(Hero.create(Classes.ROGUE))
-	]
-	assert_eq(BattleView.weak_roles(pair, StackBoard.Kind.ATTACK).size(), 2, "sword and dagger")
-	assert_eq(BattleView.weak_roles(pair, StackBoard.Kind.SPECIAL).size(), 1, "one diamond")
+# The foe's state is on the boards only, so ThreatLine has to say it.
+func test_the_threat_line_says_the_foes_state_in_words() -> void:
+	assert_eq(ThreatLine.label_for({"heavy": true}), "! HEAVY")
+	assert_eq(ThreatLine.label_for({"heavy": true, "counterable": true}), "COUNTER")
+	assert_eq(ThreatLine.label_for({"staggered": true}), "STAGGER")
+	assert_eq(ThreatLine.label_for({"frozen": true}), "FROZEN", "not by its blue alone")
+	# Clay review F1: STOP took the place of the warning's words.
+	assert_eq(ThreatLine.words({"heavy": true}, 2.0), "! HEAVY  ·  STOP 2.0")
+	assert_eq(ThreatLine.words({"counterable": true}, 0.0), "COUNTER")
+	assert_eq(ThreatLine.words({}, 1.5), "STOP 1.5")
+	assert_false(
+		FileAccess.get_file_as_string("res://ui/party_panel.gd").contains("sin("),
+		"nothing in the panel pulses or flashes"
+	)

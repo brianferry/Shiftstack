@@ -118,7 +118,7 @@ func test_a_save_with_a_skill_the_audit_removed_gets_its_point_back() -> void:
 func test_every_skill_has_an_icon_and_text() -> void:
 	for id: StringName in Skills.SKILLS:
 		var s: Dictionary = Skills.SKILLS[id]
-		assert_true(ResourceLoader.exists(Skills.icon_path(id)), "%s icon" % id)
+		assert_true(ResourceLoader.exists(ClayUi.icon_path(id)), "%s icon" % id)
 		assert_gt(String(s["text"]).length(), 10)
 
 
@@ -355,7 +355,7 @@ func test_buffs_last_real_seconds_at_the_game_speed() -> void:
 func test_every_skill_icon_is_a_different_picture() -> void:
 	var seen := {}
 	for id: StringName in Skills.SKILLS:
-		var sum := FileAccess.get_md5(Skills.icon_path(id))
+		var sum := FileAccess.get_md5(ClayUi.icon_path(id))
 		assert_false(seen.has(sum), "%s looks like %s" % [id, seen.get(sum, "")])
 		seen[sum] = id
 

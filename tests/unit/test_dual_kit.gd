@@ -313,10 +313,6 @@ func test_a_ward_on_a_mage_or_rogue_reads_ward() -> void:
 func test_dual_buffs_have_words_for_the_panels() -> void:
 	for id: StringName in [&"shield_wall", &"renew", &"inspire"]:
 		assert_true(PartyMember.BUFF_WORDS.has(id), id)
-		assert_ne(DualKit.buff_now(id, 2), "", id)
-	assert_eq(DualKit.buff_now(&"renew", 2), "heals 2% HP/s")
-	assert_eq(DualKit.buff_now(&"shield_wall", 1), "hits -30%")
-	assert_eq(DualKit.buff_now(&"nope", 2), "", "not a party tree's buff")
 
 
 # Phase 4 review F5: a ward on a class with none of its own is a plain WARD.

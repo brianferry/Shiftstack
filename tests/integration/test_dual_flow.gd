@@ -151,7 +151,6 @@ func test_the_mecha_plays_a_pair_once_unlocked() -> void:
 	select.index = Classes.ROSTER.find(Classes.ROGUE)
 	assert_true(select.pick())
 	assert_eq([game.screen, game.heroes[0].role], [game.Screen.PLAY, Classes.MECHA])
-	assert_eq(PartyPanel.combo_text(battle), "COMBO: SHRAPNEL")
 
 
 # --- Play -------------------------------------------------------------------
@@ -613,22 +612,16 @@ func test_pair_select_shows_roles_trees_and_the_pairs_combo() -> void:
 	select.visible = false
 
 
-func test_the_party_panel_names_the_pairs_combo() -> void:
-	open_dual(Classes.KNIGHT, Classes.MAGE)
-	assert_eq(PartyPanel.combo_text(battle), "COMBO: IRON FROST")
-
-
 func test_every_dual_boss_name_fits_the_party_panel_uncut() -> void:
 	open_dual(Classes.KNIGHT, Classes.MAGE)
 	var panel: PartyPanel = game.party_panel
-	var w := panel.size.x - 2 * CombatPanel.PAD
-	var name_w := w - 100 - (CombatPanel.ICON + 4)  # Two "Weak to" icons, the widest.
+	var w := panel.size.x - 2 * PartyPanel.PAD
 	for n in Campaign.stage_count():
 		var info := Campaign.stage_info(n + 1)
 		if not info.has("boss"):
 			continue
-		var line: Array = panel.foe_line(info["boss"], name_w)
+		var line: Array = panel.name_line(info["boss"], w)
 		assert_string_contains(line[0], info["boss"], "%s is whole" % info["boss"])
-		assert_gte(line[1], PartyPanel.FOE_NAME_MIN)
-	var cut: Array = panel.foe_line("A Name Far Too Long To Ever Fit Here", name_w)
+		assert_gte(line[1], PartyPanel.NAME_MIN)
+	var cut: Array = panel.name_line("A Name Far Too Long To Ever Fit Here Whatever The Size", w)
 	assert_string_ends_with(cut[0], "...", "only a name that can't fit is cut")

@@ -37,4 +37,3 @@ func test_each_foe_starts_over() -> void:
 	aggro.on_damage(0, Classes.MAGE, 5)
 	aggro.reset(2)
 	assert_eq(aggro.points, [0.0, 0.0] as Array[float])
-	assert_eq(aggro.shown(5), 0, "a slot out of range shows 0")

@@ -22,14 +22,14 @@ const BOARDS: Dictionary = {
 }
 ## The party panel, between the boards (portrait: over them).
 const PARTY_PANEL: Dictionary = {
-	false: Rect2(322, 50, 316, 402),
-	true: Rect2(12, 284, 696, 216),
+	false: Rect2(330, 66, 300, 352),
+	true: Rect2(8, 286, 704, 196),
 }
 ## The on-screen buttons: {menu, raise, scale}. In landscape they sit in the
 ## strip's bottom corners, clear of the heroes; in portrait, under the boards.
 const TOUCH: Dictionary = {
-	false: {"menu": Vector2(8, 632), "raise": Vector2(872, 632), "scale": 1.25},
-	true: {"menu": Vector2(12, 1172), "raise": Vector2(612, 1172), "scale": 1.5},
+	false: {"menu": Vector2(8, 632), "raise": Vector2(872, 632), "scale": 0.5},
+	true: {"menu": Vector2(12, 1172), "raise": Vector2(612, 1172), "scale": 0.6},
 }
 ## The pause menu's top centre, and the stage-end banner.
 const PAUSE_TOP: Dictionary = {false: Vector2(480, 120), true: Vector2(360, 420)}
@@ -43,8 +43,8 @@ const MENU: Dictionary = {
 	true: Rect2(20, 300, 680, 860),
 }
 const MENU_TIP: Dictionary = {
-	false: Rect2(0, 652, 960, 60),
-	true: Rect2(0, 1196, 720, 76),
+	false: Rect2(130, 460, 700, 56),
+	true: Rect2(20, 1190, 680, 72),
 }
 
 
@@ -87,6 +87,7 @@ static func touch_rect(portrait: bool, which: String) -> Rect2:
 ## layout for `g.portrait`.
 static func apply(g: Game) -> void:
 	var p: bool = g.portrait
+	g.desk.size = screen_size(p)
 	for i in g.boards.size():
 		var b: StackBoard = g.boards[i]
 		b.position = board_pos(p, i)
@@ -104,7 +105,7 @@ static func apply(g: Game) -> void:
 	place(g.main_menu, MENU[p])
 	var tip: Control = g.get_node("HUD/MenuTip")
 	place(tip, MENU_TIP[p])
-	place(tip.get_node("Text"), Rect2(Vector2(40, 0), MENU_TIP[p].size - Vector2(80, 0)))
+	place(tip.get_node("Text"), Rect2(Vector2(16, 0), MENU_TIP[p].size - Vector2(32, 0)))
 	g.options_menu.set_portrait(p)
 	g.skill_tree.set_portrait(p)
 	g.class_select.set_portrait(p)

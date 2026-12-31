@@ -40,6 +40,11 @@ const FALL_STEP: float = 0.03  ## Seconds per row while falling.
 const FLASH_TIME: float = 0.6
 const POP_STEP: float = 0.1
 
+## Clay settles this long after landing (drawn only); what it lands on gives by
+## PRESS_BELOW of as much.
+const SQUASH_TIME: float = 0.16
+const PRESS_BELOW: float = 0.45
+
 const RISE_START: float = 6.0  ## Seconds per row at level 1.
 const RISE_FACTOR: float = 0.88
 const RISE_MIN: float = 0.6
@@ -62,18 +67,18 @@ const STOP_PER_CHAIN: float = 1.0
 const FLASH_HZ: float = 2.5
 const DANGER_PULSE_HZ: float = 1.75
 
+## The tile kinds' colors, for everything drawn in a kind's color. The clay
+## tiles are rendered in the same ones, so a change here needs a new render.
 const PALETTE: Array[Color] = [
-	Color("#e5484d"),
-	Color("#f283b6"),
-	Color("#3fa7f5"),
-	Color("#f2c94c"),
-	Color("#a46ff0"),
+	Color("#ff3b30"),
+	Color("#ff7ac8"),
+	Color("#1fa8ff"),
+	Color("#ffd014"),
+	Color("#b45cff"),
 ]
 const BG_COLOR := Color("#14161c")
-const WELL_COLOR := Color("#1e2129")
 const BORDER_COLOR := Color("#3a4050")
 const DANGER_COLOR := Color("#ff3b3b")
-const GARBAGE_COLOR := Color("#626a7c")
 
 
 ## A 1-row slab of garbage. Its cells are Tiles that point back here and
@@ -88,10 +93,12 @@ class Garbage:
 	var elapsed: float = 0.0
 	var clear_at: float = 0.0
 	var cells: Array = []
+	var squash: float = 0.0  ## Only drawn, as a Tile's.
 
 
 class Tile:
 	extends RefCounted
+	static var _made: int = 0
 	var color: int
 	var state: int = 0  # StackBoard.State
 	var timer: float = 0.0
@@ -101,9 +108,16 @@ class Tile:
 	var pop_at: float = 0.0
 	var clear_at: float = 0.0
 	var garbage: Garbage = null
+	# Only drawn; no rule reads these.
+	## Which copy of its clay art it wears. A swap changes it: it was handled.
+	var look: int = 0
+	var squash: float = 0.0  ## Seconds left of settling after a landing.
+	var press: float = 0.0  ## How hard it was pressed: 1 for its own landing.
 
 	func _init(c: int) -> void:
 		color = c
+		look = _made
+		_made += 1
 
 
 var grid: Array[Array] = []
@@ -143,6 +157,8 @@ var dimmed: bool = false
 var rng := RandomNumberGenerator.new()
 ## Accessibility and difficulty settings, pushed down by the game.
 var reduce_flashing: bool = false
+## Accessibility: the clay keeps its shape (no squash, stretch or rolling up).
+var reduce_motion: bool = false
 var raise_toggle: bool = false  ## Raise latches on a press instead of needing a hold.
 var rise_mult: float = 1.0  ## Multiplies seconds per row; above 1 is slower.
 ## Game speed: puzzle timers run this many times faster; input and popups don't.
@@ -174,6 +190,10 @@ var _popups: Array[Dictionary] = []
 var _drop_left: bool = true
 
 
+func _init() -> void:
+	texture_filter = TileArt.CLAY_FILTER
+
+
 func _process(delta: float) -> void:
 	if active:
 		if player_controlled:
@@ -189,6 +209,7 @@ func _process(delta: float) -> void:
 	for p in _popups:
 		p["t"] -= delta
 	_popups = _popups.filter(func(p: Dictionary) -> bool: return p["t"] > 0.0)
+	_settle_clay(delta)
 	queue_redraw()
 
 
@@ -475,6 +496,7 @@ func _update_timers(delta: float) -> void:
 					t.timer -= delta
 					if t.timer <= 0.0:
 						t.state = State.IDLE
+						t.look += 1
 				State.HANG:
 					t.timer -= delta
 					if t.timer <= 0.0:
@@ -508,6 +530,8 @@ func _update_falling(delta: float) -> void:
 			var below: Tile = grid[y + 1][x] if y < ROWS - 1 else null
 			if y == ROWS - 1 or (below != null and not _is_airborne(below)):
 				t.state = State.IDLE
+				_press(t, 1.0)
+				_press(below, PRESS_BELOW)
 			elif below == null:
 				t.timer -= delta
 				if t.timer <= 0.0:
@@ -739,6 +763,9 @@ func _update_garbage(delta: float) -> void:
 			State.FALL:
 				if _garbage_supported(g):
 					_set_garbage_state(g, State.IDLE, 0.0)
+					g.squash = SQUASH_TIME
+					for i in g.w:
+						_press(grid[g.y + 1][g.x + i] if g.y < ROWS - 1 else null, 1.0)
 					garbage_landed.emit()
 				elif _garbage_below_empty(g):
 					g.timer -= delta
@@ -857,6 +884,24 @@ func _start_swap(t: Tile, from_offset: float) -> void:
 	t.state = State.SWAP
 	t.timer = SWAP_TIME
 	t.swap_from = from_offset
+
+
+## Clay `t` gives under a landing. A slab is too heavy to.
+func _press(t: Tile, how_hard: float) -> void:
+	if t == null or t.garbage != null or t.state == State.MATCH:
+		return
+	t.squash = SQUASH_TIME
+	t.press = how_hard
+
+
+## Lets pressed clay settle, in wall time: drawing only.
+func _settle_clay(delta: float) -> void:
+	for row in grid:
+		for t: Tile in row:
+			if t != null:
+				t.squash = maxf(0.0, t.squash - delta)
+	for g in garbages:
+		g.squash = maxf(0.0, g.squash - delta)
 
 
 func _is_airborne(t: Tile) -> bool:

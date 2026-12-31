@@ -13,20 +13,6 @@ extends RefCounted
 ## one (the menu's backdrop, and tests) every rule is a no-op (1.0, the slot
 ## itself, no effects). Tests: tests/unit/test_dual_kit.gd.
 
-## The Dual buffs in words: id -> [words, percent, true if per stack].
-const BUFF_NOW: Dictionary = {
-	&"shield_wall": ["hits -%d%%", (1.0 - Skills.SHIELD_WALL_MULT) * 100, false],
-	&"renew": ["heals %d%% HP/s", Skills.RENEW_PER_STACK * 100, true],
-	&"inspire": ["damage +%d%%", Skills.INSPIRE_PER_STACK * 100, true],
-	&"surge": ["damage +%d%%", (Synergy.SURGE_MULT - 1.0) * 100, false],
-	&"insight": ["EXP +%d%%", (Synergy.INSIGHT_MULT - 1.0) * 100, false],
-	&"holy": ["hits -%d%%", (1.0 - Synergy.HOLY_MULT) * 100, false],
-	&"opening": ["next strikes crit", 0.0, false],
-	&"clarity": ["spells +%d%%", (Synergy.CLARITY_MULT - 1.0) * 100, false],
-	&"overdrive": ["swings +%d%%", Skills.OVERDRIVE_PER_STACK * 100, true],
-	&"arc": ["next cannon ×2", 0.0, false],
-}
-
 
 ## A clear by the member in `slot`: `kinds` is {tile kind: tiles of it}. Sets
 ## off Taunt, Shield Wall, Renew, Inspire (Benediction's longer), Frostbind,
@@ -297,19 +283,6 @@ static func renew_tick(m: PartyMember, secs: float) -> int:
 	var whole := floori(m.renew_acc)
 	m.renew_acc -= whole
 	return whole
-
-
-## What the Dual buff `id` at `n` stacks does now, in words for the panels,
-## or "" for another buff.
-static func buff_now(id: StringName, n: int) -> String:
-	if not BUFF_NOW.has(id):
-		return ""
-	var row: Array = BUFF_NOW[id]
-	var words: String = row[0]
-	if not words.contains("%d"):
-		return words
-	var pct: float = row[1] * (n if row[2] else 1)
-	return words % roundi(pct)
 
 
 ## The slot of the member who has skill `id`, or -1.

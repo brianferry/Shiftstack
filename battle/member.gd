@@ -29,9 +29,7 @@ const BUFF_WORDS: Dictionary = {
 var hero: Hero
 var x: float = HERO_X
 var facing: float = 1.0  ## 1 faces right (toward a foe there), -1 left.
-var sprite: String = "hero"
-var tint: Color = Color.WHITE
-var weapon: String = "sword"  ## Sprite drawn in hand, or "" for none.
+var sprite: String = "knight"  ## Its art's name (ClayCast).
 var label: String = ""  ## Name over the HP bar; empty for a lone hero.
 var auto_t: float = 2.5
 var flash: float = 0.0
@@ -46,10 +44,7 @@ var lifeline_spent: bool = false  ## Lifeline used this stage.
 ## A member that looks like its hero's class.
 func _init(h: Hero) -> void:
 	hero = h
-	var d := Classes.info(h.role)
-	sprite = d["sprite"]
-	tint = d["tint"]
-	weapon = d["weapon"]
+	sprite = Classes.info(h.role)["sprite"]
 
 
 func has(id: StringName) -> bool:

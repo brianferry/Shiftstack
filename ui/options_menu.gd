@@ -8,12 +8,16 @@ extends Control
 signal closed
 
 const ROW_FONT_SIZE: int = 18
-const SELECTED_COLOR := Color(1, 0.87, 0.23)
-const NORMAL_COLOR := Color(0.85, 0.85, 0.9)
+const SELECTED_COLOR := ClayUi.INK  ## On the yellow clay under the row.
+const NORMAL_COLOR := ClayUi.TEXT
+## How far the plaque under the rows reaches past them.
+const PLAQUE_ROOM := Vector2(28, 16)
 ## Row height on touch, so each row is a comfortable tap target.
 const TOUCH_ROW_HEIGHT: int = 46
 ## Rows on a portrait phone: taller, for thumbs.
 const PORTRAIT_ROW_HEIGHT: int = 64
+## The same with the key rows showing (no touch screen), so all of them fit.
+const PORTRAIT_KEYS_ROW_HEIGHT: int = 50
 ## Where its nodes go on a portrait phone (PortraitRects).
 const PORTRAIT_RECTS: Dictionary = {
 	".": Rect2(0, 0, 720, 1280),
@@ -30,6 +34,9 @@ var index: int = 0
 var waiting_for_key: bool = false
 ## True while laid out for a portrait phone (set_portrait).
 var portrait: bool = false
+
+## The plaque the rows are written on.
+var _plaque: Panel
 
 @onready var _rows_box: VBoxContainer = $Rows
 @onready var _hint: Label = $Hint
@@ -54,6 +61,11 @@ func _ready() -> void:
 		rows.append({"kind": "bind", "key": action, "label": Settings.ACTION_NAMES[action]})
 	rows.append({"kind": "reset", "label": "Reset to defaults"})
 	rows.append({"kind": "back", "label": "Back"})
+	_plaque = Panel.new()
+	_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_plaque)
+	move_child(_plaque, _rows_box.get_index())
+	_rows_box.resized.connect(_fit_plaque)
 	for i in rows.size():
 		var line := HBoxContainer.new()
 		var name_label := Label.new()
@@ -65,10 +77,24 @@ func _ready() -> void:
 		line.add_child(value_label)
 		line.mouse_filter = Control.MOUSE_FILTER_STOP
 		line.gui_input.connect(_on_row_input.bind(i, line))
+		line.draw.connect(_draw_line.bind(line, i))
 		_rows_box.add_child(line)
 	Settings.changed.connect(_refresh)
 	Settings.device_changed.connect(_on_device_changed)
 	_refresh()
+
+
+func _fit_plaque() -> void:
+	_plaque.position = _rows_box.position - PLAQUE_ROOM
+	var used := Vector2(_rows_box.size.x, _rows_box.get_combined_minimum_size().y)
+	_plaque.size = used + PLAQUE_ROOM * 2.0
+
+
+## The yellow clay under the selected row.
+func _draw_line(line: Control, i: int) -> void:
+	if i == index:
+		var r := Rect2(Vector2.ZERO, line.size).grow_individual(12, 2, 12, 2)
+		ClayUi.plaque(line, ClayUi.BUTTON_LIT, r)
 
 
 func open() -> void:
@@ -89,6 +115,7 @@ func close() -> void:
 func set_portrait(on: bool) -> void:
 	portrait = on
 	PortraitRects.apply(self, PORTRAIT_RECTS, on)
+	_fit_plaque()
 	_refresh()
 
 
@@ -232,13 +259,20 @@ func _refresh() -> void:
 		var touch := Settings.last_device == Settings.Device.TOUCH
 		# Rebinding needs a keyboard or pad, so touch hides those rows.
 		line.visible = not (touch and row["kind"] == "bind")
-		var tall := PORTRAIT_ROW_HEIGHT if portrait else (TOUCH_ROW_HEIGHT if touch else 0)
+		var tall := TOUCH_ROW_HEIGHT if touch else 0
+		if portrait:
+			tall = PORTRAIT_ROW_HEIGHT if touch else PORTRAIT_KEYS_ROW_HEIGHT
 		line.custom_minimum_size.y = tall
 		name_label.text = ("»  " if selected else "    ") + row["label"]
 		value_label.text = _value_text(row, selected)
 		var color := SELECTED_COLOR if selected else NORMAL_COLOR
 		name_label.add_theme_color_override("font_color", color)
 		value_label.add_theme_color_override("font_color", color)
+		var shade := Color.TRANSPARENT if selected else Color(0.03, 0.03, 0.08, 0.7)
+		name_label.add_theme_color_override("font_shadow_color", shade)
+		value_label.add_theme_color_override("font_shadow_color", shade)
+		line.queue_redraw()
+	_fit_plaque()
 	if not waiting_for_key and _hint.text.is_empty():
 		_hint.text = _default_hint()
 
